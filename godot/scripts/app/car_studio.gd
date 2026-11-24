@@ -125,20 +125,26 @@ static func _make_studio(size: Vector2i) -> SubViewport:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_CLEAR_COLOR
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.62, 0.66, 0.74)
-	env.ambient_light_energy = 0.55
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	# a showroom's light: little flat fill, a strong key and softboxes to reflect, so the paint has depth, highlights and
+	# its own colour (0.55 of flat grey ambient and a uniform bright sky washed it pale and pink: the user's "avoid the
+	# bots and user to have washed colors, should be metallic or something with high quality", 2026-11-24)
+	env.ambient_light_color = Color(0.55, 0.58, 0.64)
+	env.ambient_light_energy = 0.22
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.tonemap_exposure = 1.1
 	# a showroom to reflect (the background stays clear): a bright ceiling, a soft horizon band, a dark floor. Without
 	# anything to reflect the clear-coated paint looked like flat plastic, one colour all over
 	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color(0.92, 0.94, 0.98)
-	sky_mat.sky_horizon_color = Color(0.55, 0.58, 0.64)
-	sky_mat.sky_curve = 0.09
-	sky_mat.ground_bottom_color = Color(0.03, 0.035, 0.04)
-	sky_mat.ground_horizon_color = Color(0.22, 0.23, 0.26)
+	# a bright ceiling falling off quickly to a dark horizon: the roof and bonnet catch a white band, the flanks keep
+	# their colour
+	sky_mat.sky_top_color = Color(1.0, 1.0, 1.0)
+	sky_mat.sky_horizon_color = Color(0.12, 0.13, 0.15)
+	sky_mat.sky_curve = 0.35
+	sky_mat.ground_bottom_color = Color(0.015, 0.016, 0.02)
+	sky_mat.ground_horizon_color = Color(0.08, 0.085, 0.1)
 	sky_mat.ground_curve = 0.05
 	sky_mat.sun_angle_max = 0.0
-	sky_mat.energy_multiplier = 1.1
+	sky_mat.energy_multiplier = 1.4
 	var sky := Sky.new()
 	sky.sky_material = sky_mat
 	env.sky = sky
@@ -148,12 +154,12 @@ static func _make_studio(size: Vector2i) -> SubViewport:
 	vp.add_child(we)
 	var key := DirectionalLight3D.new()
 	key.rotation_degrees = Vector3(-38, -35, 0)
-	key.light_energy = 1.6
+	key.light_energy = 2.4
 	key.shadow_enabled = false
 	vp.add_child(key)
 	var fill := DirectionalLight3D.new()
 	fill.rotation_degrees = Vector3(-18, 150, 0)
-	fill.light_energy = 0.55
+	fill.light_energy = 0.4
 	fill.light_color = Color(0.8, 0.86, 1.0)
 	vp.add_child(fill)
 	var cam := Camera3D.new()

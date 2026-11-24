@@ -57,7 +57,7 @@ static func livery_for(id: String, number: int = -1) -> Dictionary:
 	if accent == base:
 		accent = "#f2f2f2" if base != "#f2f2f2" else "#111214"
 	return {
-		"base": base, "accent": accent, "finish": ["gloss", "metallic", "pearl", "gloss"][absi(h / 7) % 4],
+		"base": base, "accent": accent, "finish": ["metallic", "metallic", "pearl", "gloss"][absi(h / 7) % 4],
 		"design": DESIGNS[absi(h / 3) % DESIGNS.size()], "number": number if number >= 0 else 2 + absi(h / 11) % 97,
 		"aero": AERO[absi(h / 19) % 2], "showNumber": true, "numberColor": "#111214" if Color(base).get_luminance() > 0.6 else "#ffffff",
 		"rims": ["#1c1c1e", "#9a9fa5", "#c9a227", "#f2f2f2"][absi(h / 5) % 4], "calipers": ["#ffd60a", "#c8102e", "#1c1c1e"][absi(h / 13) % 3],
