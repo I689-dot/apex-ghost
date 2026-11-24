@@ -8,6 +8,8 @@ const W := 520.0
 const H := 400.0
 
 var _cars: Array = []
+## The cars' dots and numbers, larger on a phone (its map is drawn small: Hud's touch layout).
+var dot_scale := 1.0
 var _k := 1.0
 var _ox := 0.0
 var _oz := 0.0
@@ -21,6 +23,10 @@ func _init() -> void:
 	size = Vector2(W, H)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for l: Line2D in [_edge, _road]:
+		# under what _draw draws (the cars, the corners, the line): a child draws after its parent, and the track's
+		# lines covered the dots, yours too (the user, 2026-11-24: "the yellow dot showing your position is behind the
+		# map")
+		l.show_behind_parent = true
 		l.joint_mode = Line2D.LINE_JOINT_ROUND
 		l.begin_cap_mode = Line2D.LINE_CAP_ROUND
 		l.end_cap_mode = Line2D.LINE_CAP_ROUND
@@ -153,10 +159,10 @@ func _draw() -> void:
 	sorted.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.me) < int(b.me))
 	for c: Dictionary in sorted:
 		var p := _px(c.x, c.z)
-		var r := 15.0 if c.me else 11.0
+		var r := (15.0 if c.me else 11.0) * dot_scale
 		var fill := Color("ffd60a") if c.me else (Color("8b9099") if c.inPit else (Color("ff5a52") if c.lap == "ahead" else (Color("4aa3ff") if c.lap == "behind" else Color("f2f2f2"))))
-		draw_circle(p, r + 2.0, Color("111111"))
+		draw_circle(p, r + 2.0 * dot_scale, Color("111111"))
 		draw_circle(p, r, fill)
-		var fs := 17 if c.me else 13
+		var fs := int((17 if c.me else 13) * dot_scale)
 		var sz := f.get_string_size(c.label, HORIZONTAL_ALIGNMENT_CENTER, -1, fs)
 		draw_string(f, p + Vector2(-sz.x / 2.0, sz.y * 0.3), c.label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color("111111"))

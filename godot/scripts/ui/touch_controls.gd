@@ -33,8 +33,6 @@ var widgets: Array = []
 var _fingers := {} # touch index -> {widget, origin_x}
 var _steer_fingers := {} # touch index -> steer value
 var _tilt_raw := 0.0
-var _tilt_on := false
-var _tilt_value := 0.0
 var _steer_value := 0.0
 var _mode := "buttons"
 ## Which parts the session wants shown: cine (intro), spectating, boxed (pit menu), manual gearbox.
@@ -367,13 +365,11 @@ func _process(_dt: float) -> void:
 			# lean of the phone's horizontal axis, stable whether it is held upright or tipped back
 			var lean := rad_to_deg(atan2(g.x if not _landscape_flipped() else -g.x, Vector2(g.y, g.z).length()))
 			_tilt_raw += (lean - _tilt_raw) * 0.35 # a light low-pass against hand shake
-			_tilt_on = true
 			var dead := 1.5
 			var mag := maxf(0.0, absf(_tilt_raw) - dead) / maxf(5.0, float(TouchPrefs.get_pref("tiltRange")) - dead)
 			var v := minf(1.0, mag) * signf(_tilt_raw) * (-1.0 if TouchPrefs.get_pref("tiltInvert") else 1.0)
-			_tilt_value = v
+			# (nothing on screen follows the tilt now: no redraw every frame for it)
 			InputState.touch.steer = v
-			queue_redraw()
 	if Engine.get_process_frames() % 12 == 0:
 		queue_redraw()
 
@@ -469,15 +465,8 @@ func _draw() -> void:
 		var fs := int(13.0 * k)
 		var tsz := f_d.get_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, -1, fs)
 		draw_string(f_d, Vector2(w.rect.position.x, w.rect.position.y + w.rect.size.y / 2.0 + tsz.y * 0.3), text, HORIZONTAL_ALIGNMENT_CENTER, w.rect.size.x, fs, Color(1, 1, 1, 0.9 * a))
-	# tilt indicator above the brake pedal
-	if _mode == "tilt":
-		var b := _w("brake")
-		if b != null:
-			var bar := Rect2(b.rect.position.x, b.rect.position.y - 26.0 * k, 120.0 * k, 22.0 * k)
-			draw_style_box(UIKit.box(Color(0, 0, 0, 0.35), Color(1, 1, 1, 0.25), 1, int(11 * k)), bar)
-			var knob_c := UIKit.ACCENT_2 if _tilt_on else UIKit.BAD
-			draw_circle(Vector2(bar.position.x + bar.size.x / 2.0 - _tilt_value * bar.size.x * 0.43, bar.position.y + bar.size.y / 2.0), 7.0 * k, knob_c)
-			draw_string(UIKit.font(true, 800), Vector2(bar.position.x, bar.end.y - 5.0 * k), I18n.t("TILT"), HORIZONTAL_ALIGNMENT_CENTER, bar.size.x, int(11 * k), Color(1, 1, 1, 0.55))
+	# (no tilt bar over the brake: the user, 2026-11-24, "delete the tilt bar on the screen"; Settings › Controls and
+	# the first-launch controls screen show the lean)
 
 ## A pedal or the steering: hairlines and halftone, brighter while pressed (the steering lights the side held).
 func _draw_part(w: Widget, a: float, k: float) -> void:

@@ -273,7 +273,9 @@ func _layout() -> void:
 		var ins := TouchControls.safe_insets(s)
 		var full: bool = Settings.data.overlays.trackMap
 		var mw: float = CircuitMap.W if full else MiniMap.SIZE
-		var msc := sc * 120.0 / mw
+		# 190 units wide (120 before 2026-11-24: "the map hud is too small"), the dots larger
+		var msc := sc * PHONE_MAP_W / mw
+		circuit_map.dot_scale = 1.6
 		_br.position = Vector2(12.0 * k + float(ins[0]) + TouchControls.ICON * k + 12.0 * k, 8.0 * k + float(ins[1]))
 		_br.scale = Vector2(msc, msc)
 	else:
@@ -346,6 +348,8 @@ func _bl_height() -> float:
 		h += overlays.relative.get_combined_minimum_size().y + float(_bl_col.get_theme_constant("separation"))
 	return h
 
+## The map's width on a phone, beside the icon column (units before the HUD's scale).
+const PHONE_MAP_W := 190.0
 ## The map under the lap times (computer): MAP_W wide, as the web game's column.
 const MAP_W := 200.0
 
