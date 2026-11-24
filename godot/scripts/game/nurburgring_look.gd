@@ -22,11 +22,9 @@ const PROFILE := {
 	# run-off asphalt a shade lighter (older, dustier). The wide run-off aprons are "travert" (the source's name for its
 	# run-off asphalt, 3,700 triangles): left out before, they kept the model's pale flat texture beside a dark road
 	# (2026-11-19, the user: "important color issues on the road")
-	"road_re": "^(asph_(new|mid|old|003|ext_new)|travert_0)",
+	"road_re": "^(asph_(new|mid|old|003|ext_new)|travert_0|pavement_brick)",
 	"target": [
-		["^(asph_ext_new|travert_0)", [0.215, 0.212, 0.21]],
-		["^asph_(new|mid|old|003)", SpaLook.ROAD_ALBEDO],
-		["^pavement_brick", [0.15, 0.135, 0.11]],
+		["^(asph_ext_new|travert_0|asph_(new|mid|old|003))", SpaLook.ROAD_ALBEDO],
 		# the painted concrete strips: Spa's green paint, the kerbs' red
 		["^conc_green", [0.006, 0.22, 0.075]],
 		["^conc_red", [0.5, 0.085, 0.07]],
