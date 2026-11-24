@@ -60,6 +60,9 @@ func _init(entry: Dictionary) -> void:
 	var model := Assets.load_car_model(entry, 1, false)
 	_car = CarVisual.new(entry, model, false)
 	add_child(_car)
+	# brand-free paint, as every car in the game (the model's own textures are its real livery: sponsors and makers'
+	# marks showed in the titles, found on the Pixel 10a 2026-11-24)
+	CarPaint.apply(_car, CarPaint.livery_for(str(entry.get("id", "")) + "|intro"))
 	_car.add_headlights(false)
 	_car.set_lights(false, true, 1.0)
 	# lights: a warm key above the front, a cool rim behind, a red bar sweeping along the side
@@ -148,6 +151,9 @@ func play() -> void:
 		{"from": [Vector3(-2.8, 0.6, -L * 0.85), Vector3(0, 0.5, -0.4)], "to": [Vector3(-3.4, 2.6, -L * 1.05), Vector3(0, 0.4, 0)], "fov": 40.0, "caption": true},
 		{"from": [Vector3(0, 0.7, L * 0.95), Vector3(0, 0.55, 0)], "to": [Vector3(0, 1.1, L * 2.1), Vector3(0, 0.6, 0)], "fov": 34.0, "logo": true},
 	]
+	# the first shot's camera before the fade-in: it stood at the origin, inside the car, for the first 0.6 s (a red
+	# checkered underside filled the screen: the user's "at the intro, there is a screen that bugs")
+	_place(shots[0].from[0], shots[0].from[1], shots[0].fov)
 	var tw := create_tween()
 	tw.tween_property(_fade, "color:a", 0.0, 0.6)
 	tw.parallel().tween_property(_key, "light_energy", 14.0, 1.6).set_trans(Tween.TRANS_SINE)
