@@ -13,16 +13,18 @@ const SLIDE_FULL := 11.0
 ## Dust: loose ground shows less slide.
 const DUST_START := 1.5
 ## Puffs a second from one wheel smoking fully.
-const RATE := 34.0
+## (the user, 2026-11-24: the smoke "lasts so little and looks artificial, cause it is spread like in little bubbles of
+## smoke instead of everything at the same time": more, larger, longer-lived, fainter puffs that run into one plume)
+const RATE := 30.0
 ## A puff's life (s), its size when born and at the end of its life (m across).
-const LIFE := 2.2
-const SIZE_BORN := 0.7
-const SIZE_END := 2.8
+const LIFE := 3.6
+const SIZE_BORN := 1.0
+const SIZE_END := 4.6
 ## Puffs nearer the camera than this are not drawn (m): one there covers the screen, the costliest overdraw (Ultra at
 ## 1080p, the camera in a cloud of them: 90 -> 52 fps before).
-const NEAR_CULL := 1.5
+const NEAR_CULL := 3.5
 ## Opacity of a fresh puff at full smoke.
-const ALPHA := 0.5
+const ALPHA := 0.32
 ## How much of the car's speed a puff keeps when born, its drag (1/s) and how fast it rises (m/s).
 const CARRY := 0.3
 const DRAG := 1.6
@@ -86,7 +88,7 @@ func _init(puffs: int) -> void:
 
 ## The pool's size for a quality preset.
 static func puffs_for(quality: String) -> int:
-	return {"low": 96, "medium": 160, "high": 256, "ultra": 384}.get(quality, 160)
+	return {"low": 110, "medium": 170, "high": 240, "ultra": 300}.get(quality, 170)
 
 ## The track's wetness (0..1): water on the track, no smoke (the spray takes over).
 func set_wetness(w: float) -> void:

@@ -35,7 +35,9 @@ void vertex() {
 
 void fragment() {
 	// the puff's frame for its age, blended with the next (64 frames over a life of under 3 s)
-	float f = clamp(v_custom.y, 0.0, 1.0) * (FRAMES - 1.0);
+	// each puff starts at its own frame (by its seed: one animation playing in step on every puff looked like a loop)
+	float first = floor(v_custom.z * 24.0);
+	float f = mix(first, FRAMES - 1.0, clamp(v_custom.y, 0.0, 1.0));
 	float f0 = floor(f);
 	vec4 c = mix(texture(puff_tex, frame_uv(f0, UV)), texture(puff_tex, frame_uv(min(f0 + 1.0, FRAMES - 1.0), UV)), f - f0);
 	vec2 p = UV * 2.0 - 1.0;
@@ -47,7 +49,7 @@ void fragment() {
 	BACKLIGHT = COLOR.rgb * 0.35 * (1.0 - c.a);
 	float alpha = c.a * COLOR.a;
 	// no puff filling the screen in front of the lens
-	alpha *= smoothstep(1.5, 3.0, -VERTEX.z);
+	alpha *= smoothstep(3.5, 6.0, -VERTEX.z);
 #ifdef SOFT_EDGES
 	float d = texture(depth_tex, SCREEN_UV).r;
 	vec4 world = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, d, 1.0);
