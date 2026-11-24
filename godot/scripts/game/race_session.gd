@@ -512,6 +512,10 @@ func _on_message(m: Dictionary) -> void:
 		"finished":
 			if m.playerId == me:
 				finished_ms = m.totalMs
+				# the user, 2026-11-24: "when finishing the game and moving to tv cam, move the car automatically"
+				if race.kind == "race" and not spectator and autodrive == null:
+					cooldown = AiDriver.new(track_data, vehicle, 0.8, 0.0)
+					cooldown.set_seed(me + "|cooldown")
 				var pos := 0
 				for i in standings.size():
 					if standings[i].id == me:
@@ -629,6 +633,10 @@ func _physics_inner(dt: float) -> void:
 	var controls := smoother.update(dt, kb, vehicle.telemetry.forwardSpeed, vehicle.is_reverse())
 	if autodrive != null and race_t >= 0.0:
 		controls = autodrive.update(FIXED_DT, true, vehicle.weather_grip * vehicle.tyre_grip_avg(), -1.0)
+	elif cooldown != null:
+		# the cool-down lap after the flag: the AI drives you round at an easy pace while the TV cameras film (the
+		# race is over: a phone's held throttle or tilt would have taken it back at once)
+		controls = cooldown.update(FIXED_DT, true, vehicle.weather_grip * vehicle.tyre_grip_avg(), -1.0, COOLDOWN_MS)
 	if paused or chat_open or replay_open:
 		controls.throttle = 0.0
 		controls.steer = 0.0

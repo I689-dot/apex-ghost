@@ -229,6 +229,10 @@ var timing: TimingScreen
 
 ## Dev: a driver for my car (tests: the AI drives it).
 var autodrive: AiDriver = null
+## After my flag in a race: the AI drives my car's cool-down lap (RaceSession) until the results.
+var cooldown: AiDriver = null
+## The cool-down lap's top speed (m/s, about 110 km/h).
+const COOLDOWN_MS := 30.0
 
 func _init(race_setup: Dictionary, room_snapshot: Dictionary, my_id: String, cars: Dictionary, connection: Connection, callbacks: Dictionary, watching: bool = false) -> void:
 	race = race_setup
