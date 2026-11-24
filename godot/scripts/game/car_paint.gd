@@ -87,6 +87,18 @@ static func apply(visual: CarVisual, livery: Dictionary) -> void:
 			if not (m is StandardMaterial3D):
 				continue
 			var sm := m as StandardMaterial3D
+			# coloured below (rims, calipers, tyres, plain parts): this surface's own copy. The wheels' meshes use the
+			# body's materials too (Chassis, Interior, FLOOR, EXT_Mechanics: the car's copies are shared by its meshes),
+			# so a rim or caliper colour painted the chassis, the floor and the interior (the user, 2026-11-24;
+			# tests/paint_wheels_test.gd: every car leaked)
+			var own := func() -> StandardMaterial3D:
+				if sm.has_meta("paint_own") and mi.get_surface_override_material(s) == sm:
+					return sm
+				var c := sm.duplicate() as StandardMaterial3D
+				c.set_meta("paint_src_name", nm)
+				c.set_meta("paint_own", true)
+				mi.set_surface_override_material(s, c)
+				return c
 			if _hide_re.search(nm) != null or (HIDE_MATS.get(mid, []) as Array).has(nm):
 				mi.set_surface_override_material(s, _hidden_mat())
 			elif paint_names.has(nm) or (_paint_re.search(nm) != null and not nm.begins_with("LIGHT_")):
@@ -104,14 +116,14 @@ static func apply(visual: CarVisual, livery: Dictionary) -> void:
 				_set_paint(pm, livery, fin, number_tex, visual, mi, aabb)
 				mi.set_surface_override_material(s, pm)
 			elif _plain_re.search(nm) != null or (PLAIN_MATS.get(mid, []) as Array).has(nm):
-				_flat(sm, Color(0.11, 0.11, 0.12), 0.0, 0.8)
+				_flat(own.call(), Color(0.11, 0.11, 0.12), 0.0, 0.8)
 			elif in_caliper or (in_spin and (RIM_MATS.get(mid, []) as Array).has(nm)):
-				_flat(sm, Color(livery.get("calipers" if in_caliper else "rims", "#1c1c1e")), 0.45 if in_caliper else 0.6, 0.35)
+				_flat(own.call(), Color(livery.get("calipers" if in_caliper else "rims", "#1c1c1e")), 0.45 if in_caliper else 0.6, 0.35)
 			elif _tyre_re.search(nm) != null or (TYRE_MATS.get(mid, []) as Array).has(nm):
-				_flat(sm, Color(0.045, 0.045, 0.05), 0.0, 0.88)
+				_flat(own.call(), Color(0.045, 0.045, 0.05), 0.0, 0.88)
 			elif in_spin and _disc_re.search(nm) == null and not sm.resource_name.begins_with("LIGHT_"):
 				# the rim's other parts (spokes, the motion-blurred rim)
-				_flat(sm, Color(livery.get("rims", "#1c1c1e")), 0.6, 0.35)
+				_flat(own.call(), Color(livery.get("rims", "#1c1c1e")), 0.6, 0.35)
 	visual.apply_dents()
 
 static func _flat(sm: StandardMaterial3D, col: Color, metallic: float, roughness: float) -> void:
