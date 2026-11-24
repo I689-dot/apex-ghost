@@ -7,13 +7,13 @@ Billing and ads stay the very last step (docs/prompts/mobile-f2p-pass.md).
 Status: todo / done <commit>.
 
 ## Bugs first
-- [ ] 1 "At the intro, there is a screen that bugs" (find it on the phone).
-- [ ] 2 "When clicking the chat it bugs or freezes the game and doesn't allow you to click other things or even drive".
-- [ ] 3 "When changing the rims colour you also change the car interior and other random stuff; same with the calipers".
-- [ ] 4 Silverstone: "the people is over the roofs".
-- [ ] 5 Minimap "too small and the yellow dot showing your position is behind the map".
+- [x] 1 (aa37382: a frame from inside the car at the start; also the titles' car showed its real sponsors) "At the intro, there is a screen that bugs" (find it on the phone).
+- [x] 2 (4d17137; to check on the phone) "When clicking the chat it bugs or freezes the game and doesn't allow you to click other things or even drive".
+- [x] 3 (cfca0cb, 6879333: shared materials; tyres taking the rim colour; tests/paint_wheels_test.gd) "When changing the rims colour you also change the car interior and other random stuff; same with the calipers".
+- [x] 4 (dbf5080) Silverstone: "the people is over the roofs".
+- [x] 5 (8b384da) Minimap "too small and the yellow dot showing your position is behind the map".
 - [ ] 6 "Problems of text over other, on the cars section for example" (every phone screen).
-- [ ] 7 "Delete the tilt bar on the screen".
+- [x] 7 (8b384da) "Delete the tilt bar on the screen".
 - [ ] 8 "The road borders have 2 tone colours".
 - [ ] 9 Assist line: "weird corners or super 90 degrees corners ... tracing issues".
 - [ ] 10 "The error messages are trash": every error the player can see, rewritten plainly with what to do.
