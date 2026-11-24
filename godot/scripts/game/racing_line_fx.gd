@@ -25,8 +25,10 @@ func _init(track: Dictionary, specs: Dictionary, ground: GroundQuery, air_densit
 	var n := v.size()
 	var ds: PackedFloat32Array = line.ds
 	var curv: PackedFloat32Array = line.curvature
-	var lx: PackedFloat32Array = line.x
-	var lz: PackedFloat32Array = line.z
+	# the line as drawn: its kinks eased (the AI's line keeps its points: _ease_kinks)
+	var lx: PackedFloat32Array = (line.x as PackedFloat32Array).duplicate()
+	var lz: PackedFloat32Array = (line.z as PackedFloat32Array).duplicate()
+	_ease_kinks(lx, lz)
 	var kind := PackedFloat32Array()
 	kind.resize(n)
 	for i in n:
@@ -56,7 +58,8 @@ func _init(track: Dictionary, specs: Dictionary, ground: GroundQuery, air_densit
 		var cy: float = track.centerline[i * 3 + 1]
 		# start just above the road: a ray from higher up could land on a bridge over the track
 		var hit := ground.cast(Vector3(lx[i], cy + 2.5, lz[i]), Vector3.DOWN, 6.0)
-		y[i] = hit.pos.y if not hit.is_empty() else cy
+		# (a hit far from the road's height is a wall or a kerb's top beside the line: the road's own height)
+		y[i] = hit.pos.y if not hit.is_empty() and absf(hit.pos.y - cy) < MAX_DROP else cy
 	# two vertices per point; the seam wraps with one extra pair (s continues past the lap length)
 	var m := n + 1
 	var pos := PackedVector3Array()
@@ -90,6 +93,37 @@ func _init(track: Dictionary, specs: Dictionary, ground: GroundQuery, air_densit
 	_full = _mesh(pos, uv, uv2, kind, n, false)
 	add_child(_corners)
 	add_child(_full)
+
+## The drawn line's sharpest turn from one point to the next (degrees; ~4.5 m apart: a tight hairpin is ~20). Racing
+## lines have kinks of 54-83 degrees (the Nürburgring GP's 70 at its point 664, Shanghai's 83): the ribbon drew them as
+## the user's "weird corners or super 90 degrees corners". Points past it and their neighbours are eased towards
+## their neighbours' middle until none are left (at most EASE_PASSES).
+const MAX_TURN_DEG := 22.0
+const EASE_PASSES := 60
+## Metres a ground hit may sit from the centreline's height.
+const MAX_DROP := 1.5
+
+static func _ease_kinks(lx: PackedFloat32Array, lz: PackedFloat32Array) -> void:
+	var n := lx.size()
+	var lim := deg_to_rad(MAX_TURN_DEG)
+	for pass_i in EASE_PASSES:
+		var bad: Array[int] = []
+		for i in n:
+			var a := (i - 1 + n) % n
+			var b := (i + 1) % n
+			var d1 := Vector2(lx[i] - lx[a], lz[i] - lz[a])
+			var d2 := Vector2(lx[b] - lx[i], lz[b] - lz[i])
+			if d1.length_squared() > 1e-8 and d2.length_squared() > 1e-8 and absf(d1.angle_to(d2)) > lim:
+				bad.append(i)
+		if bad.is_empty():
+			return
+		for i in bad:
+			for k in range(-2, 3):
+				var j := (i + k + n) % n
+				var a2 := (j - 1 + n) % n
+				var b2 := (j + 1) % n
+				lx[j] = lerpf(lx[j], (lx[a2] + lx[b2]) * 0.5, 0.5)
+				lz[j] = lerpf(lz[j], (lz[a2] + lz[b2]) * 0.5, 0.5)
 
 func _mesh(pos: PackedVector3Array, uv: PackedVector2Array, uv2: PackedVector2Array, kind: PackedFloat32Array, n: int, only_corners: bool) -> MeshInstance3D:
 	var idx := PackedInt32Array()
