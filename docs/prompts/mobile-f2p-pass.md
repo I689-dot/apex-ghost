@@ -99,7 +99,8 @@ First launch
 6. Ads placements: alternative price, ladder, try a car, remove ads (21, 22, 24, 25).
 7. Paint bar and challenge paints (9, 10).
 8. First launch: controls, first race, loading tips; what's new, friends by ID (39, 40, 41, 37, 35).
-9. Providers (with the user's OK): AdMob, Play Billing, notifications (G, 38).
+9. Providers (with the user's OK): AdMob, Play Billing, notifications (G, 38). The user, 2026-11-24: leave billing for
+   the very last.
 10. Play Asset Delivery (42).
 
 Each step: compile 0 failed, check.sh PASS, mobile_shots (rendered, APEX_SCREEN=1), on the phone when connected, its
