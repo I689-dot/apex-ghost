@@ -55,7 +55,7 @@ static func sign_in_screen(app: App, on_done: Callable, on_offline: Callable) ->
 		if r.ok:
 			on_done.call()
 			return
-		err.text = I18n.t(str(r.error))
+		err.text = ErrorText.plain(I18n.t(str(r.error)))
 		if r.status == 0:
 			unreachable.call()
 	var tall := func(b: Button) -> Button:
@@ -188,7 +188,7 @@ static func _sign_in_form(body: VBoxContainer, on_done: Callable, on_unreachable
 		if r.ok:
 			on_done.call()
 		else:
-			err.text = I18n.t(str(r.error))
+			err.text = ErrorText.plain(I18n.t(str(r.error)))
 			if r.status == 0 and on_unreachable.is_valid():
 				on_unreachable.call()
 	submit.pressed.connect(go)
@@ -255,7 +255,7 @@ static func friends_panel(app: App, join: Callable, watch: Callable) -> Control:
 			input.text = ""
 			_self.refresh.call()
 		else:
-			err.text = I18n.t(str(r.error))
+			err.text = ErrorText.plain(I18n.t(str(r.error)))
 	input.text_submitted.connect(func(_t: String) -> void: add.call())
 	var row := UIW.hbox(8)
 	row.add_child(input)
@@ -484,7 +484,7 @@ static func profile_modal(app: App, on_done: Callable) -> void:
 		if r.ok:
 			close.call()
 		else:
-			err.text = str(r.error), true))
+			err.text = ErrorText.plain(str(r.error)), true))
 
 static func country_value(sel: OptionButton, opts: Array) -> Variant:
 	var v: String = opts[sel.selected][0]

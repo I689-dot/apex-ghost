@@ -277,7 +277,7 @@ static func _ranking(app: App) -> Control:
 			return
 		note.queue_free()
 		if not r.ok:
-			table.add_child(UIW.muted(I18n.t(str(r.error))))
+			table.add_child(UIW.muted(ErrorText.plain(I18n.t(str(r.error)))))
 			return
 		var me: Variant = r.data.get("me")
 		if me != null:

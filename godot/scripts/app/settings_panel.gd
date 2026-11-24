@@ -666,7 +666,7 @@ static func _packs(col: Control) -> void:
 				status.text = I18n.t("Included in this version of the app")
 				btn.visible = false
 			else:
-				status.text = I18n.t(str(j.error)) if not j.is_empty() else (I18n.t("Not installed") if mb > 0.0 else I18n.t("Not installed: no connection"))
+				status.text = ErrorText.plain(I18n.t(str(j.error))) if not j.is_empty() else (I18n.t("Not installed") if mb > 0.0 else I18n.t("Not installed: no connection"))
 				btn.text = I18n.t("Download ({n} MB)", {"n": "%.0f" % mb})
 				btn.disabled = mb <= 0.0
 		btn.pressed.connect(func() -> void:

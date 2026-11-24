@@ -203,7 +203,7 @@ static func _download_action(app: App, act: Button, hint: Label, id: String) -> 
 			"failed":
 				act.text = I18n.t("Retry download").to_upper()
 				act.disabled = false
-				hint.text = I18n.t(str(j.error))
+				hint.text = ErrorText.plain(I18n.t(str(j.error)))
 			_:
 				var mb := Packs.size_mb(id)
 				if Packs.base_url() == "" or mb <= 0.0:

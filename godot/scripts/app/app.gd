@@ -170,6 +170,24 @@ func toast(text: String, ms: float = 2500.0) -> void:
 	toasts.add_child(p)
 	get_tree().create_timer(ms / 1000.0).timeout.connect(func() -> void: if is_instance_valid(p): p.queue_free())
 
+## Something went wrong: the message in plain words (ErrorText), with a red edge and a warning mark, longer on screen.
+func toast_error(text: String, ms: float = 5000.0) -> void:
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", UIKit.box(Color(0.08, 0.03, 0.04, 0.95), UIKit.BAD, 2, 10, Vector2(18, 10)))
+	var row := UIW.hbox(12)
+	var mark := PanelContainer.new()
+	mark.add_theme_stylebox_override("panel", UIKit.box(UIKit.BAD, Color(0, 0, 0, 0), 0, 14, Vector2(10, 0)))
+	mark.add_child(UIKit.label("!", 22, Color.WHITE, true, 800))
+	row.add_child(mark)
+	var l := UIKit.label(ErrorText.plain(text), 18)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size = Vector2(minf(560.0, get_viewport().get_visible_rect().size.x * 0.6), 0)
+	row.add_child(l)
+	p.add_child(row)
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	toasts.add_child(p)
+	get_tree().create_timer(ms / 1000.0).timeout.connect(func() -> void: if is_instance_valid(p): p.queue_free())
+
 func set_ui(c: Control) -> void:
 	var key := "%s/%s/%s/%s" % [screen, LobbyScreen._page, MenuScreen._tab, CareerScreen._tab]
 	# a re-render of the same page (the lobby redraws on every room update) puts the pad's focus back where it was
@@ -288,9 +306,9 @@ func show_menu(error: String = "") -> void:
 	if mobile_layout():
 		set_ui(MobileHome.build(self))
 		if error != "":
-			toast(error)
+			toast_error(error)
 		return
-	set_ui(MenuScreen.build(self, error))
+	set_ui(MenuScreen.build(self, ErrorText.plain(error)))
 
 ## The phone layout (MobileHome, after RESOURCES/UI-MOBILE-REFERENCE) or the PC's (MenuScreen): Display › Menu layout,
 ## "auto" picks the phone layout on a touch screen. APEX_MOBILE_UI=1 forces it (screenshots on the PC).
@@ -410,7 +428,7 @@ func _on_message(m: Dictionary) -> void:
 			if m.fatal:
 				show_menu(I18n.t(m.message))
 			else:
-				toast(I18n.t(m.message))
+				toast_error(I18n.t(m.message))
 
 ## Nobody joined an online room within 15 s: the host gets AI drivers, as online games fill a lobby that is taking too long.
 func _auto_fill() -> void:

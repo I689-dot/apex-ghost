@@ -183,7 +183,7 @@ static func account(col: Control, app: App, changed: Callable, refresh: Callable
 			if not is_instance_valid(link):
 				return
 			link.disabled = false
-			app.toast(I18n.t("Linked to Google Play Games") if r.ok else I18n.t(str(r.error)))
+			app.toast(I18n.t("Linked to Google Play Games") if r.ok else ErrorText.plain(I18n.t(str(r.error))))
 			if r.ok:
 				refresh.call())
 		col.add_child(SettingsPanel._row(I18n.t("Google Play Games"), link, I18n.t("Your driver, coins and records on any phone you sign in to Play Games with.")))
@@ -236,7 +236,7 @@ static func _rename_modal(app: App, refresh: Callable) -> void:
 			close.call()
 			refresh.call()
 		else:
-			err.text = I18n.t(str(r.error))
+			err.text = ErrorText.plain(I18n.t(str(r.error)))
 	go.pressed.connect(save)
 	nick.text_submitted.connect(func(_t: String) -> void: save.call())
 	body.add_child(go)
@@ -277,7 +277,7 @@ static func _password_modal(app: App) -> void:
 			close.call()
 			app.toast(I18n.t("Password changed"))
 		else:
-			err.text = I18n.t(str(r.error)))
+			err.text = ErrorText.plain(I18n.t(str(r.error))))
 	body.add_child(go)
 	old.grab_focus.call_deferred()
 
@@ -318,5 +318,5 @@ static func _delete_modal(app: App) -> void:
 					(c.get_meta("close") as Callable).call()
 			app.show_start()
 		else:
-			err.text = I18n.t(str(r.error)))
+			err.text = ErrorText.plain(I18n.t(str(r.error))))
 	body.add_child(go)

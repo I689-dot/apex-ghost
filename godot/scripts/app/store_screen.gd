@@ -475,7 +475,7 @@ static func redeem_panel(rerender: Callable) -> Control:
 				msg.add_theme_color_override("font_color", UIKit.GOOD)
 				refresh(rerender, true)
 			else:
-				msg.text = I18n.t(str(r.error))
+				msg.text = ErrorText.plain(I18n.t(str(r.error)))
 				msg.add_theme_color_override("font_color", UIKit.BAD)
 			return
 		if _redeemed.has(code):
