@@ -19,7 +19,10 @@ static var _held := {}
 ## near: from the detailed near model (the big pictures); else the light far model (thumbnails: the strip, the
 ## drivers' rows), which loads in a fraction of the time.
 static func picture(entry: Dictionary, livery: Dictionary, near: bool = false) -> Texture2D:
-	near = near and not OS.has_feature("mobile")
+	# a phone: always the near model, its file let go once the picture is made (_render_queue). The far models' panels
+	# took the paint's design in blotches (a white patchwork on the Corsari, the Vogts, the Ardent, the Steinmark: the
+	# user's "some of them have bad 3d models and look awful", 2026-11-24); before, a phone used the far model always
+	near = near or OS.has_feature("mobile")
 	var key := "%s|%s|%s" % [entry.get("id", ""), JSON.stringify(livery), near]
 	if _cache.has(key):
 		return _cache[key]
@@ -104,6 +107,9 @@ static func _render_queue() -> void:
 		var img := _studio.get_texture().get_image()
 		(job[2] as ImageTexture).set_image(img)
 		visual.queue_free()
+		# a phone keeps one near model loaded (your car's, the home's preview): the others are let go after their picture
+		if OS.has_feature("mobile") and job[3] and entry.get("id", "") != my_car().get("id", ""):
+			_held.erase(model_file(entry, true))
 		await tree.process_frame
 	_busy = false
 
