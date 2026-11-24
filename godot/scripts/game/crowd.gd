@@ -69,9 +69,13 @@ static func build(root: Node3D, track: Dictionary, density: float) -> MultiMeshI
 ## [position, yaw to the track] for each spectator on the sloped faces of the stand_re materials.
 ## seat_m > 0: the stand material is single seats (Zandvoort's: 0.045 m2 faces, none big enough for the stepped-face
 ## rule below): one person on each seat pan (the flat faces), on a grid of seat_m, facing the track.
-static func seats_on_stands(root: Node3D, track: Dictionary, density: float, stand_re: String, r: Rng, seat_m: float = 0.0) -> Array:
+## skip_roofs: the stand material covers the roofs too and every stand is roofed (Silverstone's gstands1): a face with no
+## part of the stand more than ROOF_GAP above it is a roof, and nobody stands there (the user, 2026-11-24: "from silverstone: the
+## people is over the roofs").
+static func seats_on_stands(root: Node3D, track: Dictionary, density: float, stand_re: String, r: Rng, seat_m: float = 0.0, skip_roofs: bool = false) -> Array:
 	var re := RegEx.create_from_string(stand_re)
 	var taken := {}
+	var heights := _stand_heights(root, re) if skip_roofs else {}
 	# the lap line every ~10 m: which way the track is from a seat
 	var cl: Array = track.centerline
 	var npts := cl.size() / 3
@@ -109,6 +113,8 @@ static func seats_on_stands(root: Node3D, track: Dictionary, density: float, sta
 					n = -n
 				var mx := (a.x + b.x + c.x) / 3.0
 				var mz := (a.z + b.z + c.z) / 3.0
+				if skip_roofs and _is_roof(heights, mx, (a.y + b.y + c.y) / 3.0, mz):
+					continue
 				var cell := Vector3i.ZERO
 				if seat_m > 0.0:
 					# a seat pan, one person a grid cell
@@ -151,6 +157,48 @@ static func seats_on_stands(root: Node3D, track: Dictionary, density: float, sta
 					var pos := a + (b - a) * u + (c - a) * v + Vector3(0, 0.02, 0)
 					seats.append([pos, yaw + (r.next() - 0.5) * 0.5])
 	return seats
+
+## Metres between a roof and the seating under it (more than a row's rise), and the cell of the height grid.
+const ROOF_GAP := 2.5
+const ROOF_CELL := 3.0
+
+## The stand material's faces' heights by ground cell: Vector2i -> [lowest, highest] face centre.
+static func _stand_heights(root: Node3D, re: RegEx) -> Dictionary:
+	var out := {}
+	for node: Node in CarVisual._walk(root):
+		if not (node is MeshInstance3D) or (node as MeshInstance3D).mesh == null:
+			continue
+		var mi := node as MeshInstance3D
+		var xf := mi.global_transform
+		for s in mi.mesh.get_surface_count():
+			var m := mi.mesh.surface_get_material(s)
+			if m == null or re.search(m.resource_name) == null:
+				continue
+			var arrays := mi.mesh.surface_get_arrays(s)
+			var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var idx: Variant = arrays[Mesh.ARRAY_INDEX]
+			var count: int = idx.size() if idx != null and idx.size() > 0 else verts.size()
+			for k in range(0, count - 2, 3):
+				var ia: int = idx[k] if idx != null and idx.size() > 0 else k
+				var ib: int = idx[k + 1] if idx != null and idx.size() > 0 else k + 1
+				var ic: int = idx[k + 2] if idx != null and idx.size() > 0 else k + 2
+				var ctr := xf * ((verts[ia] + verts[ib] + verts[ic]) / 3.0)
+				var key := Vector2i(floori(ctr.x / ROOF_CELL), floori(ctr.z / ROOF_CELL))
+				var h: Array = out.get(key, [INF, -INF])
+				out[key] = [minf(h[0], ctr.y), maxf(h[1], ctr.y)]
+	return out
+
+## A roof, where every stand is roofed (Silverstone): no part of the stand above it in its cell or the cells round it.
+## The seating is under the roof; the roof's faces have nothing over them (rules on what lies below left people on its
+## front edge, where no seating is under it).
+static func _is_roof(heights: Dictionary, x: float, y: float, z: float) -> bool:
+	var key := Vector2i(floori(x / ROOF_CELL), floori(z / ROOF_CELL))
+	for dx in range(-1, 2):
+		for dz in range(-1, 2):
+			var n: Array = heights.get(key + Vector2i(dx, dz), [])
+			if not n.is_empty() and float(n[1]) > y + ROOF_GAP:
+				return false
+	return true
 
 static func _instances(seats: Array, r: Rng) -> MultiMeshInstance3D:
 	var quad := QuadMesh.new()

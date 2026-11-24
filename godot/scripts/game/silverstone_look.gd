@@ -66,6 +66,8 @@ const PROFILE := {
 	"far_dir": "assets/maps/silverstone",
 	# the crowd on the grandstands
 	"stand_re": "(?i)^gstands1",
+	# (gstands1 is the roofs too: Crowd.seats_on_stands leaves them out)
+	"skip_roofs": true,
 	# the scanned forest only where the source planted its tree lines; they stand well back from the track
 	"forest_near_scale": 0.7,
 	"forest_hero": 40.0,
