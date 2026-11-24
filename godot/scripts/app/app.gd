@@ -871,7 +871,10 @@ func _notification(what: int) -> void:
 		NOTIFICATION_WM_GO_BACK_REQUEST:
 			# as Esc (go_back), except: the race pauses, the classic menu closes the app (before its tab goes back to
 			# Play), and the results, a lobby, the briefing and watching are left
-			if screen == "race" and session != null:
+			if screen == "race" and session != null and session.chat != null and session.chat.is_open:
+				# the chat line first (it took the car's input while open)
+				session.chat.close()
+			elif screen == "race" and session != null:
 				session.toggle_pause()
 			elif screen == "menu" and top_modal() == null:
 				get_tree().quit()
