@@ -155,6 +155,17 @@ func _run() -> void:
 			for w: Wheel in session.vehicle.wheels:
 				if not w.front:
 					session.tyre_smoke.puff(w.cp + Vector3.UP * 0.2, session.vehicle.linear_velocity * 0.3, 1.0, TyreSmoke.SMOKE_C)
+		# MARKS_AT=<s>: from then on, skid marks laid under my car's rear wheels (how the marks look)
+		if OS.get_environment("MARKS_AT") != "" and elapsed >= float(OS.get_environment("MARKS_AT")) and session.skid_marks != null:
+			for w: Wheel in session.vehicle.wheels:
+				if not w.front and w.contact:
+					var key := "mk" + w.key
+					var p: Vector3 = w.cp + w.n * SkidMarks.LIFT
+					if has_meta(key) and (get_meta(key) as Vector3).distance_to(p) > SkidMarks.SEG_M:
+						session.skid_marks.lay(get_meta(key), p, w.n, 1.0)
+						set_meta(key, p)
+					elif not has_meta(key):
+						set_meta(key, p)
 		# PAD2 / PAD2_AT: a second input from then on (full throttle down the straight, then the handbrake)
 		for pk: String in ["PAD", "PAD2"]:
 			if OS.get_environment(pk) != "" and elapsed >= float(OS.get_environment(pk + "_AT")) and (pk == "PAD2" or OS.get_environment("PAD2") == "" or elapsed < float(OS.get_environment("PAD2_AT"))):

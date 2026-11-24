@@ -389,6 +389,8 @@ func _attach_world_extras(q: Dictionary) -> void:
 	add_child(wet_fx)
 	tyre_smoke = TyreSmoke.new(TyreSmoke.puffs_for(str(Settings.data.quality)))
 	add_child(tyre_smoke)
+	skid_marks = SkidMarks.new()
+	add_child(skid_marks)
 	var gq: GroundQuery = track.ground_query
 	wet_fx.build(track_data, func(x: float, yt: float, z: float, md: float) -> Variant: return gq.height_below(x, yt, z, md), hash(str(track_data.id)))
 	shells = GrassShells.build(track, track.lawn_materials, track_data, mask)

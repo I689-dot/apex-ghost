@@ -6,6 +6,8 @@ extends SessionHudFeed
 var _in_water := false
 ## Tyre smoke and dust from every car with physics here (TyreSmoke).
 var tyre_smoke: TyreSmoke = null
+## Rubber marks where tyres slide (SkidMarks), fed with the smoke.
+var skid_marks: SkidMarks = null
 ## Cars further than this from the camera puff no smoke (m): too small to see, and the pool is shared.
 const SMOKE_RANGE := 220.0
 
@@ -80,12 +82,19 @@ func _update_spray(dt: float, cam_pos: Vector3) -> void:
 func _update_tyre_smoke(dt: float, cam_pos: Vector3) -> void:
 	if tyre_smoke == null:
 		return
+	var dry := float(weather.wetness) < 0.3
 	if vehicle != null and cam_pos.distance_to(vehicle.global_position) < SMOKE_RANGE:
 		tyre_smoke.emit_from(vehicle, dt)
+		if skid_marks != null and dry:
+			skid_marks.mark(vehicle)
 	for r: Remote in remotes.values():
 		if r.bot != null and cam_pos.distance_to(r.bot.vehicle.global_position) < SMOKE_RANGE:
 			tyre_smoke.emit_from(r.bot.vehicle, dt)
+			if skid_marks != null and dry:
+				skid_marks.mark(r.bot.vehicle)
 	tyre_smoke.update_puffs(dt, cam_pos)
+	if skid_marks != null:
+		skid_marks.update_marks(dt)
 
 ## Reflection probes along the lap for every car's paint, glass and rims (2026-11-21, the user: the cars looked like
 ## plastic, the same from every side): without them the other cars (and yours below High) reflected the sky alone, so
