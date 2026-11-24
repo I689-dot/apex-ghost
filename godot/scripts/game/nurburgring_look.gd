@@ -18,8 +18,9 @@ const PROFILE := {
 		["(?i)^(trees|pines|tree[0-9]|fences_b|fence_green|grille|box_fence)", "scissor"],
 		["(?i)^(asph|curb|lines|grass|gravel|sand|astroturf|pavement|top2|wall|grail|galvanized|conc_|travert_0|tiles|terrain_fill)", "opaque"],
 	],
-	# every racing layer and the pit lane: one scanned asphalt (Poly Haven asphalt_track, 4K) at Spa's albedo; the
-	# run-off asphalt a shade lighter (older, dustier). The wide run-off aprons are "travert" (the source's name for its
+	# every racing layer, the pit lane and the run-off paving: one scanned asphalt (Poly Haven asphalt_track, 4K) at
+	# Spa's albedo (the run-off a shade lighter and the brick paving brown showed as two colours on one road: the user,
+	# 2026-11-24). The wide run-off aprons are "travert" (the source's name for its
 	# run-off asphalt, 3,700 triangles): left out before, they kept the model's pale flat texture beside a dark road
 	# (2026-11-19, the user: "important color issues on the road")
 	"road_re": "^(asph_(new|mid|old|003|ext_new)|travert_0|pavement_brick)",
