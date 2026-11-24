@@ -77,6 +77,7 @@ static func apply(visual: CarVisual, livery: Dictionary) -> void:
 		var node_name := String(mi.name) + "|" + String(mi.get_parent().name if mi.get_parent() else "")
 		var in_caliper := node_name.contains("caliper")
 		var in_spin := node_name.contains("spin")
+		var tyres := _tyre_surfaces(mi) if in_spin else []
 		for s in mi.mesh.get_surface_count():
 			var m := mi.get_active_material(s)
 			var nm: String = m.get_meta("paint_src_name", m.resource_name) if m != null else ""
@@ -101,6 +102,11 @@ static func apply(visual: CarVisual, livery: Dictionary) -> void:
 				return c
 			if _hide_re.search(nm) != null or (HIDE_MATS.get(mid, []) as Array).has(nm):
 				mi.set_surface_override_material(s, _hidden_mat())
+			elif not in_spin and not in_caliper and (RIM_MATS.get(mid, []) as Array).has(nm):
+				# a wheel material on the body: the tyres' sidewalls, textured with real tyre makers' names (the 296's
+				# mat_235: they showed in the intro and on the bots, found 2026-11-24). Plain rubber; hidden, the tyres
+				# were hollow
+				_flat(own.call(), Color(0.045, 0.045, 0.05), 0.0, 0.88)
 			elif paint_names.has(nm) or (_paint_re.search(nm) != null and not nm.begins_with("LIGHT_")):
 				var pm := ShaderMaterial.new()
 				if sm.cull_mode == BaseMaterial3D.CULL_DISABLED:
@@ -117,6 +123,10 @@ static func apply(visual: CarVisual, livery: Dictionary) -> void:
 				mi.set_surface_override_material(s, pm)
 			elif _plain_re.search(nm) != null or (PLAIN_MATS.get(mid, []) as Array).has(nm):
 				_flat(own.call(), Color(0.11, 0.11, 0.12), 0.0, 0.8)
+			elif tyres.has(s):
+				# the wheel's outermost surface is its tyre, whatever its material is called (the Wrenfeld's took the
+				# rims' colour: orange tyres)
+				_flat(own.call(), Color(0.045, 0.045, 0.05), 0.0, 0.88)
 			elif in_caliper or (in_spin and (RIM_MATS.get(mid, []) as Array).has(nm)):
 				_flat(own.call(), Color(livery.get("calipers" if in_caliper else "rims", "#1c1c1e")), 0.45 if in_caliper else 0.6, 0.35)
 			elif _tyre_re.search(nm) != null or (TYRE_MATS.get(mid, []) as Array).has(nm):
@@ -125,6 +135,32 @@ static func apply(visual: CarVisual, livery: Dictionary) -> void:
 				# the rim's other parts (spokes, the motion-blurred rim)
 				_flat(own.call(), Color(livery.get("rims", "#1c1c1e")), 0.6, 0.35)
 	visual.apply_dents()
+
+## A wheel's tyre surfaces: those reaching (within TYRE_REACH) the wheel's outer radius round its axle (the node's X
+## axis; the spin node sits on the hub). Cached by mesh.
+const TYRE_REACH := 0.97
+static var _tyres_of := {}
+
+static func _tyre_surfaces(mi: MeshInstance3D) -> Array:
+	var key := mi.mesh.get_rid()
+	if _tyres_of.has(key):
+		return _tyres_of[key]
+	var radius: Array = []
+	var outer := 0.0
+	for s in mi.mesh.get_surface_count():
+		var r := 0.0
+		var verts: PackedVector3Array = mi.mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX]
+		for v in verts:
+			r = maxf(r, v.y * v.y + v.z * v.z)
+		r = sqrt(r)
+		radius.append(r)
+		outer = maxf(outer, r)
+	var out: Array = []
+	for s in radius.size():
+		if outer > 0.0 and float(radius[s]) >= outer * TYRE_REACH:
+			out.append(s)
+	_tyres_of[key] = out
+	return out
 
 static func _flat(sm: StandardMaterial3D, col: Color, metallic: float, roughness: float) -> void:
 	sm.albedo_texture = null

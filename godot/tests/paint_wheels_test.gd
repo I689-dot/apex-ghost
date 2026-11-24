@@ -31,6 +31,37 @@ func _outside_with(v: CarVisual, c: Color) -> Array:
 				out.append("%s#%d" % [mi.name, s])
 	return out
 
+## Problems with the wheels' spin nodes: an outermost surface (the tyre) that is not dark, a wheel with no rim colour.
+func _wheels(v: CarVisual, rim: Color) -> Array:
+	var out: Array = []
+	var spins := {}
+	for n: Node in CarVisual._walk(v):
+		if n is MeshInstance3D and (n as MeshInstance3D).mesh != null and str(n.name).to_lower().contains("spin"):
+			var key := str(n.get_parent().get_path()) + "/" + str(n.name).get_slice("_spin", 0)
+			if not spins.has(key):
+				spins[key] = []
+			spins[key].append(n)
+	for key: String in spins:
+		var outer := 0.0
+		var outer_col := Color.BLACK
+		var has_rim := false
+		for mi: MeshInstance3D in spins[key]:
+			for s in mi.mesh.get_surface_count():
+				var r := 0.0
+				for p: Vector3 in mi.mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX]:
+					r = maxf(r, p.y * p.y + p.z * p.z)
+				var a := _albedo(mi.get_active_material(s))
+				if a.is_equal_approx(Color(rim, a.a)):
+					has_rim = true
+				if r > outer + 1e-6:
+					outer = r
+					outer_col = a
+		if outer_col.get_luminance() > 0.2:
+			out.append("%s tyre %s" % [key.get_file(), outer_col.to_html(false)])
+		if not has_rim:
+			out.append("%s no rim colour" % key.get_file())
+	return out
+
 func _run() -> void:
 	# (colours no part of a car has by itself: pure red was the tail lamps)
 	var red := "#7a3e91"
@@ -55,8 +86,11 @@ func _run() -> void:
 					var a := _albedo((n as MeshInstance3D).get_active_material(s))
 					if a.is_equal_approx(Color(Color(red), a.a)) or a.is_equal_approx(Color(Color(green), a.a)):
 						shared.append("%s#%d" % [n.name, s])
-		var ok := leaked.is_empty() and shared.is_empty()
-		print(("ok   " if ok else "FAIL ") + "%s: outside the wheels %s, on the other car %s" % [c.id, leaked, shared])
+		# each wheel: its outermost surface dark rubber (the tyre took the rims' colour on some cars), and the rims'
+		# colour somewhere on it
+		var wheels := _wheels(model, Color(red))
+		var ok := leaked.is_empty() and shared.is_empty() and wheels.is_empty()
+		print(("ok   " if ok else "FAIL ") + "%s: outside the wheels %s, on the other car %s, wheels %s" % [c.id, leaked, shared, wheels])
 		if not ok:
 			failures += 1
 		model.queue_free()
