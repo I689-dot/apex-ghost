@@ -9,7 +9,15 @@ func _init() -> void:
 	out.digital = true
 
 ## reverse: the keys swap meaning when reversing (S drives backwards, W brakes).
-func update(_dt: float, kb: KeyboardInput, _speed_ms: float, reverse: bool) -> Controls:
+## Touch steering's share of full lock left at TOUCH_HS_V and above (the slip-based limit of KeyboardDriver still
+## applies under it): a full tilt or a thumb at the end of the slider at speed spun the car (the user, 2026-11-24: "the
+## steering wheel should be limited to avoid drifting with full tilt and steer"). Touch only: keys, pads and wheels
+## unchanged (and the deterministic tests, which drive by keys or the AI).
+const TOUCH_HS_KEEP := 0.55
+const TOUCH_HS_V0 := 60.0 / 3.6
+const TOUCH_HS_V := 200.0 / 3.6
+
+func update(_dt: float, kb: KeyboardInput, speed_ms: float, reverse: bool) -> Controls:
 	var s: Dictionary = Settings.data
 	# the player's keyboard ramps: a short tap is part throttle or brake
 	KeyboardDriver.KB.thrUp = 1.0 / maxf(0.05, float(s.keyboard.throttleRamp))
@@ -35,6 +43,9 @@ func update(_dt: float, kb: KeyboardInput, _speed_ms: float, reverse: bool) -> C
 		var st: float = src.steer
 		if (src == InputState.pad and InputState.pad.wheel) or src == InputState.rig:
 			st = src.steer * float(s.wheel.rotationDeg) / InputState.wheel.carLockDeg
+		elif src == InputState.touch:
+			var k := clampf((absf(speed_ms) - TOUCH_HS_V0) / (TOUCH_HS_V - TOUCH_HS_V0), 0.0, 1.0)
+			st *= lerpf(1.0, TOUCH_HS_KEEP, k)
 		if out.steer == 0.0:
 			out.steer = clampf(st, -1.0, 1.0)
 	# a wheel drives the steering directly, as a real one: no keyboard or pad filters

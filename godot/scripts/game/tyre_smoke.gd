@@ -94,11 +94,12 @@ static func puffs_for(quality: String) -> int:
 func set_wetness(w: float) -> void:
 	_wet = w
 
-## Puffs from a car's sliding wheels this frame.
-func emit_from(v: Vehicle, dt: float) -> void:
+## Puffs from a car's sliding wheels this frame. Returns the fastest slide of its wheels (m/s; 0 when wet).
+func emit_from(v: Vehicle, dt: float) -> float:
 	var dry := clampf(1.0 - _wet * 2.5, 0.0, 1.0)
 	if dry <= 0.0:
-		return
+		return 0.0
+	var most := 0.0
 	var speed: float = v.telemetry.speed
 	var den := maxf(speed, 2.5)
 	var carry := v.linear_velocity * CARRY
@@ -110,6 +111,7 @@ func emit_from(v: Vehicle, dt: float) -> void:
 			continue
 		# how fast the patch slides over the ground: along (spin, lock) and across (the slip angle)
 		var slide := den * sqrt(w.slip_ratio * w.slip_ratio + pow(tan(clampf(w.slip_angle, -1.3, 1.3)), 2.0))
+		most = maxf(most, slide)
 		var start := DUST_START if dust else SLIDE_START
 		var k := clampf((slide - start) / (SLIDE_FULL - start), 0.0, 1.0) * dry
 		if k <= 0.0:
@@ -121,6 +123,7 @@ func emit_from(v: Vehicle, dt: float) -> void:
 			whole += 1
 		for i in whole:
 			puff(w.cp + w.n * 0.2, carry, k, DUST_C if dust else SMOKE_C)
+	return most
 
 ## One puff at a point (a contact patch, an engine bay), carried along at `carry` (m/s), as thick as k (0..1), of colour
 ## c (SMOKE_C, DUST_C, CarVisual's engine smoke).

@@ -84,7 +84,8 @@ func _update_tyre_smoke(dt: float, cam_pos: Vector3) -> void:
 		return
 	var dry := float(weather.wetness) < 0.3
 	if vehicle != null and cam_pos.distance_to(vehicle.global_position) < SMOKE_RANGE:
-		tyre_smoke.emit_from(vehicle, dt)
+		var slide := tyre_smoke.emit_from(vehicle, dt)
+		_slide_haptics(slide, dt)
 		if skid_marks != null and dry:
 			skid_marks.mark(vehicle)
 	for r: Remote in remotes.values():
@@ -95,6 +96,19 @@ func _update_tyre_smoke(dt: float, cam_pos: Vector3) -> void:
 	tyre_smoke.update_puffs(dt, cam_pos)
 	if skid_marks != null:
 		skid_marks.update_marks(dt)
+
+## The phone buzzes while your tyres slide (TouchPrefs "haptics"): the grip going, felt as a wheel's kick would tell
+## it (the user, 2026-11-24: "the user should feel the force back somehow"). Pulses SLIDE_PULSE_S apart, longer the
+## harder the slide.
+const SLIDE_PULSE_S := 0.12
+var _haptic_t := 0.0
+
+func _slide_haptics(slide: float, dt: float) -> void:
+	_haptic_t -= dt
+	if slide < 5.0 or _haptic_t > 0.0 or not UIKit.touch() or not bool(TouchPrefs.get_pref("haptics")):
+		return
+	_haptic_t = SLIDE_PULSE_S
+	Input.vibrate_handheld(int(clampf(slide * 2.0, 12.0, 45.0)))
 
 ## Reflection probes along the lap for every car's paint, glass and rims (2026-11-21, the user: the cars looked like
 ## plastic, the same from every side): without them the other cars (and yours below High) reflected the sky alone, so
