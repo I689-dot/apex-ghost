@@ -12,25 +12,25 @@ Status: todo / done <commit>.
 - [x] 3 (cfca0cb, 6879333: shared materials; tyres taking the rim colour; tests/paint_wheels_test.gd) "When changing the rims colour you also change the car interior and other random stuff; same with the calipers".
 - [x] 4 (dbf5080) Silverstone: "the people is over the roofs".
 - [x] 5 (8b384da) Minimap "too small and the yellow dot showing your position is behind the map".
-- [ ] 6 "Problems of text over other, on the cars section for example" (every phone screen).
+- [x] 6 (f32cc3d, 25729ae) "Problems of text over other, on the cars section for example" (every phone screen).
 - [x] 7 (8b384da) "Delete the tilt bar on the screen".
-- [ ] 8 "The road borders have 2 tone colours".
-- [ ] 9 Assist line: "weird corners or super 90 degrees corners ... tracing issues".
-- [ ] 10 "The error messages are trash": every error the player can see, rewritten plainly with what to do.
-- [ ] 11 Menu cars "from before the 3D model cars ... look awful": the menu's car pictures and previews.
+- [x] 8 (3b0d8be: the run-off paving and asphalt) "The road borders have 2 tone colours".
+- [x] 9 (1b5c8aa) Assist line: "weird corners or super 90 degrees corners ... tracing issues".
+- [x] 10 (9b4bf5c) "The error messages are trash": every error the player can see, rewritten plainly with what to do.
+- [x] 11 (958f14e: phones drew the far models) Menu cars "from before the 3D model cars ... look awful": the menu's car pictures and previews.
 
 ## Driving and feel
-- [ ] 12 Steering limited so full tilt / full steer does not just spin; "the user should feel the force back"
+- [x] 12 (8223ea1: touch lock by speed, vibration on slides; to feel on the phone) Steering limited so full tilt / full steer does not just spin; "the user should feel the force back"
   (speed-sensitive lock, self-centring, vibration on slip).
-- [ ] 13 After the finish, the TV camera: "move the car automatically" (the AI drives the cool-down lap).
-- [ ] 14 Tyre smoke "lasts so little and looks artificial ... little bubbles": a continuous plume, longer life.
-- [ ] 15 Skid marks on the road when drifting or locking.
-- [ ] 16 Rain: water on the road, spray behind cars through it; better particles.
-- [ ] 17 Crashes: a bumper or part torn off shows no inside ("not modeled"): close or back-face the opening.
+- [x] 13 (3233f40; not yet seen in a race) After the finish, the TV camera: "move the car automatically" (the AI drives the cool-down lap).
+- [x] 14 (8820e32) Tyre smoke "lasts so little and looks artificial ... little bubbles": a continuous plume, longer life.
+- [x] 15 (e044373) Skid marks on the road when drifting or locking.
+- [x] 16 (d6ba945: the wet road; puddles and spray as before) Rain: water on the road, spray behind cars through it; better particles.
+- [x] 17 (f86a31f) Crashes: a bumper or part torn off shows no inside ("not modeled"): close or back-face the opening.
 - [ ] 18 Map detail ("details and triangles").
 
 ## Look
-- [ ] 19 Cars not washed out: metallic, high-quality paint for the player and the bots.
+- [x] 19 (310e06e) Cars not washed out: metallic, high-quality paint for the player and the bots.
 - [ ] 20 Menu pictures re-shot on the PC at High/Ultra in ideal light ("incredible lighting and reflections").
 - [ ] 21 "Avoid CSS-created things": drawn shapes replaced by pictures where a picture exists (ask for logos if needed).
 - [ ] 22 A garage for the main menu: the car in a garage scene, not a photo with the car turning (references).
@@ -41,7 +41,7 @@ Status: todo / done <commit>.
 - [ ] 25 Car colour modifications improved.
 - [ ] 26 Car improvements for the career (exists: Garage parts; make them visible and worth it).
 - [ ] 27 Career experience overall.
-- [ ] 28 "Delete the live sessions thing" and "allow users to send invitations to races to other friends".
+- [x] 28 (c0d4d8e server, not deployed; 06f5b9c app) "Delete the live sessions thing" and "allow users to send invitations to races to other friends".
 
 ## Performance
 - [ ] 29 Battery and phone performance: a proper brief first (docs/prompts/phone-performance.md), measured on the
