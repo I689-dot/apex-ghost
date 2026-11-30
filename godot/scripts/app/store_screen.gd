@@ -34,7 +34,8 @@ const ITEMS := [
 	{"name": "Centre stripe", "price": 200, "kind": "Design", "change": {"design": "center"}},
 	{"name": "Hoop", "price": 150, "kind": "Design", "change": {"design": "hoop"}},
 	{"name": "Aero in your second colour", "price": 150, "kind": "Parts", "change": {"aero": "accent"}},
-	{"name": "Gold rims", "price": 150, "kind": "Wheels", "change": {"rims": "#c9a227"}},
+	# (no rim colours: the cars keep their own wheels, 2026-11-25)
+	{"name": "Yellow calipers", "price": 100, "kind": "Wheels", "change": {"calipers": "#ffd60a"}},
 ]
 
 ## Promotional codes the preview knows (the real ones live on the server, one use per account).
@@ -430,7 +431,7 @@ static func _offers(app: App, rerender: Callable) -> Control:
 	side.add_child(UIW.tile(f, Vector2(18, 14)))
 	var d := UIW.vbox(6)
 	d.add_child(UIW.tag(I18n.t("This week"), Color(1, 1, 1, 0.5), false))
-	d.add_child(UIKit.label(I18n.t("Hoop + gold rims").to_upper(), 30, UIKit.TEXT, true, 700))
+	d.add_child(UIKit.label(I18n.t("Hoop + yellow calipers").to_upper(), 30, UIKit.TEXT, true, 700))
 	var dr := UIW.hbox(8)
 	dr.add_child(UIKit.label(fmt(300), 18, UIKit.DIM, true, 600))
 	dr.add_child(Coin.new(9))

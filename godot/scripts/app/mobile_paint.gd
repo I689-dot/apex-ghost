@@ -3,7 +3,7 @@ extends RefCounted
 ## The phone's paint shop (the user, 2026-11-24: "improve the paint page for cars, should be more interactive, like the
 ## photos you have from resources phone ui references"; docs/prompts/mobile-f2p-pass.md 9, 10, 21; references 020,
 ## 069-073): your car large and turning in the middle; the categories along the bottom (colour, finish, design,
-## second colour, aero, number, rims, calipers); the chosen category's choices above them as big swatches or cards,
+## second colour, aero, number, calipers; the cars keep their own wheels); the chosen category's choices above them as big swatches or cards,
 ## each shown on the car at once. A few finishes and designs are won in the career (PRIZES); a locked one can still be
 ## tried on the car, and worn for the day by watching an ad. Your paint is Settings "livery", as the lobby's Paint page.
 
@@ -12,7 +12,6 @@ const COLOURS := [
 	"#c8102e", "#e4002b", "#7a0019", "#ff5f00", "#ffb000", "#ffd60a", "#2e7d32", "#00843d", "#0b5d3b", "#00a3e0",
 	"#1d428a", "#0a3d91", "#0a1f4d", "#5b2c83", "#ff6fae", "#f2f2f2", "#c9cbcf", "#9a9fa5", "#4a4e55", "#111214",
 ]
-const RIMS := ["#1c1c1e", "#4a4e55", "#9a9fa5", "#f2f2f2", "#c9a227", "#b87333", "#c8102e", "#0a3d91"]
 const CALIPERS := ["#ffd60a", "#c8102e", "#ff5f00", "#0a84ff", "#30d158", "#f2f2f2", "#1c1c1e", "#5b2c83"]
 const NUMBER_COLOURS := ["#ffffff", "#111214", "#ffd60a", "#c8102e", "#0a3d91", "#00843d"]
 const FINISHES := [["gloss", "Gloss"], ["metallic", "Metallic"], ["matte", "Matte"], ["pearl", "Pearl"]]
@@ -26,7 +25,7 @@ const PRIZES := {
 	"design:pinstripe": ["wins", 3, "Win 3 races"],
 }
 const CATS := [["base", "Colour", "brush"], ["finish", "Finish", "star"], ["design", "Design", "flag"], ["accent", "Second colour", "brush"],
-	["aero", "Aero", "car"], ["number", "Number", "list"], ["rims", "Rims", "gear"], ["calipers", "Calipers", "gear"]]
+	["aero", "Aero", "car"], ["number", "Number", "list"], ["calipers", "Calipers", "gear"]]
 
 static func show(app: App) -> void:
 	app.screen = "m_paint"
@@ -155,9 +154,6 @@ static func _options(app: App, st: Dictionary, lv: Dictionary, s: Dictionary) ->
 	match key:
 		"base", "accent":
 			for hex: String in COLOURS:
-				row.add_child(_swatch(hex, Color(str(lv.get(key, ""))).to_html(false) == Color(hex).to_html(false), func() -> void: s.pick.call(key, hex)))
-		"rims":
-			for hex: String in RIMS:
 				row.add_child(_swatch(hex, Color(str(lv.get(key, ""))).to_html(false) == Color(hex).to_html(false), func() -> void: s.pick.call(key, hex)))
 		"calipers":
 			for hex: String in CALIPERS:

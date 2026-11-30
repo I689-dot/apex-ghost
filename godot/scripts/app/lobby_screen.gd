@@ -766,7 +766,6 @@ static func _paint_page(app: App, cars: Array, mine: Dictionary, extra: Array) -
 	col.add_child(UIW.row(I18n.t("Number"), num_row))
 	col.add_child(UIW.row(I18n.t("Number colour"), _swatches(lv.numberColor, ["#ffffff", "#111214", "#ffd60a", "#c8102e", "#0a3d91", "#00843d"], func(c: String) -> void: changed.call("numberColor", c))))
 	col.add_child(UIW.section(I18n.t("Wheels")))
-	col.add_child(UIW.row(I18n.t("Rims"), _swatches(lv.rims, ["#1c1c1e", "#9a9fa5", "#f2f2f2", "#c9a227", "#c8102e", "#0a3d91"], func(c: String) -> void: changed.call("rims", c))))
 	col.add_child(UIW.row(I18n.t("Calipers"), _swatches(lv.calipers, ["#ffd60a", "#c8102e", "#1c1c1e", "#0a84ff", "#30d158", "#f2f2f2"], func(c: String) -> void: changed.call("calipers", c))))
 	var right := UIW.scroll(col)
 	right.custom_minimum_size = Vector2(380 if touch else 520, 0)

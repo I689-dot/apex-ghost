@@ -5,7 +5,8 @@ extends RefCounted
 ## - decals, banners, stickers, logos and number plates are not drawn;
 ## - rims and calipers take the driver's colours, without their textures (and their makers' marks);
 ## - tyres are plain rubber (no sidewall lettering).
-## A livery: {base, accent, finish, design, aero, number, showNumber, numberColor, rims, calipers} (Settings' "livery").
+## A livery: {base, accent, finish, design, aero, number, showNumber, numberColor, rims, calipers} (Settings' "livery";
+## "rims" is no longer drawn: the cars keep their own wheels, 2026-11-25).
 
 const SHADER := preload("res://shaders/car_paint.gdshader")
 const DESIGNS := ["plain", "stripes", "twotone", "fade", "side", "hoop", "center", "chevron", "pinstripe", "split"]
@@ -127,13 +128,12 @@ static func apply(visual: CarVisual, livery: Dictionary) -> void:
 				# the wheel's outermost surface is its tyre, whatever its material is called (the Wrenfeld's took the
 				# rims' colour: orange tyres)
 				_flat(own.call(), Color(0.045, 0.045, 0.05), 0.0, 0.88)
-			elif in_caliper or (in_spin and (RIM_MATS.get(mid, []) as Array).has(nm)):
-				_flat(own.call(), Color(livery.get("calipers" if in_caliper else "rims", "#1c1c1e")), 0.45 if in_caliper else 0.6, 0.35)
+			elif in_caliper:
+				_flat(own.call(), Color(livery.get("calipers", "#ffd60a")), 0.45, 0.35)
 			elif _tyre_re.search(nm) != null or (TYRE_MATS.get(mid, []) as Array).has(nm):
 				_flat(own.call(), Color(0.045, 0.045, 0.05), 0.0, 0.88)
-			elif in_spin and _disc_re.search(nm) == null and not sm.resource_name.begins_with("LIGHT_"):
-				# the rim's other parts (spokes, the motion-blurred rim)
-				_flat(own.call(), Color(livery.get("rims", "#1c1c1e")), 0.6, 0.35)
+			# the rims keep the car's own wheels, textures and all (the user, 2026-11-25: "delete those ugly wheels fully
+			# flat with no design, leave the default ones": a rim colour painted them one flat colour)
 	visual.apply_dents()
 
 ## A wheel's tyre surfaces: those reaching (within TYRE_REACH) the wheel's outer radius round its axle (the node's X

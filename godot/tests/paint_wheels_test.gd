@@ -1,5 +1,5 @@
 extends Node
-## The rims' and calipers' colours stay on the wheels (the user, 2026-11-24: "when changing the rims color you also change
+## The calipers' colour stays on the wheels and a rim colour shows nowhere (the cars keep their own wheels, 2026-11-25) (the user, 2026-11-24: "when changing the rims color you also change
 ## the car interior and some other random stuff ... with the calipers it happens the same"): every car is painted with
 ## purple rims and teal calipers; no surface outside the wheels may take either colour, and a second car of the same
 ## model painted with other wheels keeps its own.
@@ -58,8 +58,10 @@ func _wheels(v: CarVisual, rim: Color) -> Array:
 					outer_col = a
 		if outer_col.get_luminance() > 0.2:
 			out.append("%s tyre %s" % [key.get_file(), outer_col.to_html(false)])
-		if not has_rim:
-			out.append("%s no rim colour" % key.get_file())
+		# (since 2026-11-25 the rims keep the car's own wheels: a rim colour must show nowhere, the user's "delete those
+		# ugly wheels fully flat with no design, leave the default ones")
+		if has_rim:
+			out.append("%s painted with the rim colour" % key.get_file())
 	return out
 
 func _run() -> void:
@@ -86,8 +88,8 @@ func _run() -> void:
 					var a := _albedo((n as MeshInstance3D).get_active_material(s))
 					if a.is_equal_approx(Color(Color(red), a.a)) or a.is_equal_approx(Color(Color(green), a.a)):
 						shared.append("%s#%d" % [n.name, s])
-		# each wheel: its outermost surface dark rubber (the tyre took the rims' colour on some cars), and the rims'
-		# colour somewhere on it
+		# each wheel: its outermost surface dark rubber (the tyre took the rims' colour on some cars), and the rim colour
+		# nowhere on it (the cars keep their own wheels)
 		var wheels := _wheels(model, Color(red))
 		var ok := leaked.is_empty() and shared.is_empty() and wheels.is_empty()
 		print(("ok   " if ok else "FAIL ") + "%s: outside the wheels %s, on the other car %s, wheels %s" % [c.id, leaked, shared, wheels])
