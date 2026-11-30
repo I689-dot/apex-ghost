@@ -57,7 +57,13 @@ static func card(title: String, photo_path: String = "", tint: float = 0.95) -> 
 		var strip := PanelContainer.new()
 		strip.add_theme_stylebox_override("panel", UIKit.box(STRIP, Color(0, 0, 0, 0), 0, 0, Vector2(10, 4)))
 		strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		strip.add_child(UIKit.label(title.to_upper(), 15, UIKit.TEXT, true, 600))
+		# (a long circuit name ends in "…" at the card's edge: it ran on over the next card, the user's "text over
+		# other", 2026-11-24)
+		var tl := UIKit.label(title.to_upper(), 15, UIKit.TEXT, true, 600)
+		tl.clip_text = true
+		tl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		tl.custom_minimum_size = Vector2(1, 0)
+		strip.add_child(tl)
 		col.add_child(strip)
 	var body := MarginContainer.new()
 	body.name = "body"

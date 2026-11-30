@@ -243,6 +243,7 @@ static func _card(c: Dictionary, on: bool, cb: Callable) -> Button:
 	var n := UIKit.label(str(c.name).to_upper(), 13, UIKit.TEXT, true, 600)
 	n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	n.clip_text = true
+	n.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	row.add_child(n)
 	if not Garage.owns(c.id):
 		row.add_child(MobileUI.Icon.make("lock", 16, UIKit.TEXT))
