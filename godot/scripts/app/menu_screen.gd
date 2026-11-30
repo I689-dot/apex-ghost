@@ -353,7 +353,7 @@ static func _online_tab(app: App, online: bool, code: LineEdit, err: Label, join
 		left.add_child(UIW.panel(join_p))
 		left.add_child(_host_panel(host))
 	else:
-		left.add_child(_gate(I18n.t("You are offline"), I18n.t("Rooms, friends and live sessions need the game server. Solo races and the championship work offline."), sign_in))
+		left.add_child(_gate(I18n.t("You are offline"), I18n.t("Rooms and friends need the game server. Solo races and the championship work offline."), sign_in))
 		join_p.add_child(UIW.section(I18n.t("Join a race hosted on a device")))
 		var jr := UIW.hbox(8)
 		code.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -365,7 +365,9 @@ static func _online_tab(app: App, online: bool, code: LineEdit, err: Label, join
 		left.add_child(_host_panel(host))
 	row.add_child(UIW.scroll(left) if UIKit.touch() else left)
 	if online:
-		var rl := SocialUI.room_list(app, func(c: String) -> void: code.text = c; join_it.call(false), func(c: String) -> void: join_it.call(true, c))
+		# your friends, their invitations and where they race (the public "live sessions" list was taken out: the user,
+		# 2026-11-24)
+		var rl := SocialUI.friends_panel(app, func(c: String) -> void: code.text = c; join_it.call(false), func(c: String) -> void: join_it.call(true, c))
 		rl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		rl.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		row.add_child(rl)

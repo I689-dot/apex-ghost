@@ -232,7 +232,8 @@ static func friends_panel(app: App, join: Callable, watch: Callable) -> Control:
 	# (a lambda captures by value: it reaches itself through this dictionary, else it calls an empty Callable)
 	var _self := {}
 	_self.refresh = func() -> void:
-		var all: Array = await Account.friends()
+		var got: Dictionary = await Account.friends_and_invites()
+		var all: Array = got.friends
 		if not is_instance_valid(list):
 			return
 		var rank := func(f: Dictionary) -> int:
@@ -244,6 +245,15 @@ static func friends_panel(app: App, join: Callable, watch: Callable) -> Control:
 		all.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return rank.call(a) < rank.call(b) or (rank.call(a) == rank.call(b) and a.nick.naturalnocasecmp_to(b.nick) < 0))
 		for c in list.get_children():
 			c.queue_free()
+		# race invitations first (the user, 2026-11-24: "allow users to send invitations to races to other friends")
+		for inv: Dictionary in got.invites:
+			var irow := UIW.hbox(10)
+			var it := UIKit.label(I18n.t("{nick} invites you to race", {"nick": str(inv.nick)}), 18, MobileUI.GOLD, true, 700)
+			it.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			irow.add_child(it)
+			var room := str(inv.room)
+			irow.add_child(UIKit.button(I18n.t("Join"), func() -> void: join.call(room), true))
+			list.add_child(UIW.row_line(irow))
 		if all.is_empty():
 			list.add_child(UIW.muted(I18n.t("No friends yet: add them by their nickname.")))
 		for f: Dictionary in all:
@@ -306,51 +316,6 @@ static func _friend_row(app: App, f: Dictionary, join: Callable, watch: Callable
 	if f.status == "friend":
 		act.call("×", func() -> void: await Account.remove_friend(f.id))
 	return row
-
-# --------------------------------------------------------------- live rooms ---
-
-static func room_list(app: App, join: Callable, watch: Callable) -> Control:
-	var list := UIW.vbox(6)
-	list.add_child(UIW.muted(I18n.t("Looking for public sessions…")))
-	var phase_text := func(r: Dictionary) -> String:
-		if r.phase == "lobby":
-			return I18n.t("In the lobby")
-		if r.phase == "briefing":
-			return I18n.t("Briefing")
-		if r.kind == "race":
-			return I18n.t("Race · {n} laps", {"n": r.raceLaps}) if r.raceLaps > 0 else I18n.t("Race · timed")
-		if r.kind == "practice":
-			return I18n.t("Free practice")
-		return I18n.t("Qualifying · {m} min", {"m": r.sessionMinutes})
-	var refresh := func() -> void:
-		var rooms: Array = await Connection.list_public_rooms()
-		if not is_instance_valid(list) or app.screen != "menu":
-			return
-		for c in list.get_children():
-			c.queue_free()
-		if rooms.is_empty():
-			list.add_child(UIW.muted(I18n.t("No public sessions right now. Create a room and make it public, or play solo.")))
-		for r: Dictionary in rooms:
-			var row := UIW.hbox(12)
-			row.add_child(UIKit.label(I18n.t(app.track_entry(r.trackId).get("name", r.trackId)), 17, UIKit.TEXT, false, 700))
-			row.add_child(UIKit.label(phase_text.call(r), 15))
-			var who := UIKit.label("%s: %s · %s" % [I18n.t("Host"), r.host, I18n.t("Drivers {n}/{max}", {"n": r.drivers, "max": r.maxPlayers})], 14, UIKit.MUTED)
-			who.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			row.add_child(who)
-			if r.phase == "lobby" and r.drivers < r.maxPlayers:
-				row.add_child(UIKit.button(I18n.t("Join"), func() -> void: join.call(r.code)))
-			row.add_child(UIKit.button(I18n.t("Watch"), func() -> void: watch.call(r.code)))
-			list.add_child(UIW.row_line(row))
-	var col := UIW.vbox(8)
-	col.add_child(UIW.section(I18n.t("Live sessions")))
-	col.add_child(list)
-	var timer := Timer.new()
-	timer.wait_time = 15.0
-	timer.autostart = true
-	timer.timeout.connect(refresh)
-	col.add_child(timer)
-	refresh.call_deferred()
-	return UIW.panel(col)
 
 # ----------------------------------------------------------------- records ---
 

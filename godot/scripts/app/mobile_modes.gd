@@ -368,7 +368,7 @@ static func _online(app: App, cards: HBoxContainer) -> void:
 		var err := await app.join(r.code, MobileHome.nick())
 		if err != "":
 			app.show_menu(err)))
-	cards.add_child(_mode_card(I18n.t("Friends"), "res://assets/ui/photo_aerial.webp", I18n.t("Where your friends race, live sessions"), func() -> void: app.show_classic_menu("friends"), lock))
+	cards.add_child(_mode_card(I18n.t("Friends"), "res://assets/ui/photo_aerial.webp", I18n.t("Your friends, their invitations, where they race"), func() -> void: app.show_classic_menu("friends"), lock))
 
 static func _join_dialog(app: App) -> void:
 	var m := UIW.modal(app.overlay_layer, 460)

@@ -220,8 +220,19 @@ func logout() -> void:
 	_save(null)
 
 func friends() -> Array:
+	return (await friends_and_invites()).friends
+
+## Friends and the race invitations sent to me in the last 15 minutes: {friends: [...], invites: [{from, nick, room, at}]}.
+## (A server without invitations gives none.)
+func friends_and_invites() -> Dictionary:
 	var r := await api("friends")
-	return r.data.get("friends", []) if r.ok else []
+	if not r.ok:
+		return {"friends": [], "invites": []}
+	return {"friends": r.data.get("friends", []), "invites": r.data.get("invites", [])}
+
+## Invite a friend (their id) to the room I am in (its code).
+func invite_to_race(id: String, room: String) -> Dictionary:
+	return await api("friends/invite", {"id": id, "room": room})
 
 func add_friend(nick: String) -> Dictionary:
 	return await api("friends/add", {"nick": nick})

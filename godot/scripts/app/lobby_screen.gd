@@ -103,6 +103,47 @@ static func _go(app: App, page: String) -> void:
 	_preview = ""
 	app.render_lobby()
 
+## Your friends, each with INVITE: it shows in their friends list for 15 minutes with JOIN (Account.invite_to_race).
+static func _invite_friends(app: App, code: String) -> void:
+	var m := UIW.modal(app.overlay_layer, 560, true)
+	var b: VBoxContainer = m.body
+	UIW.modal_head(b, I18n.t("Invite friends"), func() -> void: m.root.queue_free(), I18n.t("Room {c}", {"c": code}))
+	var list := UIW.vbox(6)
+	list.add_child(UIW.muted(I18n.t("Loading your friends…"), 15))
+	b.add_child(list)
+	var friends: Array = await Account.friends()
+	if not is_instance_valid(list):
+		return
+	for c in list.get_children():
+		c.queue_free()
+	var any := false
+	for f: Dictionary in friends:
+		if f.status != "friend":
+			continue
+		any = true
+		var row := UIW.hbox(10)
+		var nm := UIKit.label(str(f.nick), 18, UIKit.GOOD if f.get("presence") != null else UIKit.TEXT, false, 700)
+		nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(nm)
+		var id: String = f.id
+		var btn := UIKit.button(I18n.t("Invite"), Callable(), true)
+		btn.pressed.connect(func() -> void:
+			btn.disabled = true
+			var r: Dictionary = await Account.invite_to_race(id, code)
+			if not is_instance_valid(btn):
+				return
+			if r.ok:
+				btn.text = I18n.t("Invited")
+			else:
+				btn.disabled = false
+				# (a game server from before invitations has no such route: "Not found.")
+				var msg := str(r.error)
+				app.toast_error(I18n.t("Invitations need the latest game server.") if msg == "" or msg.to_lower().begins_with("not found") else msg))
+		row.add_child(btn)
+		list.add_child(UIW.row_line(row))
+	if not any:
+		list.add_child(UIW.muted(I18n.t("No friends yet: add them by their driver name in Friends."), 15))
+
 ## The weekend's frame: the top bar (‹ back, the tabs, the room code and the gear), the page, and the bottom bar with
 ## what is missing and the one big action.
 static func _frame(app: App, room: Dictionary, mine: Dictionary, cars: Array, is_host: bool, body: Control, extra: Array) -> Control:
@@ -117,6 +158,8 @@ static func _frame(app: App, room: Dictionary, mine: Dictionary, cars: Array, is
 		right.append(UIKit.button(I18n.t("Copy"), func() -> void:
 			DisplayServer.clipboard_set(room.code)
 			app.toast(I18n.t("Room code copied"))))
+		if Account.account() != null and not LocalRoom.is_hosted_code(room.code):
+			right.append(UIKit.button(I18n.t("Invite friends"), func() -> void: _invite_friends(app, str(room.code))))
 	right.append(MenuScreen._icon_button("⚙", I18n.t("Settings"), app.open_settings))
 	var opts := {
 		"title": I18n.t("Race weekend") if not UIKit.touch() else "", "back": app.leave if _page == "hub" else func() -> void: _go(app, "hub"),
