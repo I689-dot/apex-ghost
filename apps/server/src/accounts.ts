@@ -34,6 +34,7 @@ export type AccountOp =
   | 'friends/add'
   | 'friends/accept'
   | 'friends/remove'
+  | 'friends/invite'
   | 'presence'
   | 'records'
   | 'stats'
@@ -100,6 +101,9 @@ function sameHash(a: string, b: string): boolean {
   return d === 0;
 }
 
+/** How long a race invitation stays in the friend's list (ms). */
+const INVITE_TTL_MS = 15 * 60 * 1000;
+
 const SCHEMA = `
 create table if not exists users (
   id text primary key,
@@ -125,6 +129,13 @@ create table if not exists friends (
   check (user_id <> friend_id)
 );
 create index if not exists friends_friend on friends (friend_id);
+create table if not exists race_invites (
+  to_id text not null references users (id) on delete cascade,
+  from_id text not null references users (id) on delete cascade,
+  room text not null,
+  created_at integer not null,
+  primary key (to_id, from_id)
+);
 create table if not exists laps (
   id integer primary key autoincrement,
   user_id text not null references users (id) on delete cascade,
@@ -280,7 +291,10 @@ export class AccountsDO extends DurableObject<Record<string, never>> {
           return { status: 200, body: { user: u } };
         }
         case 'friends':
-          return { status: 200, body: { friends: this.friends(token) } };
+          return { status: 200, body: { friends: this.friends(token), invites: this.raceInvites(token) } };
+        case 'friends/invite':
+          this.inviteToRace(token, body);
+          return { status: 200, body: { ok: true } };
         case 'friends/add':
           this.addFriend(token, body);
           return { status: 200, body: { ok: true } };
@@ -894,6 +908,36 @@ export class AccountsDO extends DurableObject<Record<string, never>> {
       id,
       Date.now(),
     );
+  }
+
+  /** A friend invited to the room you are in (the Godot app's lobby): it shows in their friends list for INVITE_TTL_MS. */
+  private inviteToRace(token: string | null, body: Record<string, unknown>): void {
+    const me = this.requireUser(token);
+    const id = typeof body.id === 'string' ? body.id : '';
+    const room = typeof body.room === 'string' ? body.room.trim().toUpperCase() : '';
+    if (!/^[A-Z0-9]{4,8}$/.test(room)) throw new HttpError(400, 'That room code is not valid.');
+    const friends =
+      this.rows("select 1 from friends where user_id = ? and friend_id = ? and status = 'accepted'", me.id, id).length > 0 &&
+      this.rows("select 1 from friends where user_id = ? and friend_id = ? and status = 'accepted'", id, me.id).length > 0;
+    if (!friends) throw new HttpError(404, 'You can only invite your friends.');
+    this.sql.exec(
+      'insert into race_invites (to_id, from_id, room, created_at) values (?, ?, ?, ?) on conflict (to_id, from_id) do update set room = excluded.room, created_at = excluded.created_at',
+      id,
+      me.id,
+      room,
+      Date.now(),
+    );
+  }
+
+  /** Race invitations to me from the last INVITE_TTL_MS, newest first; older ones are dropped. */
+  private raceInvites(token: string | null): { from: string; nick: string; room: string; at: number }[] {
+    const me = this.requireUser(token);
+    const since = Date.now() - INVITE_TTL_MS;
+    this.sql.exec('delete from race_invites where created_at < ?', since);
+    return this.rows<{ from_id: string; nick: string; room: string; created_at: number }>(
+      'select i.from_id as from_id, u.nick as nick, i.room as room, i.created_at as created_at from race_invites i join users u on u.id = i.from_id where i.to_id = ? order by i.created_at desc',
+      me.id,
+    ).map((r) => ({ from: r.from_id, nick: r.nick, room: r.room, at: r.created_at }));
   }
 
   /** Unfriend, cancel a request or decline one. */

@@ -112,7 +112,8 @@ async function accountApi(req: Request, env: Env, path: string): Promise<Respons
       const pres = (await res.json()) as Record<string, Presence>;
       for (const f of list) f.presence = pres[f.id] ?? null;
     }
-    return json({ friends: list });
+    // (race invitations to me: the Godot app's; the web game ignores them)
+    return json({ friends: list, invites: (r.body as { invites?: unknown[] }).invites ?? [] });
   }
   return json(r.body, r.status);
 }
@@ -147,7 +148,7 @@ export default {
       return out;
     }
     const am = url.pathname.match(
-      /^\/api\/(?:account\/)?(register|login|guest|resume|nick|play-games|logout|delete|password|me|profile|friends(?:\/add|\/accept|\/remove)?|presence|records|stats|trace|telemetry|traces|drivers|wallet|redeem|invite(?:\/apply)?|ranking)$/,
+      /^\/api\/(?:account\/)?(register|login|guest|resume|nick|play-games|logout|delete|password|me|profile|friends(?:\/add|\/accept|\/remove|\/invite)?|presence|records|stats|trace|telemetry|traces|drivers|wallet|redeem|invite(?:\/apply)?|ranking)$/,
     );
     if (am) return accountApi(req, env, am[1]);
 
