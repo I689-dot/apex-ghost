@@ -16,6 +16,9 @@ func _run() -> void:
 	var seconds := float(args[1]) if args.size() > 1 else 8.0
 	if OS.get_environment("LINE") != "":
 		Settings.data.racingLine = OS.get_environment("LINE")
+	# LIVERY='{"base": "#c8102e", ...}': my car's livery for the run (the menu photos: not whatever this PC has saved)
+	if OS.get_environment("LIVERY") != "":
+		(Settings.data.livery as Dictionary).merge(JSON.parse_string(OS.get_environment("LIVERY")), true)
 	# DISPLAY_SET='{"eyeAdaptation": false}': display settings for the run
 	if OS.get_environment("DISPLAY_SET") != "":
 		Settings.data.display.merge(JSON.parse_string(OS.get_environment("DISPLAY_SET")), true)
