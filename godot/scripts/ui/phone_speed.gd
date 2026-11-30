@@ -5,14 +5,16 @@ extends Control
 ## a touch screen, at the bottom centre between the steering pad and the pedals. Drawn, not built from nodes: set()
 ## every frame, a redraw only when a shown value changes.
 
-## Its size before the HUD's scale (units).
-const SIZE := Vector2(190, 66)
+## Its scale over the first version's (the user, 2026-11-30: "bigger speed and gear") and its size before the HUD's
+## scale (units).
+const U := 1.35
+const SIZE := Vector2(190, 66) * U
 ## The arc's share of the revs where it turns from white to red (the shift lights' window).
 const RED_FROM := 0.86
 ## The rev arc: how many segments, its radius and half its width (units); a big radius keeps it shallow.
 const SEGMENTS := 14
-const ARC_RADIUS := 180.0
-const ARC_HALF_SPAN := 54.0
+const ARC_RADIUS := 180.0 * U
+const ARC_HALF_SPAN := 54.0 * U
 
 var _speed := -1
 var _gear := -99
@@ -42,7 +44,7 @@ func _draw() -> void:
 	var w := SIZE.x
 	# the rev arc (the reference's): a wide shallow arc of segments over the speed, lit with the revs, red near the
 	# limiter, a dot riding above its lit end
-	var c := Vector2(w * 0.31, ARC_RADIUS + 8.0)
+	var c := Vector2(w * 0.31, ARC_RADIUS + 8.0 * U)
 	var half := asin(ARC_HALF_SPAN / ARC_RADIUS)
 	var a0 := -PI * 0.5 - half
 	var step := 2.0 * half / SEGMENTS
@@ -54,19 +56,19 @@ func _draw() -> void:
 		if lit:
 			col = Color(1, 0.2, 0.22) if share > RED_FROM else Color(1, 1, 1, 0.85)
 		var s0 := a0 + i * step + gap * 0.5
-		draw_arc(c, ARC_RADIUS, s0, s0 + step - gap, 4, col, 4.0, true)
+		draw_arc(c, ARC_RADIUS, s0, s0 + step - gap, 4, col, 4.0 * U, true)
 	if _rev > 0.0:
 		var at := a0 + 2.0 * half * _rev
 		var dot_col := Color(1, 0.2, 0.22) if _rev > RED_FROM else Color.WHITE
-		draw_circle(c + Vector2(cos(at), sin(at)) * (ARC_RADIUS + 7.0), 2.5, dot_col, true, -1.0, true)
+		draw_circle(c + Vector2(cos(at), sin(at)) * (ARC_RADIUS + 7.0 * U), 2.5 * U, dot_col, true, -1.0, true)
 	# the speed under the arc, its unit under it
 	var fd := UIKit.font(true, 800)
 	var fs := UIKit.font(false, 600)
 	var sp := str(maxi(_speed, 0))
-	draw_string(fd, Vector2(0, 49), sp, HORIZONTAL_ALIGNMENT_CENTER, w * 0.62, 30, Color.WHITE)
-	draw_string(fs, Vector2(0, 63), _unit, HORIZONTAL_ALIGNMENT_CENTER, w * 0.62, 11, Color(1, 1, 1, 0.7))
+	draw_string(fd, Vector2(0, 49 * U), sp, HORIZONTAL_ALIGNMENT_CENTER, w * 0.62, int(30 * U), Color.WHITE)
+	draw_string(fs, Vector2(0, 63 * U), _unit, HORIZONTAL_ALIGNMENT_CENTER, w * 0.62, int(11 * U), Color(1, 1, 1, 0.7))
 	# a thin divider, the gear and its box type
-	draw_line(Vector2(w * 0.66, 24), Vector2(w * 0.66, 62), Color(1, 1, 1, 0.35), 1.5)
+	draw_line(Vector2(w * 0.66, 24 * U), Vector2(w * 0.66, 62 * U), Color(1, 1, 1, 0.35), 1.5 * U)
 	var g := "R" if _gear < 0 else ("N" if _gear == 0 else str(_gear))
-	draw_string(fd, Vector2(w * 0.7, 49), g, HORIZONTAL_ALIGNMENT_CENTER, w * 0.26, 30, Color.WHITE)
-	draw_string(fs, Vector2(w * 0.7, 63), "MT" if _manual else "AT", HORIZONTAL_ALIGNMENT_CENTER, w * 0.26, 11, Color(1, 1, 1, 0.7))
+	draw_string(fd, Vector2(w * 0.7, 49 * U), g, HORIZONTAL_ALIGNMENT_CENTER, w * 0.26, int(30 * U), Color.WHITE)
+	draw_string(fs, Vector2(w * 0.7, 63 * U), "MT" if _manual else "AT", HORIZONTAL_ALIGNMENT_CENTER, w * 0.26, int(11 * U), Color(1, 1, 1, 0.7))

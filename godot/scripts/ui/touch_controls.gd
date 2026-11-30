@@ -51,8 +51,15 @@ func _init() -> void:
 	UIKit.full(self)
 	TouchPrefs.on_change(_layout)
 
+## The icon column's glyphs by icon name, loaded before the first draw (a texture first loaded inside _draw() is drawn
+## as a white square).
+var _icon_tex := {}
+
 func _ready() -> void:
 	visible = false
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	for n: String in ["menu", "tune", "camera", "chat"]:
+		_icon_tex[n] = load("res://assets_static/ui/icons/hud_%s.svg" % n)
 	_layout()
 	get_viewport().size_changed.connect(_layout)
 	if DisplayServer.is_touchscreen_available():
@@ -67,8 +74,9 @@ func set_active(on: bool) -> void:
 		_release_all()
 	queue_redraw()
 
-## The phone's icon column at the top left (pause, aids, camera, chat), each this wide before the screen's factor k.
-const ICON := 30.0
+## The phone's icon column at the top left (pause, aids, camera, chat), each this wide before the screen's factor k
+## (30 before 2026-11-30: the user chose "smaller left buttons", more of the road in view).
+const ICON := 23.0
 
 ## The parts of the screen a notch or the system bars cover, in viewport units: [left, top, right, bottom].
 static func safe_insets(vp: Vector2) -> Array:
@@ -503,27 +511,14 @@ func _draw_shift(w: Widget, a: float, k: float) -> void:
 	var tip := c + Vector2(0, -h if up else h)
 	draw_colored_polygon(PackedVector2Array([tip, c + Vector2(-h, h if up else -h), c + Vector2(h, h if up else -h)]), col)
 
-## The icon column's icons: drawn with lines over a faint glass disc.
-func _draw_icon(w: Widget, a: float, k: float) -> void:
+## The icon column's icons: Phosphor's glyphs (assets_static/ui/icons/hud_*.svg; they were lines drawn in code, the
+## user's "avoid CSS-created things") over a faint glass disc.
+func _draw_icon(w: Widget, a: float, _k: float) -> void:
 	var c := w.rect.get_center()
 	var r := w.rect.size.x / 2.0
-	draw_circle(c, r, Color(0.02, 0.03, 0.05, (0.42 if w.down else 0.22) * a))
-	draw_arc(c, r - 0.5, 0.0, TAU, 28, Color(1, 1, 1, 0.25 * a), 1.0, true)
-	var col := Color(1, 1, 1, 0.92 * a)
-	var t := 2.0 * k * 0.8
-	var u := r * 0.46
-	match w.icon:
-		"menu":
-			for dy: float in [-u * 0.6, 0.0, u * 0.6]:
-				draw_line(c + Vector2(-u, dy), c + Vector2(u, dy), col, t, true)
-		"tune":
-			draw_line(c + Vector2(-u, -u * 0.45), c + Vector2(u, -u * 0.45), col, t, true)
-			draw_line(c + Vector2(-u, u * 0.45), c + Vector2(u, u * 0.45), col, t, true)
-			draw_circle(c + Vector2(u * 0.35, -u * 0.45), t * 1.8, col)
-			draw_circle(c + Vector2(-u * 0.4, u * 0.45), t * 1.8, col)
-		"camera":
-			draw_rect(Rect2(c + Vector2(-u, -u * 0.6), Vector2(u * 2.0, u * 1.35)), col, false, t)
-			draw_arc(c + Vector2(0, u * 0.08), u * 0.42, 0.0, TAU, 20, col, t, true)
-		"chat":
-			draw_rect(Rect2(c + Vector2(-u, -u * 0.7), Vector2(u * 2.0, u * 1.2)), col, false, t)
-			draw_line(c + Vector2(-u * 0.4, u * 0.5), c + Vector2(-u * 0.7, u * 0.95), col, t, true)
+	draw_circle(c, r, Color(0.02, 0.03, 0.05, (0.38 if w.down else 0.16) * a))
+	draw_arc(c, r - 0.5, 0.0, TAU, 28, Color(1, 1, 1, 0.18 * a), 1.0, true)
+	var tex: Texture2D = _icon_tex.get(w.icon)
+	if tex != null:
+		var u := r * 1.1
+		draw_texture_rect(tex, Rect2(c - Vector2(u, u) * 0.5, Vector2(u, u)), false, Color(1, 1, 1, 0.9 * a))

@@ -292,7 +292,8 @@ func _layout() -> void:
 	_center(_wrong_panel, s.y * 0.3)
 	_stack_banners()
 	_center(_draft, s.y - 118.0 - 14.0)
-	_center(_reset_hint, s.y - 140.0 - 24.0)
+	# (a phone: under the lap time, not over the cockpit's display between the pedals)
+	_center(_reset_hint, s.y * 0.2 if touch else s.y - 140.0 - 24.0)
 	timing.position = Vector2((s.x - timing.size.x) / 2.0, s.y * 0.12)
 	_apply_layout(true)
 
@@ -567,17 +568,28 @@ func _flag_box(kind: String) -> StyleBoxFlat:
 			return UIKit.box(Color("111111"), Color.WHITE, 2, 4, Vector2(10, 1))
 	return UIKit.box(Color("ffd60a"), Color(0, 0, 0, 0), 0, 4, Vector2(10, 1))
 
-## The tower's rows: the top three, then you with two cars either side, a divider where rows are skipped.
+## The tower's rows: the top three, then you with two cars either side, a divider where rows are skipped. On a phone
+## PHONE_ROWS: the leader, then the cars round you (the user, 2026-11-30: "shorter standings").
+const PHONE_ROWS := 5
+
 func _tower_rows(list: Array, me: String) -> Array:
 	var i := 0
 	for k in list.size():
 		if list[k].id == me:
 			i = k
 			break
-	var keep := {0: true, 1: true, 2: true}
-	for k in range(i - 2, i + 3):
-		if k >= 0 and k < list.size():
+	var keep := {}
+	if touch:
+		# the leader, and a window of the others round you: two ahead, one behind (more ahead near the back)
+		keep[0] = true
+		var first := clampi(i - 2, 1, maxi(1, list.size() - (PHONE_ROWS - 1)))
+		for k in range(first, mini(first + PHONE_ROWS - 1, list.size())):
 			keep[k] = true
+	else:
+		keep = {0: true, 1: true, 2: true}
+		for k in range(i - 2, i + 3):
+			if k >= 0 and k < list.size():
+				keep[k] = true
 	var idx: Array = keep.keys().filter(func(k: int) -> bool: return k < list.size())
 	idx.sort()
 	var out: Array = []
