@@ -62,7 +62,12 @@ const CONIFER_RE := "(?i)^trees_new_spa1"
 ## Values every circuit shares, as its surfaces are the same scans: the scanned road asphalt's albedo (a profile's
 ## "target" for its racing surface), the scanned forest's tint ("@forest") and the scanned gravel's repeat in metres
 ## (a profile's "scans").
-const ROAD_ALBEDO := [0.19, 0.19, 0.195]
+## The road at 0.08: the colour High and Ultra drew before 0d4cdb7 (their ground-detail pass halved it: 135-139/255 on
+## the Nürburgring grid at midday); one colour on every quality since, but at 0.19 it read near white in the sun
+## (176/255; dry asphalt photographs at about 100-130). Measured at 0.08: 129 / 137 / 137 / 146 (Low, Medium, High,
+## Ultra: Ultra's 16x anisotropic filtering samples the texture's finer, lighter mipmaps), 127 / 128 on the phones'
+## renderer. The user, 2026-11-30: "Darker, like old Ultra".
+const ROAD_ALBEDO := [0.08, 0.08, 0.082]
 const FOREST_TINT := [0.27, 0.31, 0.16]
 const GRAVEL_TILE := 1.5
 
