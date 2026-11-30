@@ -160,7 +160,7 @@ static func _bottom_bar(app: App, rerender: Callable) -> Control:
 	var row := UIW.hbox(6)
 	for it: Array in [["cart", I18n.t("Shop"), func() -> void: open_store(app, "foryou"), Shop.has_free() or Shop.starter_left_s() > 0],
 			["car", I18n.t("Cars"), func() -> void: MobileCars.show(app), not Garage.unrevealed().is_empty()],
-			["brush", I18n.t("Paint"), func() -> void: paint(app), false],
+			["brush", I18n.t("Paint"), func() -> void: MobilePaint.show(app), false],
 			["calendar", I18n.t("Daily"), func() -> void: MobileDaily.show(app), Progression.login_ready() or Progression.goals_ready() > 0]]:
 		var b := Button.new()
 		b.focus_mode = Control.FOCUS_ALL
@@ -446,6 +446,8 @@ static func contracts(app: App, rerender: Callable) -> void:
 	b.add_child(UIW.muted(I18n.t("New contracts every day. Offline races count."), 14))
 
 ## Paint: the lobby's Paint page (the livery editor) in a solo room.
+## The lobby's Paint page in a solo room (the home's Paint button opened it before MobilePaint, 2026-11-25; kept:
+## tests/phone_paint_test.gd).
 static func paint(app: App) -> void:
 	app.set_ui(Control.new())
 	var err := await app.join(LocalRoom.create(), nick())
