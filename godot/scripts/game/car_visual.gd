@@ -265,6 +265,8 @@ func detach(part: String, car_velocity: Vector3, push: Vector3, scene_root: Node
 		if source == null and mi.is_visible_in_tree():
 			source = mi
 		mi.visible = false
+		if part != "wing":
+			_add_structure(mi)
 	if source == null:
 		source = _parts[part][0]
 	if not is_inside_tree() or source.mesh == null:
@@ -317,6 +319,65 @@ func restore_parts() -> void:
 	for key: String in _parts:
 		for mi: MeshInstance3D in _parts[key]:
 			mi.visible = true
+	for s: Variant in _structures:
+		if is_instance_valid(s):
+			(s as Node).queue_free()
+	_structures.clear()
+
+## What shows where a bumper came off: the car's front or rear structure (a crash beam over a radiator / diffuser
+## block in dark metal) inside the part's outline. The models have nothing behind their bumpers: torn off, the hole
+## showed the inside of the body's panels, unlit (the user, 2026-11-24: "when crashing the bumper or any part of the
+## car make it look realistic, cause the inside of the car is not modeled").
+var _structures: Array = []
+static var _structure_mat: StandardMaterial3D
+static var _beam_mat: StandardMaterial3D
+
+func _add_structure(mi: MeshInstance3D) -> void:
+	if mi.mesh == null or mi.get_parent() == null:
+		return
+	var box := mi.mesh.get_aabb()
+	if box.size.length() < 0.1:
+		return
+	if _structure_mat == null:
+		_structure_mat = StandardMaterial3D.new()
+		_structure_mat.albedo_color = Color(0.05, 0.05, 0.055)
+		_structure_mat.metallic = 0.6
+		_structure_mat.roughness = 0.55
+		_beam_mat = StandardMaterial3D.new()
+		_beam_mat.albedo_color = Color(0.2, 0.21, 0.22)
+		_beam_mat.metallic = 0.85
+		_beam_mat.roughness = 0.35
+	var root := Node3D.new()
+	root.name = "structure_" + str(mi.name)
+	root.transform = mi.transform
+	var c := box.get_center()
+	# towards the car's middle (the bumper's inner side): the part's centre is ahead of (front) or behind (rear) it
+	var inward := -signf(c.z) if absf(c.z) > 0.05 else 0.0
+	# the block: the middle of the opening, low and set back inside the bumper's outline (a full-size one stood out of
+	# the nose like a brick)
+	var block := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(box.size.x * 0.6, box.size.y * 0.42, box.size.z * 0.3)
+	block.mesh = bm
+	block.material_override = _structure_mat
+	block.position = c + Vector3(0, -box.size.y * 0.08, inward * box.size.z * 0.22)
+	root.add_child(block)
+	# the crash beam across it, a little ahead of the block
+	var beam := MeshInstance3D.new()
+	var beamm := BoxMesh.new()
+	beamm.size = Vector3(box.size.x * 0.72, maxf(0.05, box.size.y * 0.12), maxf(0.05, box.size.z * 0.12))
+	beam.mesh = beamm
+	beam.material_override = _beam_mat
+	beam.position = c + Vector3(0, -box.size.y * 0.12, inward * box.size.z * 0.02)
+	root.add_child(beam)
+	# drawn at its level's distances only, as the part was (_set_lod_range)
+	for g: GeometryInstance3D in [block, beam]:
+		g.visibility_range_begin = mi.visibility_range_begin
+		g.visibility_range_end = mi.visibility_range_end
+		g.layers = mi.layers
+		g.cast_shadow = mi.cast_shadow
+	mi.get_parent().add_child(root)
+	_structures.append(root)
 
 func _add_body(root: Node) -> void:
 	var b := root.find_child("body", true, false)
