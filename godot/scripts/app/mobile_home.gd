@@ -12,20 +12,12 @@ static func build(app: App) -> Control:
 	var p := Progression.data()
 	var rerender := func() -> void: if app.screen == "menu": app.show_menu()
 
-	# the car, large, in its studio light over the dimmed photo
-	var shade := ColorRect.new()
-	shade.color = Color(0.0, 0.01, 0.03, 0.55)
-	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	UIKit.full(shade)
-	root.add_child(shade)
+	# your car in its garage (GarageScene), filling the screen under the menus; a drag across the floor turns it
 	var car := CarStudio.my_car()
 	if not car.is_empty():
-		var pv := CarStudio.Preview.new(car, CarStudio.my_livery())
-		pv.anchor_left = 0.2
-		pv.anchor_right = 0.84
-		pv.anchor_top = 0.1
-		pv.anchor_bottom = 0.86
-		root.add_child(pv)
+		var garage := GarageScene.new(car, CarStudio.my_livery())
+		UIKit.full(garage)
+		root.add_child(garage)
 
 	# top left: the driver
 	root.add_child(_place(_driver(app), Control.PRESET_TOP_LEFT, Vector2(16, 12)))

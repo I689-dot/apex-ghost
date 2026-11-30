@@ -33,7 +33,7 @@ Status: todo / done <commit>.
 - [x] 19 (310e06e) Cars not washed out: metallic, high-quality paint for the player and the bots.
 - [x] 20 (this commit series: menu-photos.sh, ec35131 road) Menu pictures re-shot on the PC at High/Ultra in ideal light ("incredible lighting and reflections").
 - [x] 21 (this commit: Phosphor symbols, rendered reward pictures) "Avoid CSS-created things": drawn shapes replaced by pictures where a picture exists (ask for logos if needed).
-- [ ] 22 A garage for the main menu: the car in a garage scene, not a photo with the car turning (references).
+- [x] 22 (this commit; to see on the phone: its frame rate) A garage for the main menu: the car in a garage scene, not a photo with the car turning (references).
 - [ ] 23 Phone HUD improvements.
 
 ## Menus and modes
