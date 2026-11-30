@@ -201,11 +201,11 @@ func _run() -> void:
 	await _frames()
 	_ok(LobbyScreen._page == "hub", "Esc from a lobby page returns to the overview")
 	_ok(_count(app.ui, UIW.Stepper) == 0 and _count(app.ui, UIW.TabButton) == 6, "the overview shows the six weekend tabs")
-	# the paint page: your car turning, its choices
+	# the paint page: your car turning, its four colours (body, second colour, number, calipers: no rims since 2026-11-30)
 	LobbyScreen._page = "paint"
 	app.render_lobby()
 	await _frames()
-	_ok(_count(app.ui, CarStudio.Preview) == 1 and _count(app.ui, ColorPickerButton) >= 5, "the paint page shows your car and the colour choices")
+	_ok(_count(app.ui, CarStudio.Preview) == 1 and _count(app.ui, ColorPickerButton) >= 4, "the paint page shows your car and the colour choices")
 	if OS.get_environment("PAINT_SHOT") != "":
 		# a rendered run: the page as it looks, once the car has loaded and turned a little
 		await get_tree().create_timer(2.5).timeout
