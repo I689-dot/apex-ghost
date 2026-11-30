@@ -9,6 +9,7 @@ game: some licences below (CC-BY-NC, Fab Standard) allow that use only.
 | What | Source | Author | Licence | Used for |
 |---|---|---|---|---|
 | Smoke puff flipbook "Cloud02" (8 x 8 frames, TGA sheet saved as PNG) | [Unity Labs: free VFX image sequences and flipbooks](https://unity.com/blog/engine-platform/free-vfx-image-sequences-flipbooks) | Unity Technologies | CC0 | tyre smoke and dust (`assets_static/fx/smoke_puff_8x8.png`, `TyreSmoke`) |
+| Interface icons (19, the "fill" and "bold" weights, made white; the light car profile on the blueprint) | [Phosphor Icons 2.1.1](https://phosphoricons.com) (npm `@phosphor-icons/core`) | Phosphor Icons | MIT (`assets_static/ui/icons/LICENSE-phosphor.txt`) | the phone's icons (`assets_static/ui/icons`, `MobileUI.Icon`) |
 
 ## Spa-Francorchamps
 

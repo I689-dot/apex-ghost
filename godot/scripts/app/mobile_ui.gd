@@ -258,13 +258,27 @@ static func reward_popup(app: App, title: String, lines: Array) -> void:
 	b.add_child(ok)
 	ok.grab_focus.call_deferred()
 
-## Vector icons drawn in code.
+## The phone's icons (the user, 2026-11-24: "avoid CSS-created things": they were circles and lines drawn in code):
+## the symbols are Phosphor's (MIT; assets_static/ui/icons, white, tinted with the icon's colour), the rewards are
+## rendered pictures (assets_static/ui/rewards: tests/reward_icons.gd), in full colour when the icon's colour is opaque
+## and grey and faded when it is not (a goal not reached, a reward claimed). Only the notification dot is drawn.
 class Icon:
 	extends Control
-	var kind := ""
+	const PICTURES := ["coin", "credit", "chest", "gift", "trophy", "blueprint"]
+	## below this opacity a picture is shown greyed out
+	const DIM_ALPHA := 0.9
+	static var _grey: ShaderMaterial
+
+	## (changed on screen, e.g. the race objective's tick: its texture is loaded again then)
+	var kind := "":
+		set(v):
+			kind = v
+			if is_node_ready():
+				_load()
 	var colour := Color.WHITE
 	## the drawn size; centred in whatever rect the icon is given
 	var px := 24.0
+	var _tex: Texture2D
 
 	static func make(k: String, size: int, c: Color) -> Icon:
 		var i := Icon.new()
@@ -276,114 +290,43 @@ class Icon:
 		i.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		return i
 
+	func _init() -> void:
+		# the pictures are 256-384 px, drawn at 18-56: their mipmaps keep them smooth
+		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+
+	# the texture loaded before the first draw: one loaded inside _draw() was drawn as a plain white square (measured
+	# 2026-11-30: every icon whose texture was not already loaded elsewhere)
+	func _ready() -> void:
+		_load()
+
+	func _load() -> void:
+		_tex = null if kind == "dot" else _texture(kind)
+		queue_redraw()
+
+	static func _texture(k: String) -> Texture2D:
+		var path := ("res://assets_static/ui/rewards/%s.png" if PICTURES.has(k) else "res://assets_static/ui/icons/%s.svg") % k
+		return load(path) as Texture2D if ResourceLoader.exists(path) else null
+
 	func _draw() -> void:
 		var s := minf(px, minf(size.x, size.y))
-		draw_set_transform((size - Vector2(s, s)) * 0.5)
-		var c := colour
-		var w := maxf(1.5, s * 0.09)
-		match kind:
-			"dot":
-				draw_circle(Vector2(s, s) * 0.5, s * 0.5, c)
-			"trophy":
-				draw_colored_polygon(Transform2D().scaled(Vector2(s, s)) * PackedVector2Array([Vector2(0.22, 0.12), Vector2(0.78, 0.12), Vector2(0.72, 0.45), Vector2(0.58, 0.58), Vector2(0.42, 0.58), Vector2(0.28, 0.45)]), c)
-				draw_rect(Rect2(Vector2(0.45, 0.58) * s, Vector2(0.1, 0.18) * s), c)
-				draw_rect(Rect2(Vector2(0.28, 0.76) * s, Vector2(0.44, 0.12) * s), c)
-				draw_arc(Vector2(0.22, 0.27) * s, s * 0.13, PI * 0.5, PI * 1.5, 10, c, w)
-				draw_arc(Vector2(0.78, 0.27) * s, s * 0.13, -PI * 0.5, PI * 0.5, 10, c, w)
-			"coin":
-				draw_circle(Vector2(s, s) * 0.5, s * 0.46, c)
-				draw_circle(Vector2(s, s) * 0.5, s * 0.33, c.darkened(0.25))
-				draw_string(UIKit.font(true, 800), Vector2(s * 0.33, s * 0.7), "G", HORIZONTAL_ALIGNMENT_LEFT, -1, int(s * 0.5), c)
-			"credit":
-				draw_arc(Vector2(s, s) * 0.5, s * 0.42, 0, TAU, 24, c, w)
-				draw_string(UIKit.font(true, 800), Vector2(s * 0.3, s * 0.68), "CR", HORIZONTAL_ALIGNMENT_LEFT, -1, int(s * 0.38), c)
-			"gear":
-				for i in 8:
-					var a := i * TAU / 8.0
-					draw_line(Vector2(s, s) * 0.5 + Vector2(cos(a), sin(a)) * s * 0.28, Vector2(s, s) * 0.5 + Vector2(cos(a), sin(a)) * s * 0.46, c, w * 1.6)
-				draw_arc(Vector2(s, s) * 0.5, s * 0.28, 0, TAU, 20, c, w * 1.3)
-				draw_circle(Vector2(s, s) * 0.5, s * 0.1, c)
-			"people":
-				draw_circle(Vector2(0.36, 0.32) * s, s * 0.14, c)
-				draw_arc(Vector2(0.36, 0.86) * s, s * 0.28, PI, TAU, 16, c, w * 1.4)
-				draw_circle(Vector2(0.7, 0.36) * s, s * 0.11, Color(c, 0.75))
-				draw_arc(Vector2(0.7, 0.86) * s, s * 0.22, PI, TAU, 16, Color(c, 0.75), w * 1.2)
-			"mail":
-				draw_rect(Rect2(Vector2(0.1, 0.24) * s, Vector2(0.8, 0.52) * s), c, false, w)
-				draw_polyline(PackedVector2Array([Vector2(0.1, 0.24) * s, Vector2(0.5, 0.56) * s, Vector2(0.9, 0.24) * s]), c, w)
-			"calendar":
-				draw_rect(Rect2(Vector2(0.14, 0.2) * s, Vector2(0.72, 0.66) * s), c, false, w)
-				draw_rect(Rect2(Vector2(0.14, 0.2) * s, Vector2(0.72, 0.16) * s), c)
-				for x: float in [0.32, 0.5, 0.68]:
-					draw_rect(Rect2(Vector2(x - 0.05, 0.5) * s, Vector2(0.1, 0.1) * s), c)
-			"chest":
-				draw_rect(Rect2(Vector2(0.12, 0.38) * s, Vector2(0.76, 0.46) * s), c)
-				draw_rect(Rect2(Vector2(0.12, 0.2) * s, Vector2(0.76, 0.2) * s), c.lightened(0.2))
-				draw_rect(Rect2(Vector2(0.44, 0.34) * s, Vector2(0.12, 0.16) * s), c.darkened(0.45))
-			"gift":
-				draw_rect(Rect2(Vector2(0.14, 0.38) * s, Vector2(0.72, 0.48) * s), c)
-				draw_rect(Rect2(Vector2(0.1, 0.26) * s, Vector2(0.8, 0.14) * s), c.lightened(0.15))
-				draw_rect(Rect2(Vector2(0.45, 0.26) * s, Vector2(0.1, 0.6) * s), c.darkened(0.4))
-			"play":
-				draw_colored_polygon(PackedVector2Array([Vector2(0.3, 0.2) * s, Vector2(0.8, 0.5) * s, Vector2(0.3, 0.8) * s]), c)
-			"tv":
-				draw_rect(Rect2(Vector2(0.1, 0.22) * s, Vector2(0.8, 0.52) * s), c, false, w)
-				draw_colored_polygon(PackedVector2Array([Vector2(0.42, 0.36) * s, Vector2(0.62, 0.48) * s, Vector2(0.42, 0.6) * s]), c)
-				draw_line(Vector2(0.35, 0.86) * s, Vector2(0.65, 0.86) * s, c, w)
-			"lock":
-				draw_rect(Rect2(Vector2(0.24, 0.46) * s, Vector2(0.52, 0.42) * s), c)
-				draw_arc(Vector2(0.5, 0.46) * s, s * 0.17, PI, TAU, 12, c, w * 1.3)
-			"cart":
-				draw_polyline(PackedVector2Array([Vector2(0.08, 0.2) * s, Vector2(0.22, 0.2) * s, Vector2(0.32, 0.66) * s, Vector2(0.8, 0.66) * s, Vector2(0.88, 0.32) * s, Vector2(0.26, 0.32) * s]), c, w)
-				draw_circle(Vector2(0.38, 0.82) * s, s * 0.07, c)
-				draw_circle(Vector2(0.74, 0.82) * s, s * 0.07, c)
-			"car":
-				draw_colored_polygon(PackedVector2Array([Vector2(0.06, 0.66) * s, Vector2(0.12, 0.48) * s, Vector2(0.3, 0.42) * s, Vector2(0.42, 0.28) * s, Vector2(0.7, 0.28) * s, Vector2(0.84, 0.44) * s, Vector2(0.94, 0.5) * s, Vector2(0.94, 0.66) * s]), c)
-				draw_circle(Vector2(0.28, 0.7) * s, s * 0.1, c.darkened(0.5))
-				draw_circle(Vector2(0.74, 0.7) * s, s * 0.1, c.darkened(0.5))
-			"brush":
-				draw_line(Vector2(0.8, 0.14) * s, Vector2(0.4, 0.58) * s, c, w * 1.8)
-				draw_colored_polygon(PackedVector2Array([Vector2(0.3, 0.52) * s, Vector2(0.46, 0.66) * s, Vector2(0.26, 0.9) * s, Vector2(0.1, 0.86) * s]), c)
-			"list":
-				for y: float in [0.28, 0.5, 0.72]:
-					draw_rect(Rect2(Vector2(0.12, y - 0.05) * s, Vector2(0.1, 0.1) * s), c)
-					draw_line(Vector2(0.32, y) * s, Vector2(0.88, y) * s, c, w)
-			"flag":
-				draw_line(Vector2(0.2, 0.1) * s, Vector2(0.2, 0.92) * s, c, w)
-				for i in 3:
-					for j in 2:
-						if (i + j) % 2 == 0:
-							draw_rect(Rect2(Vector2(0.22 + i * 0.22, 0.14 + j * 0.2) * s, Vector2(0.22, 0.2) * s), c)
-				draw_rect(Rect2(Vector2(0.22, 0.14) * s, Vector2(0.66, 0.4) * s), c, false, w * 0.6)
-			"star":
-				var pts := PackedVector2Array()
-				for i in 10:
-					var a := -PI / 2 + i * PI / 5
-					var r := 0.46 if i % 2 == 0 else 0.2
-					pts.append(Vector2(0.5 + cos(a) * r, 0.52 + sin(a) * r) * s)
-				draw_colored_polygon(pts, c)
-			"back":
-				draw_polyline(PackedVector2Array([Vector2(0.62, 0.16) * s, Vector2(0.3, 0.5) * s, Vector2(0.62, 0.84) * s]), c, w * 1.5)
-			"globe":
-				draw_arc(Vector2(s, s) * 0.5, s * 0.42, 0, TAU, 24, c, w)
-				draw_line(Vector2(0.08, 0.5) * s, Vector2(0.92, 0.5) * s, c, w * 0.8)
-				draw_arc(Vector2(s, s) * 0.5, s * 0.42, 0, TAU, 24, c, w)
-				draw_polyline(PackedVector2Array([Vector2(0.5, 0.08) * s, Vector2(0.32, 0.5) * s, Vector2(0.5, 0.92) * s]), c, w * 0.8)
-				draw_polyline(PackedVector2Array([Vector2(0.5, 0.08) * s, Vector2(0.68, 0.5) * s, Vector2(0.5, 0.92) * s]), c, w * 0.8)
-			"blueprint":
-				draw_rect(Rect2(Vector2(0.2, 0.12) * s, Vector2(0.6, 0.76) * s), c, false, w)
-				draw_rect(Rect2(Vector2(0.12, 0.2) * s, Vector2(0.6, 0.76) * s), Color(c, 0.35))
-				draw_line(Vector2(0.3, 0.42) * s, Vector2(0.62, 0.42) * s, c, w)
-				draw_line(Vector2(0.3, 0.58) * s, Vector2(0.56, 0.58) * s, c, w)
-			"check":
-				draw_arc(Vector2(s, s) * 0.5, s * 0.44, 0, TAU, 24, c, w)
-				draw_polyline(PackedVector2Array([Vector2(0.28, 0.52) * s, Vector2(0.44, 0.68) * s, Vector2(0.74, 0.34) * s]), c, w * 1.4)
-			"ring":
-				draw_arc(Vector2(s, s) * 0.5, s * 0.44, 0, TAU, 24, c, w)
-			"search":
-				draw_arc(Vector2(0.42, 0.42) * s, s * 0.26, 0, TAU, 20, c, w * 1.3)
-				draw_line(Vector2(0.62, 0.62) * s, Vector2(0.88, 0.88) * s, c, w * 1.6)
-			"clock":
-				draw_arc(Vector2(s, s) * 0.5, s * 0.42, 0, TAU, 24, c, w)
-				draw_line(Vector2(s, s) * 0.5, Vector2(0.5, 0.22) * s, c, w)
-				draw_line(Vector2(s, s) * 0.5, Vector2(0.7, 0.58) * s, c, w)
+		var r := Rect2((size - Vector2(s, s)) * 0.5, Vector2(s, s))
+		if kind == "dot":
+			draw_circle(r.get_center(), s * 0.5, colour)
+			return
+		var tex := _tex
+		if tex == null:
+			return
+		if not PICTURES.has(kind):
+			draw_texture_rect(tex, r, false, colour)
+			return
+		var dim := colour.a < DIM_ALPHA
+		material = _grey_material() if dim else null
+		draw_texture_rect(tex, r, false, Color(1, 1, 1, clampf(colour.a * 2.0, 0.3, 0.7)) if dim else Color.WHITE)
+
+	static func _grey_material() -> ShaderMaterial:
+		if _grey == null:
+			var sh := Shader.new()
+			sh.code = "shader_type canvas_item;\n// COLOR arrives as the texture times the modulate\nvoid fragment() {\n\tvec4 c = COLOR;\n\tCOLOR = vec4(vec3(dot(c.rgb, vec3(0.3, 0.59, 0.11))), c.a);\n}\n"
+			_grey = ShaderMaterial.new()
+			_grey.shader = sh
+		return _grey

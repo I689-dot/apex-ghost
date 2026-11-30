@@ -32,13 +32,13 @@ Status: todo / done <commit>.
 ## Look
 - [x] 19 (310e06e) Cars not washed out: metallic, high-quality paint for the player and the bots.
 - [x] 20 (this commit series: menu-photos.sh, ec35131 road) Menu pictures re-shot on the PC at High/Ultra in ideal light ("incredible lighting and reflections").
-- [ ] 21 "Avoid CSS-created things": drawn shapes replaced by pictures where a picture exists (ask for logos if needed).
+- [x] 21 (this commit: Phosphor symbols, rendered reward pictures) "Avoid CSS-created things": drawn shapes replaced by pictures where a picture exists (ask for logos if needed).
 - [ ] 22 A garage for the main menu: the car in a garage scene, not a photo with the car turning (references).
 - [ ] 23 Phone HUD improvements.
 
 ## Menus and modes
-- [ ] 24 Paint page "more interactive, like the references" (the bottom category bar: mobile-f2p-pass items 9, 10, 21).
-- [ ] 25 Car colour modifications improved.
+- [x] 24 (feded7a) Paint page "more interactive, like the references" (the bottom category bar: mobile-f2p-pass items 9, 10, 21).
+- [x] 25 (feded7a, 839a019: no flat rims) Car colour modifications improved.
 - [ ] 26 Car improvements for the career (exists: Garage parts; make them visible and worth it).
 - [ ] 27 Career experience overall.
 - [x] 28 (c0d4d8e server, not deployed; 06f5b9c app) "Delete the live sessions thing" and "allow users to send invitations to races to other friends".
