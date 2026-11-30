@@ -782,7 +782,7 @@ func show_results(m: Dictionary) -> void:
 		MobileResults.show(self, m, me, boss, func() -> void:
 			screen = "results"
 			set_ui(ResultsScreen.build(self, m, gain))
-			MobileHome.race_rewards(self, prog, ev_result, gain, bonus))
+			MobileHome.race_rewards(self, prog, ev_result, gain, bonus), not ev_result.is_empty() and Progression.career_race_active())
 		return
 	set_ui(ResultsScreen.build(self, m, gain))
 	if mobile_layout() and not prog.is_empty():

@@ -253,6 +253,15 @@ static func upgrade(id: String, part: String, by_ad: bool = false) -> bool:
 	Progression.save()
 	return true
 
+## A stage of some part the credits can pay for now (the home's Cars tab shows a dot).
+static func can_upgrade(id: String) -> bool:
+	if not owns(id):
+		return false
+	for p: Array in PARTS:
+		if stage(id, p[0]) < MAX_STAGE and stage_cost(id, p[0]) <= Progression.credits():
+			return true
+	return false
+
 static func ad_stages_left() -> int:
 	var g := _g()
 	if str(g.get("adDay", "")) != Progression.today():

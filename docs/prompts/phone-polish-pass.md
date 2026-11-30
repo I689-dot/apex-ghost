@@ -34,12 +34,12 @@ Status: todo / done <commit>.
 - [x] 20 (this commit series: menu-photos.sh, ec35131 road) Menu pictures re-shot on the PC at High/Ultra in ideal light ("incredible lighting and reflections").
 - [x] 21 (this commit: Phosphor symbols, rendered reward pictures) "Avoid CSS-created things": drawn shapes replaced by pictures where a picture exists (ask for logos if needed).
 - [x] 22 (this commit; to see on the phone: its frame rate) A garage for the main menu: the car in a garage scene, not a photo with the car turning (references).
-- [ ] 23 Phone HUD improvements.
+- [x] 23 (the commit before item 26; icon column and tower to see on the phone) Phone HUD improvements.
 
 ## Menus and modes
 - [x] 24 (feded7a) Paint page "more interactive, like the references" (the bottom category bar: mobile-f2p-pass items 9, 10, 21).
 - [x] 25 (feded7a, 839a019: no flat rims) Car colour modifications improved.
-- [ ] 26 Car improvements for the career (exists: Garage parts; make them visible and worth it).
+- [x] 26 (UPGRADE on the home, the cup page and the results; a dot on Cars) Car improvements for the career (exists: Garage parts; make them visible and worth it).
 - [ ] 27 Career experience overall.
 - [x] 28 (c0d4d8e server, not deployed; 06f5b9c app) "Delete the live sessions thing" and "allow users to send invitations to races to other friends".
 

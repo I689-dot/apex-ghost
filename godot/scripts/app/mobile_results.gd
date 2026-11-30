@@ -6,7 +6,8 @@ extends RefCounted
 ## pass and goals). Practice and qualifying keep the full results page (ResultsScreen).
 
 ## boss: the race's rival ("" for none; the race's event is already scored and cleared when this shows).
-static func show(app: App, m: Dictionary, me: String, boss: String, next: Callable) -> void:
+## `career`: a career race (its parts apply): off the podium the results offer them.
+static func show(app: App, m: Dictionary, me: String, boss: String, next: Callable, career: bool = false) -> void:
 	app.screen = "m_results"
 	var rows: Array = m.get("rows", [])
 	var mine: Dictionary = {}
@@ -55,6 +56,12 @@ static func show(app: App, m: Dictionary, me: String, boss: String, next: Callab
 	gh.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	gh.add_child(go)
 	go.position = Vector2(-280, -96)
+	var car_id := str(CarStudio.my_car().get("id", ""))
+	if career and (pos == 0 or pos > 3) and Garage.owns(car_id):
+		var up := MobileUI.buy_button(I18n.t("Upgrade your car"), "", "", func() -> void: MobileCars.upgrades(app, car_id, func() -> void: pass))
+		gh.add_child(up)
+		up.position = Vector2(-280 - 300, -96)
+		up.custom_minimum_size = Vector2(280, 58)
 	root.add_child(gh)
 	app.set_ui(root)
 	go.grab_focus.call_deferred()

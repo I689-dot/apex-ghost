@@ -115,10 +115,17 @@ static func build(app: App) -> Control:
 		var kw := float(car.get("specs", {}).get("powerKw", 0.0))
 		if kw > 0.0:
 			tags.add_child(UIW.tag("%d hp" % LobbyScreen.hp(kw), Color(0, 0, 0, 0.6)))
+		# the rating with the career parts (the cups recommend one)
+		tags.add_child(UIW.tag(I18n.t("{n} PR", {"n": int(Garage.stats(car).pr) + Garage.upgrade_pr(str(car.id))}), Color(0, 0, 0, 0.6)))
 		cc.add_child(tags)
 		cn.add_child(cc)
 		var nxt := MobileUI.icon_button("play", I18n.t("Next car"), func() -> void: _cycle_car(1); rerender.call())
 		cn.add_child(nxt)
+		# the career parts at hand (they were only inside the Cars screen: phone polish item 26)
+		if Garage.owns(str(car.id)):
+			var up := MobileUI.main_button(I18n.t("Upgrade"), func() -> void: MobileCars.upgrades(app, str(car.id), rerender))
+			up.custom_minimum_size = Vector2(150, 46)
+			cn.add_child(up)
 		var holder := CenterContainer.new()
 		holder.anchor_left = 0.25
 		holder.anchor_right = 0.75
@@ -151,7 +158,7 @@ static func _bottom_bar(app: App, rerender: Callable) -> Control:
 	bar.offset_top = -76
 	var row := UIW.hbox(6)
 	for it: Array in [["cart", I18n.t("Shop"), func() -> void: open_store(app, "foryou"), Shop.has_free() or Shop.starter_left_s() > 0],
-			["car", I18n.t("Cars"), func() -> void: MobileCars.show(app), not Garage.unrevealed().is_empty()],
+			["car", I18n.t("Cars"), func() -> void: MobileCars.show(app), not Garage.unrevealed().is_empty() or Garage.can_upgrade(str(CarStudio.my_car().get("id", "")))],
 			["brush", I18n.t("Paint"), func() -> void: MobilePaint.show(app), false],
 			["calendar", I18n.t("Daily"), func() -> void: MobileDaily.show(app), Progression.login_ready() or Progression.goals_ready() > 0]]:
 		var b := Button.new()

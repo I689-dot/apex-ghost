@@ -184,9 +184,14 @@ static func show_cup(app: App, id: String) -> void:
 	var mine := CarStudio.my_car()
 	var my_pr := int(Garage.stats(mine).pr) + Garage.upgrade_pr(str(mine.get("id", "")))
 	var rec := int(Progression.RECOMMENDED_PR.get(id, 0))
-	var top := UIW.top_bar({"title": I18n.t(c[2]), "back": func() -> void: show(app, "career"),
-		"right": [MobileUI.badge(I18n.t("Recommended {r} PR · yours {m}", {"r": rec, "m": my_pr}), Color(0, 0, 0, 0.7), UIKit.GOOD if my_pr >= rec else UIKit.BAD),
-			MobileUI.badge("%d/%d" % [Progression.cup_trophies(id), 3 * races.size()], Color(0, 0, 0, 0.7), MobileUI.GOLD, "star")]})
+	var right: Array = [MobileUI.badge(I18n.t("Recommended {r} PR · yours {m}", {"r": rec, "m": my_pr}), Color(0, 0, 0, 0.7), UIKit.GOOD if my_pr >= rec else UIKit.BAD)]
+	if my_pr < rec and Garage.owns(str(mine.get("id", ""))):
+		# under the cup's rating: the parts from here (phone polish item 26)
+		var up := MobileUI.main_button(I18n.t("Upgrade"), func() -> void: MobileCars.upgrades(app, str(mine.get("id", "")), func() -> void: show_cup(app, id)))
+		up.custom_minimum_size = Vector2(150, 44)
+		right.append(up)
+	right.append(MobileUI.badge("%d/%d" % [Progression.cup_trophies(id), 3 * races.size()], Color(0, 0, 0, 0.7), MobileUI.GOLD, "star"))
+	var top := UIW.top_bar({"title": I18n.t(c[2]), "back": func() -> void: show(app, "career"), "right": right})
 	var row := UIW.hbox(12)
 	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	row.custom_minimum_size = Vector2(0, 420)
