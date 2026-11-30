@@ -175,7 +175,7 @@ func _prepare_materials() -> void:
 			if _match("(?i)^curb", nm) and sm.albedo_texture != null:
 				sm.roughness = 0.6
 			if _match(ROAD_MAT_RE, nm):
-				road_materials.append({"mat": sm, "color": sm.albedo_color, "roughness": sm.roughness})
+				road_materials.append({"mat": sm, "color": sm.albedo_color, "roughness": sm.roughness, "specular": sm.metallic_specular})
 			if _match(LIGHT_MAT_RE, nm):
 				light_materials.append(sm)
 			if _match("(?i)^red_lights", nm):
@@ -285,9 +285,13 @@ func show_all() -> void:
 func apply_wetness(w: float) -> void:
 	for r: Dictionary in road_materials:
 		var col: Color = r.color
-		var k := 1.0 - 0.38 * w
+		# water on the road: darker (wet asphalt absorbs), near mirror-smooth, reflecting more (the user, 2026-11-24:
+		# "when raining the water should appear on the road": at 0.38 darker and 0.62 smoother it read as a dry road
+		# under cloud)
+		var k := 1.0 - 0.5 * w
 		r.mat.albedo_color = Color(col.r * k, col.g * k, col.b * k, col.a)
-		r.mat.roughness = r.roughness * (1.0 - 0.62 * w)
+		r.mat.roughness = r.roughness * (1.0 - 0.85 * w)
+		r.mat.metallic_specular = lerpf(float(r.get("specular", 0.5)), 0.9, w)
 
 func set_night(night_factor: float) -> void:
 	for m: StandardMaterial3D in light_materials:
