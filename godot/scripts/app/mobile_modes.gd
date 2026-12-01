@@ -234,6 +234,7 @@ static func show_cup(app: App, id: String) -> void:
 		o.add_child(UIKit.label(I18n.t(Progression.STAR_TEXT[k]), 16, UIKit.SOFT, true, 600))
 		objs.add_child(o)
 	body.add_child(objs)
+	body.add_child(_prize_row(id))
 	if Progression.BOSSES.has(id):
 		body.add_child(UIW.muted(I18n.t("Beat {n} in the last race to open the next cup at once. Your best result of each race counts.", {"n": Progression.BOSSES[id]}), 15))
 	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -302,6 +303,24 @@ static func start_cup_race(app: App, cup_id: String, race: int) -> void:
 	Progression.data().event.difficulty = Settings.data.ai.difficulty
 	Settings.data.ai.difficulty = float(r[3])
 	await _solo(app, str(r[0]), int(r[1]), int(r[2]), 2, Progression.boss_of(cup_id, race))
+
+## What a cup gives (phone polish item 27): its trophies' credits, the completion prize, the all-stars blueprints; a
+## tick on a prize given.
+static func _prize_row(id: String) -> Control:
+	var row := UIW.hbox(22)
+	var items: Array = [
+		["credit", I18n.t("Up to {n} credits from stars", {"n": StoreScreen.fmt(Progression.cup_max_credits(id))}), false],
+		["chest", I18n.t("Every race with a star: {n} credits", {"n": StoreScreen.fmt(int(Progression.CUP_PRIZE[id][0]))}), Progression.cup_prize_given(id, "done")],
+		["blueprint", I18n.t("Every race with three: {n} blueprints", {"n": int(Progression.CUP_PRIZE[id][1])}), Progression.cup_prize_given(id, "full")],
+	]
+	for it: Array in items:
+		var h := UIW.hbox(8)
+		h.add_child(MobileUI.Icon.make(it[0], 30, Color.WHITE if not it[2] else Color(1, 1, 1, 0.4)))
+		h.add_child(UIKit.label(it[1], 16, UIKit.TEXT if not it[2] else UIKit.DIM, true, 600))
+		if it[2]:
+			h.add_child(MobileUI.Icon.make("check", 20, UIKit.GOOD))
+		row.add_child(h)
+	return row
 
 ## The rarities a cup takes, as the cars' rarity badges ("Any car" for none).
 static func _class_tags(cup_id: String) -> Control:

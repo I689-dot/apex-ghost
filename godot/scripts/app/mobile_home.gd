@@ -489,6 +489,10 @@ static func race_rewards(app: App, prog: Dictionary, ev: Dictionary, gain: Varia
 	var b: VBoxContainer = m.body
 	var close_all := func(doubled: bool) -> void:
 		m.root.queue_free()
+		# a cup completed or fully starred by this race: its celebration next (phone polish item 27)
+		if ev.has("cupDone") or ev.has("cupFull"):
+			cup_complete(app, ev)
+			return
 		var won: bool = not ev.is_empty() and int(ev.trophies) == 3
 		if won and Progression.rate_prompt_due():
 			_rate(app)
@@ -547,6 +551,37 @@ static func race_rewards(app: App, prog: Dictionary, ev: Dictionary, gain: Varia
 	acts.add_child(ok)
 	b.add_child(acts)
 	ok.grab_focus.call_deferred()
+
+## A cup completed (every race with a star) or fully starred (three in every race): the trophy, the cup, its prizes.
+static func cup_complete(app: App, ev: Dictionary) -> void:
+	var c := Progression.cup(str(ev.cup))
+	var m := UIW.modal(app.overlay_layer, 620)
+	var b: VBoxContainer = m.body
+	UIW.modal_head(b, I18n.t("Cup complete") if not ev.has("cupFull") else I18n.t("Every star!"), func() -> void: m.root.queue_free(), I18n.t(c[2]))
+	var pic := CenterContainer.new()
+	pic.add_child(MobileUI.Icon.make("trophy", 150, Color.WHITE))
+	b.add_child(pic)
+	var name := UIKit.label(I18n.t(c[2]).to_upper(), 34, MobileUI.GOLD, true, 800)
+	name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	b.add_child(name)
+	var st := CenterContainer.new()
+	st.add_child(MobileUI.stars(3 if ev.has("cupFull") else 1, 3, 40))
+	b.add_child(st)
+	var lines: Array = []
+	if ev.has("cupDone"):
+		lines.append(["credit", I18n.t("{n} credits", {"n": StoreScreen.fmt(int(ev.cupDone))})])
+	if ev.has("cupFull") and not (ev.cupFull as Array).is_empty():
+		lines.append(["blueprint", blueprint_text(ev.cupFull)])
+	for l: Array in lines:
+		var row := UIW.hbox(12)
+		row.alignment = BoxContainer.ALIGNMENT_CENTER
+		row.add_child(MobileUI.Icon.make(l[0], 44, Color.WHITE))
+		row.add_child(UIKit.label(l[1], 22, UIKit.TEXT, true, 700))
+		b.add_child(row)
+	var go := MobileUI.main_button(I18n.t("Continue"), func() -> void: m.root.queue_free())
+	go.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	b.add_child(go)
+	go.grab_focus.call_deferred()
 
 static func _rate(app: App) -> void:
 	var m := UIW.modal(app.overlay_layer, 520)

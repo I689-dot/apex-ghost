@@ -51,6 +51,10 @@ func _run() -> void:
 	MobileModes.start_cup_race(app, "rookie_cup", 0)
 	await _shot("class_prompt", 1.0)
 	await _clear_overlays()
+	# a cup completed and fully starred: its celebration
+	MobileHome.cup_complete(app, {"cup": "d_trophy", "cupDone": 12000, "cupFull": ["2020_audi_r8_lms_evo", 15, false]})
+	await _shot("cup_complete", 1.0)
+	await _clear_overlays()
 	Settings.data.lastCar = keep_car
 	MobilePass.show(app)
 	await _shot("pass", 1.0)

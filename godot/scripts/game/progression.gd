@@ -48,6 +48,47 @@ const CUP_CLASSES := {
 	"a_masters": ["epic", "legendary"], "pro_endurance": [],
 }
 
+## A cup's prizes beyond its trophies' credits (the user, 2026-12-01: "each cup shows what it gives ... a celebration
+## when a cup is completed"): [credits when every race has a trophy, blueprints (for the goal car) when every race has
+## three], each given once.
+const CUP_PRIZE := {
+	"rookie_cup": [8000, 10], "d_trophy": [12000, 15], "c_series": [18000, 20], "b_grand_prix": [26000, 25],
+	"a_masters": [36000, 30], "pro_endurance": [50000, 40],
+}
+
+## Every race of the cup with a trophy / with three.
+static func cup_done(id: String) -> bool:
+	return cup_results(id).all(func(t: int) -> bool: return t >= 1)
+
+static func cup_full(id: String) -> bool:
+	return cup_results(id).all(func(t: int) -> bool: return t >= 3)
+
+## A cup's prize given already ("done" or "full").
+static func cup_prize_given(id: String, kind: String) -> bool:
+	return bool((data().get("cupPrize", {}) as Dictionary).get(id, {}).get(kind, false))
+
+## The trophies' credits a cup can pay in all (three a race).
+static func cup_max_credits(id: String) -> int:
+	var c := cup(id)
+	return int(c[5]) * 3 * (c[3] as Array).size()
+
+## The cup's prizes now due, given and recorded: {done: credits} and / or {full: [car, n, unlocked]} (Garage.grant_goal).
+static func _give_cup_prizes(id: String) -> Dictionary:
+	var out := {}
+	var d := data()
+	if not d.has("cupPrize"):
+		d.cupPrize = {}
+	var given: Dictionary = (d.cupPrize as Dictionary).get(id, {})
+	if cup_done(id) and not bool(given.get("done", false)):
+		given.done = true
+		add_credits(int(CUP_PRIZE[id][0]))
+		out.done = int(CUP_PRIZE[id][0])
+	if cup_full(id) and not bool(given.get("full", false)):
+		given.full = true
+		out.full = Garage.grant_goal(int(CUP_PRIZE[id][1]))
+	d.cupPrize[id] = given
+	return out
+
 static func cup_classes(id: String) -> Array:
 	return CUP_CLASSES.get(id, [])
 
@@ -251,8 +292,15 @@ static func score_event(position: int, field: int, s: Dictionary = {}) -> Dictio
 	if credits > 0:
 		add_credits(credits)
 	d.event = {}
+	# the cup completed or fully starred by this race: its prizes (the keys only when given)
+	var out := {"trophies": got, "gained": gained, "credits": credits, "cup": id, "race": i}
+	var prizes := _give_cup_prizes(id) if gained > 0 else {}
+	if prizes.has("done"):
+		out.cupDone = prizes.done
+	if prizes.has("full"):
+		out.cupFull = prizes.full
 	save()
-	return {"trophies": got, "gained": gained, "credits": credits, "cup": id, "race": i}
+	return out
 
 # ------------------------------------------------------------------ pass ---
 
