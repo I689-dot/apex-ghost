@@ -769,8 +769,15 @@ func show_results(m: Dictionary) -> void:
 					for r: Dictionary in m.rows:
 						if str(r.get("nick", "")) == rival:
 							bpos = int(r.get("position", 0))
-					Progression.record_boss(str(pev.cup), int(s.position) > 0 and (bpos == 0 or int(s.position) < bpos))
-				ev_result = Progression.score_event(s.position, s.field, s)
+					var beat := int(s.position) > 0 and (bpos == 0 or int(s.position) < bpos)
+					var first := beat and not Progression.boss_beaten(str(pev.cup))
+					Progression.record_boss(str(pev.cup), beat)
+					ev_result = Progression.score_event(s.position, s.field, s)
+					# the rival's victory card after the rewards (MobileHome.race_rewards)
+					if first and not ev_result.is_empty():
+						ev_result.rivalBeaten = true
+				else:
+					ev_result = Progression.score_event(s.position, s.field, s)
 	_drop_session()
 	# a car tried for one race goes back (Garage.try_car)
 	if m.kind == "race":

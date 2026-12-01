@@ -55,6 +55,13 @@ func _run() -> void:
 	MobileHome.cup_complete(app, {"cup": "d_trophy", "cupDone": 12000, "cupFull": ["2020_audi_r8_lms_evo", 15, false]})
 	await _shot("cup_complete", 1.0)
 	await _clear_overlays()
+	# the rival's cards: before their race, once beaten
+	MobileHome.rival_card(app, "d_trophy", false, func() -> void: pass)
+	await _shot("rival_intro", 1.0)
+	await _clear_overlays()
+	MobileHome.rival_card(app, "d_trophy", true, func() -> void: pass)
+	await _shot("rival_beaten", 1.0)
+	await _clear_overlays()
 	Settings.data.lastCar = keep_car
 	MobilePass.show(app)
 	await _shot("pass", 1.0)

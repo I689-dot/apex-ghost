@@ -1,9 +1,11 @@
-extends SceneTree
-## The phone's reward pictures (assets_static/ui/rewards/<kind>.png: coin, credit, chest, gift, trophy, blueprint),
+extends Node
+## The phone's reward pictures (assets_static/ui/rewards/<kind>.png: coin, credit, chest, gift, trophy, blueprint, and
+## each career rival's helmet in their colours, helmet_<cup>.png from Progression.RIVALS),
 ## rendered here as small 3D studio shots on a transparent background (the user, 2026-11-24: "avoid CSS-created
 ## things": they were circles and rectangles drawn in code). Each is built from meshes and CSG, lit by a key light, a
 ## rim light and a sky for the metal's reflections, drawn at twice the size with MSAA and scaled down.
-##   tools/godot/reward-icons.sh     (opens a small window for a few seconds)
+##   tools/godot/reward-icons.sh     (opens a small window for a few seconds; runs in tests/runner.tscn for the app's
+##   classes)
 
 ## The saved size (px) and the size drawn before scaling down.
 const OUT_PX := 384
@@ -12,7 +14,7 @@ const DIR := "res://assets_static/ui/rewards/"
 
 var _vp: SubViewport
 
-func _initialize() -> void:
+func _ready() -> void:
 	_run.call_deferred()
 
 func _run() -> void:
@@ -22,11 +24,14 @@ func _run() -> void:
 	_vp.msaa_3d = Viewport.MSAA_8X
 	_vp.own_world_3d = true
 	_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	root.add_child(_vp)
+	add_child(_vp)
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(DIR))
-	for kind: String in ["coin", "credit", "chest", "gift", "trophy", "blueprint"]:
+	var kinds: Array = ["coin", "credit", "chest", "gift", "trophy", "blueprint"]
+	for cup: String in Progression.RIVALS:
+		kinds.append("helmet_" + cup)
+	for kind: String in kinds:
 		var scene := _studio()
-		var cam_dist: float = call("_" + kind, scene)
+		var cam_dist: float = _helmet(scene, Progression.RIVALS[kind.trim_prefix("helmet_")]) if kind.begins_with("helmet_") else call("_" + kind, scene)
 		var cam := Camera3D.new()
 		cam.fov = 28.0
 		scene.add_child(cam)
@@ -39,8 +44,8 @@ func _run() -> void:
 		img.save_png(ProjectSettings.globalize_path(DIR + kind + ".png"))
 		print("rewards/%s.png" % kind)
 		scene.queue_free()
-		await process_frame
-	quit(0)
+		await get_tree().process_frame
+	get_tree().quit(0)
 
 ## The object trimmed to what it covers, centred in a square with MARGIN round it, at OUT_PX: each fills its icon's
 ## box (with the studio's empty space round them they read small beside the symbols).
@@ -282,3 +287,31 @@ static func _blueprint_image() -> Image:
 	img.blend_rect(car, Rect2i(Vector2i.ZERO, car.get_size()), Vector2i((w - car.get_width()) / 2, (h - car.get_height()) / 2))
 	img.generate_mipmaps()
 	return img
+
+## A rival's racing helmet, three quarters from the front: the shell in their colour with a stripe of the other, a dark
+## iridium visor, the chin and neck in black, a small spoiler.
+func _helmet(s: Node3D, look: Dictionary) -> float:
+	var g := Node3D.new()
+	g.rotation_degrees = Vector3(0, 35, 0)
+	s.add_child(g)
+	var shell := _mat(Color(str(look.colour)), 0.0, 0.22)
+	shell.clearcoat_enabled = true
+	var accent := _mat(Color(str(look.accent)), 0.0, 0.25)
+	var visor := _mat(Color(0.05, 0.06, 0.1), 0.9, 0.08)
+	var black := _mat(Color(0.03, 0.03, 0.035), 0.1, 0.5)
+	var sph := SphereMesh.new()
+	sph.radius = 1.0
+	sph.height = 2.0
+	sph.radial_segments = 96
+	sph.rings = 48
+	_mesh(g, sph, shell, Vector3.ZERO, Vector3.ZERO, Vector3(0.92, 0.98, 1.08))
+	# the stripe over the top, front to back (a ring turned upright, widened across the head)
+	_mesh(g, _torus(0.97, 1.03), accent, Vector3.ZERO, Vector3(0, 0, 90), Vector3(1.0, 4.0, 1.09))
+	# the visor: a flattened sphere set forward, a wide dark band across the face
+	_mesh(g, sph, visor, Vector3(0, 0.06, 0.27), Vector3(-6, 0, 0), Vector3(0.9, 0.44, 0.95))
+	# the chin bar and the neck opening
+	_mesh(g, sph, shell, Vector3(0, -0.5, 0.42), Vector3.ZERO, Vector3(0.7, 0.32, 0.62))
+	_mesh(g, _cyl(0.7, 0.3), black, Vector3(0, -0.88, -0.05), Vector3(-10, 0, 0))
+	# the spoiler on the crown at the back, lying along the shell
+	_mesh(g, _box(0.7, 0.06, 0.26), accent, Vector3(0, 0.66, -0.7), Vector3(-42, 0, 0))
+	return 6.2

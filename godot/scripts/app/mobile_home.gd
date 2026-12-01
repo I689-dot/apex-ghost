@@ -489,7 +489,14 @@ static func race_rewards(app: App, prog: Dictionary, ev: Dictionary, gain: Varia
 	var b: VBoxContainer = m.body
 	var close_all := func(doubled: bool) -> void:
 		m.root.queue_free()
-		# a cup completed or fully starred by this race: its celebration next (phone polish item 27)
+		# the rival beaten for the first time, then a cup completed or fully starred: their cards next (phone polish
+		# item 27)
+		var cup_card := func() -> void:
+			if ev.has("cupDone") or ev.has("cupFull"):
+				cup_complete(app, ev)
+		if ev.has("rivalBeaten"):
+			rival_card(app, str(ev.cup), true, cup_card)
+			return
 		if ev.has("cupDone") or ev.has("cupFull"):
 			cup_complete(app, ev)
 			return
@@ -551,6 +558,55 @@ static func race_rewards(app: App, prog: Dictionary, ev: Dictionary, gain: Varia
 	acts.add_child(ok)
 	b.add_child(acts)
 	ok.grab_focus.call_deferred()
+
+## A cup's rival (Progression.RIVALS, reference 080): before their race (`beaten` false: their helmet, flag, name and
+## a line, RACE goes on with `then`) or once beaten (their line after it, the next cup open; CONTINUE goes on).
+static func rival_card(app: App, cup_id: String, beaten: bool, then: Callable) -> void:
+	var look: Dictionary = Progression.RIVALS.get(cup_id, {})
+	var name := str(Progression.BOSSES.get(cup_id, ""))
+	var c := Progression.cup(cup_id)
+	var m := UIW.modal(app.overlay_layer, 820)
+	var b: VBoxContainer = m.body
+	UIW.modal_head(b, I18n.t("Rival defeated") if beaten else I18n.t("Rival race"), func() -> void: m.root.queue_free(), I18n.t(c[2]))
+	var row := UIW.hbox(26)
+	var pic := MobileUI.Icon.make("helmet_" + cup_id, 210, Color.WHITE if not beaten else Color(1, 1, 1, 0.5))
+	row.add_child(pic)
+	var col := UIW.vbox(10)
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col.alignment = BoxContainer.ALIGNMENT_CENTER
+	var nrow := UIW.hbox(12)
+	var flag_path := "res://assets_static/flags/%s.png" % str(look.get("cc", ""))
+	if ResourceLoader.exists(flag_path):
+		var fl := TextureRect.new()
+		fl.texture = load(flag_path)
+		fl.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		fl.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		fl.custom_minimum_size = Vector2(54, 36)
+		nrow.add_child(fl)
+	var nl := UIKit.label(name.to_upper(), 44, Color.WHITE, true, 800)
+	nl.add_theme_font_override("font", UIKit.font(true, 800, true))
+	nrow.add_child(nl)
+	col.add_child(nrow)
+	col.add_child(MobileUI.badge((I18n.t("You beat them") if beaten else I18n.t("The rival of the cup")).to_upper(), UIKit.GOOD if beaten else MobileUI.PURPLE, Color.WHITE))
+	var q := UIKit.label("“%s”" % I18n.t(str(look.get("beaten" if beaten else "line", ""))), 24, UIKit.TEXT, true, 600)
+	q.add_theme_font_override("font", UIKit.font(true, 600, true))
+	q.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	col.add_child(q)
+	if beaten:
+		# the next cup, opened by this win
+		for i in Progression.CUPS.size() - 1:
+			if Progression.CUPS[i][0] == cup_id:
+				col.add_child(UIKit.label(I18n.t("{cup} is open.", {"cup": I18n.t(Progression.CUPS[i + 1][2])}), 19, MobileUI.GOLD, true, 700))
+	else:
+		col.add_child(UIKit.label(I18n.t("Finish ahead of {n} to open the next cup at once.", {"n": name}), 17, UIKit.SOFT, true, 600))
+	row.add_child(col)
+	b.add_child(row)
+	var go := MobileUI.main_button(I18n.t("Continue") if beaten else I18n.t("Race"), func() -> void:
+		m.root.queue_free()
+		then.call())
+	go.size_flags_horizontal = Control.SIZE_SHRINK_END
+	b.add_child(go)
+	go.grab_focus.call_deferred()
 
 ## A cup completed (every race with a star) or fully starred (three in every race): the trophy, the cup, its prizes.
 static func cup_complete(app: App, ev: Dictionary) -> void:

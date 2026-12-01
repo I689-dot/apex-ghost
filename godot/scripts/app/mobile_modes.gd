@@ -290,10 +290,14 @@ static func offer_download(app: App, layout_id: String, then: Callable) -> void:
 
 ## A cup race: a solo room on its circuit, a short qualifying, the race over its laps against its rivals at its AI level;
 ## the results score it (Progression.score_event).
-static func start_cup_race(app: App, cup_id: String, race: int) -> void:
+## `met`: the rival's introduction seen (it comes before their race).
+static func start_cup_race(app: App, cup_id: String, race: int, met: bool = false) -> void:
 	# the cup's car classes: your car, else one of yours that fits, a trial, or the Cars screen
 	if not Progression.car_fits(cup_id, str(CarStudio.my_car().get("id", ""))):
 		_class_prompt(app, cup_id, race)
+		return
+	if not met and Progression.boss_of(cup_id, race) != "":
+		MobileHome.rival_card(app, cup_id, false, func() -> void: start_cup_race(app, cup_id, race, true))
 		return
 	var r: Array = Progression.cup(cup_id)[3][race]
 	if not Packs.ready_for(str(r[0])):

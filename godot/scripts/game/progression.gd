@@ -97,6 +97,17 @@ static func car_fits(cup_id: String, car_id: String) -> bool:
 	var cls := cup_classes(cup_id)
 	return cls.is_empty() or cls.has(Garage.rarity(car_id))
 
+## The rivals' country (its flag), helmet colours (assets_static/ui/rewards/helmet_<cup>.png, tests/reward_icons.gd)
+## and what they say before their race and once beaten (phone polish item 27: the rival introductions, reference 080).
+const RIVALS := {
+	"rookie_cup": {"cc": "hu", "colour": "c8102e", "accent": "f2f2f2", "line": "Rookies are cute. Just stay out of my mirrors.", "beaten": "Beginner's luck. It won't happen twice."},
+	"d_trophy": {"cc": "fr", "colour": "1f4fbf", "accent": "f2f2f2", "line": "I have seen faster pit crews than you.", "beaten": "Fine. You can drive. A little."},
+	"c_series": {"cc": "it", "colour": "1b8a3c", "accent": "f2a11b", "line": "Class C is not a playground. Brake late or go home.", "beaten": "Bravo. Now the real season starts."},
+	"b_grand_prix": {"cc": "no", "colour": "f2f2f2", "accent": "c8102e", "line": "Ice in my veins. Nothing in your tank.", "beaten": "Cold, clean, fast. I respect that."},
+	"a_masters": {"cc": "jp", "colour": "141414", "accent": "e0b020", "line": "Precision beats noise. Every lap, every corner.", "beaten": "A perfect race. Mine was not."},
+	"pro_endurance": {"cc": "gb", "colour": "5b2a86", "accent": "c9ccd2", "line": "Endurance is about who breaks first. It won't be me.", "beaten": "You outlasted me. The crown is yours."},
+}
+
 ## The car rating (Garage PR, parts included) a cup is meant for (reference 091's recommended rank).
 const RECOMMENDED_PR := {"rookie_cup": 590, "d_trophy": 600, "c_series": 610, "b_grand_prix": 622, "a_masters": 635, "pro_endurance": 650}
 ## The three stars of a race (they are the trophies: 1 a top six, 2 a podium, 3 a win or a podium without an incident).

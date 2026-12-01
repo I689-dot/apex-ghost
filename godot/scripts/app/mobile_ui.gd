@@ -303,8 +303,12 @@ class Icon:
 		_tex = null if kind == "dot" else _texture(kind)
 		queue_redraw()
 
+	## A rendered picture (the rewards, the rivals' helmets "helmet_<cup>"), not a tinted symbol.
+	static func is_picture(k: String) -> bool:
+		return PICTURES.has(k) or k.begins_with("helmet_")
+
 	static func _texture(k: String) -> Texture2D:
-		var path := ("res://assets_static/ui/rewards/%s.png" if PICTURES.has(k) else "res://assets_static/ui/icons/%s.svg") % k
+		var path := ("res://assets_static/ui/rewards/%s.png" if is_picture(k) else "res://assets_static/ui/icons/%s.svg") % k
 		return load(path) as Texture2D if ResourceLoader.exists(path) else null
 
 	func _draw() -> void:
@@ -316,7 +320,7 @@ class Icon:
 		var tex := _tex
 		if tex == null:
 			return
-		if not PICTURES.has(kind):
+		if not is_picture(kind):
 			draw_texture_rect(tex, r, false, colour)
 			return
 		var dim := colour.a < DIM_ALPHA
