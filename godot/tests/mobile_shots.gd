@@ -45,6 +45,13 @@ func _run() -> void:
 		await _shot("modes_" + c, 1.0)
 	MobileModes.show_cup(app, "d_trophy")
 	await _shot("cup", 1.0)
+	# a cup race asked for in a car outside its classes (the Rookie Cup takes Common cars): the class prompt
+	var keep_car := str(Settings.data.get("lastCar", ""))
+	Settings.data.lastCar = "2024_porsche_992_gt3_r"
+	MobileModes.start_cup_race(app, "rookie_cup", 0)
+	await _shot("class_prompt", 1.0)
+	await _clear_overlays()
+	Settings.data.lastCar = keep_car
 	MobilePass.show(app)
 	await _shot("pass", 1.0)
 	app.show_menu()

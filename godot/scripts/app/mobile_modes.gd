@@ -155,6 +155,7 @@ static func _cup_card(app: App, c: Array, open: bool) -> Button:
 		tr.add_child(MobileUI.badge(I18n.t("Unlock: {n}", {"n": int(c[4])}), Color(UIKit.BAD, 0.9), Color.WHITE, "lock"))
 		tr.add_child(MobileUI.badge("%d" % Progression.total_trophies(), Color(0, 0, 0, 0.8), MobileUI.GOLD, "star"))
 	col.add_child(tr)
+	col.add_child(_class_tags(id))
 	var boss := str(Progression.BOSSES.get(id, ""))
 	if boss != "":
 		col.add_child(MobileUI.badge(I18n.t("Rival: {n}", {"n": boss}).to_upper(), MobileUI.GOOD_BG if Progression.boss_beaten(id) else Color(MobileUI.PURPLE, 0.9), Color.WHITE))
@@ -184,7 +185,7 @@ static func show_cup(app: App, id: String) -> void:
 	var mine := CarStudio.my_car()
 	var my_pr := int(Garage.stats(mine).pr) + Garage.upgrade_pr(str(mine.get("id", "")))
 	var rec := int(Progression.RECOMMENDED_PR.get(id, 0))
-	var right: Array = [MobileUI.badge(I18n.t("Recommended {r} PR · yours {m}", {"r": rec, "m": my_pr}), Color(0, 0, 0, 0.7), UIKit.GOOD if my_pr >= rec else UIKit.BAD)]
+	var right: Array = [_class_tags(id), MobileUI.badge(I18n.t("Recommended {r} PR · yours {m}", {"r": rec, "m": my_pr}), Color(0, 0, 0, 0.7), UIKit.GOOD if my_pr >= rec else UIKit.BAD)]
 	if my_pr < rec and Garage.owns(str(mine.get("id", ""))):
 		# under the cup's rating: the parts from here (phone polish item 26)
 		var up := MobileUI.main_button(I18n.t("Upgrade"), func() -> void: MobileCars.upgrades(app, str(mine.get("id", "")), func() -> void: show_cup(app, id)))
@@ -289,6 +290,10 @@ static func offer_download(app: App, layout_id: String, then: Callable) -> void:
 ## A cup race: a solo room on its circuit, a short qualifying, the race over its laps against its rivals at its AI level;
 ## the results score it (Progression.score_event).
 static func start_cup_race(app: App, cup_id: String, race: int) -> void:
+	# the cup's car classes: your car, else one of yours that fits, a trial, or the Cars screen
+	if not Progression.car_fits(cup_id, str(CarStudio.my_car().get("id", ""))):
+		_class_prompt(app, cup_id, race)
+		return
 	var r: Array = Progression.cup(cup_id)[3][race]
 	if not Packs.ready_for(str(r[0])):
 		offer_download(app, str(r[0]), func() -> void: start_cup_race(app, cup_id, race))
@@ -297,6 +302,60 @@ static func start_cup_race(app: App, cup_id: String, race: int) -> void:
 	Progression.data().event.difficulty = Settings.data.ai.difficulty
 	Settings.data.ai.difficulty = float(r[3])
 	await _solo(app, str(r[0]), int(r[1]), int(r[2]), 2, Progression.boss_of(cup_id, race))
+
+## The rarities a cup takes, as the cars' rarity badges ("Any car" for none).
+static func _class_tags(cup_id: String) -> Control:
+	var row := UIW.hbox(6)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var cls := Progression.cup_classes(cup_id)
+	if cls.is_empty():
+		row.add_child(MobileUI.badge(I18n.t("Any car").to_upper(), Color(0, 0, 0, 0.8), UIKit.TEXT))
+	for r: String in cls:
+		row.add_child(MobileUI.badge(I18n.t(Garage.RARITY_NAME[r]).to_upper(), Garage.RARITY_COLOUR[r], Color.WHITE))
+	return row
+
+## A cup race asked for with a car outside the cup's classes: one of yours that fits, else one race on trial in one
+## that does (an ad, as the Cars screen's "Try it"), or the Cars screen.
+static func _class_prompt(app: App, cup_id: String, race: int) -> void:
+	var m := UIW.modal(app.overlay_layer, 640)
+	var b: VBoxContainer = m.body
+	var c := Progression.cup(cup_id)
+	UIW.modal_head(b, I18n.t("Car class"), func() -> void: m.root.queue_free(), I18n.t(c[2]))
+	var mine := CarStudio.my_car()
+	b.add_child(UIKit.label(I18n.t("This cup is raced in these cars:"), 18, UIKit.SOFT, true, 600))
+	b.add_child(_class_tags(cup_id))
+	b.add_child(UIKit.label(I18n.t("Your {car} is {r}.", {"car": str(mine.get("name", "")), "r": I18n.t(Garage.RARITY_NAME[Garage.rarity(str(mine.get("id", "")))])}), 17, UIKit.TEXT, true, 600))
+	var fits: Array = CarsDb.selectable().filter(func(car: Dictionary) -> bool: return Progression.car_fits(cup_id, car.id))
+	var owned: Array = fits.filter(func(car: Dictionary) -> bool: return Garage.owns(car.id))
+	if not owned.is_empty():
+		b.add_child(UIKit.label(I18n.t("Race it in one of yours:"), 16, UIKit.SOFT, true, 600))
+		for car: Dictionary in owned:
+			var cid: String = car.id
+			var row := UIW.hbox(10)
+			var pick := MobileUI.main_button(str(car.name).to_upper(), func() -> void:
+				m.root.queue_free()
+				Settings.data.lastCar = cid
+				Settings.save()
+				start_cup_race(app, cup_id, race))
+			pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			row.add_child(pick)
+			row.add_child(MobileUI.rarity_tag(cid))
+			b.add_child(row)
+	elif not fits.is_empty():
+		# none of yours: the first that fits, for this race
+		var t: Dictionary = fits[0]
+		var tid: String = t.id
+		b.add_child(MobileUI.buy_button(I18n.t("Try the {car} · one race", {"car": str(t.name)}), "", "tv", func() -> void:
+			m.root.queue_free()
+			MobileAds.rewarded(app, I18n.t("One race in the {car}", {"car": str(t.name)}), func(ok: bool) -> void:
+				if ok:
+					Garage.try_car(tid)
+					start_cup_race(app, cup_id, race))))
+	var cars := UIKit.button(I18n.t("Open the cars"), func() -> void:
+		m.root.queue_free()
+		MobileCars.show(app, str(fits[0].id) if not fits.is_empty() else ""))
+	cars.size_flags_horizontal = Control.SIZE_SHRINK_END
+	b.add_child(cars)
 
 ## The week's featured race: a circuit by the week of the year, double credits from its trophies.
 static func weekly(app: App) -> Dictionary:

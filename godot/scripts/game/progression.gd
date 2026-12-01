@@ -40,6 +40,22 @@ const BOSSES := {
 	"rookie_cup": "Nico Varga", "d_trophy": "Elena Roux", "c_series": "Dario Castell",
 	"b_grand_prix": "Ingrid Solheim", "a_masters": "Ken Arata", "pro_endurance": "Viktor Hale",
 }
+## The car rarities a cup takes (the user, 2026-12-01: "car classes per cup, so different cars get used through the
+## career"); empty: any. A new driver's two starters are Common; Class C asks for a Rare (blueprints, credits, or one
+## race on trial).
+const CUP_CLASSES := {
+	"rookie_cup": ["common"], "d_trophy": ["common", "rare"], "c_series": ["rare"], "b_grand_prix": ["rare", "epic"],
+	"a_masters": ["epic", "legendary"], "pro_endurance": [],
+}
+
+static func cup_classes(id: String) -> Array:
+	return CUP_CLASSES.get(id, [])
+
+## Can this car race this cup (its rarity in the cup's classes)?
+static func car_fits(cup_id: String, car_id: String) -> bool:
+	var cls := cup_classes(cup_id)
+	return cls.is_empty() or cls.has(Garage.rarity(car_id))
+
 ## The car rating (Garage PR, parts included) a cup is meant for (reference 091's recommended rank).
 const RECOMMENDED_PR := {"rookie_cup": 590, "d_trophy": 600, "c_series": 610, "b_grand_prix": 622, "a_masters": 635, "pro_endurance": 650}
 ## The three stars of a race (they are the trophies: 1 a top six, 2 a podium, 3 a win or a podium without an incident).

@@ -42,6 +42,16 @@ Status: todo / done <commit>.
 - [x] 26 (UPGRADE on the home, the cup page and the results; a dot on Cars) Car improvements for the career (exists: Garage parts; make them visible and worth it).
 - [ ] 27 Career experience overall: the user, 2026-12-01, all four: a career map path (reference 90), rival
   introductions (reference 80), each cup's rewards preview and a completed-cup celebration, car classes per cup.
+  Plan (one commit each):
+  1. Car classes: each cup takes certain rarities (Rookie: Common; D: Common, Rare; C: Rare; B: Rare, Epic;
+     A: Epic, Legendary; Pro Endurance: any). The cup page and card show them; START with a car outside the class asks
+     for one of yours that fits, or a one-race trial of one (an ad, as the Cars screen's), or the Cars screen.
+  2. Rewards: each cup shows what it gives (trophy credits, a completion prize in credits when every race has a
+     trophy, blueprints when every race has three); a celebration when a cup is completed or fully starred.
+  3. Rivals: before the rival race a card (name, flag, a line of trash talk, their car); after beating them a
+     victory card (the next cup open).
+  4. Career map: the cups as stops along a route over a dimmed aerial photo, the current one highlighted, the ones
+     ahead locked with what opens them.
 - [x] 28 (c0d4d8e server, not deployed; 06f5b9c app) "Delete the live sessions thing" and "allow users to send invitations to races to other friends".
 
 ## Performance
