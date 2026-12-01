@@ -276,6 +276,7 @@ func _layout() -> void:
 		# 190 units wide (120 before 2026-11-24: "the map hud is too small"), the dots larger
 		var msc := sc * PHONE_MAP_W / mw
 		circuit_map.dot_scale = 1.6
+		circuit_map.set_phone(true)
 		_br.position = Vector2(12.0 * k + float(ins[0]) + TouchControls.ICON * k + 12.0 * k, 8.0 * k + float(ins[1]))
 		_br.scale = Vector2(msc, msc)
 	else:

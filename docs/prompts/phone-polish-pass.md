@@ -27,7 +27,7 @@ Status: todo / done <commit>.
 - [x] 15 (e044373) Skid marks on the road when drifting or locking.
 - [x] 16 (d6ba945: the wet road; puddles and spray as before) Rain: water on the road, spray behind cars through it; better particles.
 - [x] 17 (f86a31f) Crashes: a bumper or part torn off shows no inside ("not modeled"): close or back-face the opening.
-- [ ] 18 Map detail ("details and triangles").
+- [x] 18 (the phone map: ribbon, corner numbers, cars as arrows) Map detail ("details and triangles"): the user, 2026-12-01: the HUD minimap (not the 3D circuits).
 
 ## Look
 - [x] 19 (310e06e) Cars not washed out: metallic, high-quality paint for the player and the bots.
@@ -40,7 +40,8 @@ Status: todo / done <commit>.
 - [x] 24 (feded7a) Paint page "more interactive, like the references" (the bottom category bar: mobile-f2p-pass items 9, 10, 21).
 - [x] 25 (feded7a, 839a019: no flat rims) Car colour modifications improved.
 - [x] 26 (UPGRADE on the home, the cup page and the results; a dot on Cars) Car improvements for the career (exists: Garage parts; make them visible and worth it).
-- [ ] 27 Career experience overall.
+- [ ] 27 Career experience overall: the user, 2026-12-01, all four: a career map path (reference 90), rival
+  introductions (reference 80), each cup's rewards preview and a completed-cup celebration, car classes per cup.
 - [x] 28 (c0d4d8e server, not deployed; 06f5b9c app) "Delete the live sessions thing" and "allow users to send invitations to races to other friends".
 
 ## Performance

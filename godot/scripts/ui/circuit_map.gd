@@ -2,7 +2,10 @@ class_name CircuitMap
 extends Control
 ## The circuit map as iRacing draws it (port of ui/circuitMap.ts): the whole layout (north-up, not turning with you), a
 ## dark track with white edges, the start/finish line, the corners numbered, every car a numbered dot, yours on yellow.
-## The track is built once; the cars are redrawn ~10 times a second. cars: [{x, z, label, me, lap, inPit}].
+## On a phone (set_phone; the user, 2026-12-01: "improve the map details and triangles": drawn at a third of its size
+## the lines were a few pixels and the dots one white blob at the start) a wider ribbon, larger corner numbers, and each
+## car an arrow pointing where it is going, yours larger and gold, no numbers.
+## The track is built once; the cars are redrawn ~10 times a second. cars: [{x, z, fx, fz, label, me, lap, inPit}].
 
 const W := 520.0
 const H := 400.0
@@ -15,8 +18,19 @@ var _ox := 0.0
 var _oz := 0.0
 var _edge := Line2D.new()
 var _road := Line2D.new()
-var _corner_labels: Array = [] # [Vector2, String]
+var _corner_labels: Array = [] # [label position, its number, the corner on the track]
 var _start: Array = [] # [Vector2, Vector2]
+var _phone := false
+## The phone's widths (units before the map's scale: it is drawn at about a third) and corner numbers' size.
+const PHONE_EDGE_W := 26.0
+const PHONE_ROAD_W := 17.0
+const PHONE_CORNER_FS := 30
+## A phone's car arrow: its half length for another car and for yours (units).
+const ARROW := 14.0
+const ARROW_ME := 20.0
+## the arrow's outline (scratch: no allocation per draw)
+var _tri := PackedVector2Array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])
+var _tri_o := PackedVector2Array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])
 
 func _init() -> void:
 	custom_minimum_size = Vector2(W, H)
@@ -133,8 +147,17 @@ func set_track(td: Dictionary, turns: Variant = null) -> void:
 	for i in corners.size():
 		var c: Dictionary = corners[i]
 		var p := _px(c.x, c.z)
-		_corner_labels.append([p + Vector2(c.out[0], c.out[1]) * 22.0, str(i + 1)])
+		_corner_labels.append([p + Vector2(c.out[0], c.out[1]) * 22.0, str(i + 1), p])
 	_cars = []
+	queue_redraw()
+
+## The phone's style (see the header); the corner numbers move out with the wider ribbon.
+func set_phone(on: bool) -> void:
+	if on == _phone:
+		return
+	_phone = on
+	_edge.width = PHONE_EDGE_W if on else 15.0
+	_road.width = PHONE_ROAD_W if on else 10.0
 	queue_redraw()
 
 func _px(x: float, z: float) -> Vector2:
@@ -147,22 +170,47 @@ func draw_cars(cars: Array) -> void:
 func _draw() -> void:
 	draw_line(_start[0] if not _start.is_empty() else Vector2.ZERO, _start[1] if not _start.is_empty() else Vector2.ZERO, Color.WHITE, 4.0)
 	var f := UIKit.font(true, 700)
+	var cfs := PHONE_CORNER_FS if _phone else 19
+	# (the numbers further out from a phone's wider ribbon)
+	var push := 1.45 if _phone else 1.0
 	for c: Array in _corner_labels:
 		var pos: Vector2 = c[0]
-		var sz := f.get_string_size(c[1], HORIZONTAL_ALIGNMENT_CENTER, -1, 19)
+		if _phone:
+			var at: Vector2 = c[2]
+			pos = at + (pos - at) * push
+		var sz := f.get_string_size(c[1], HORIZONTAL_ALIGNMENT_CENTER, -1, cfs)
 		# a dark outline, then the number
 		for o: Vector2 in [Vector2(-1.5, 0), Vector2(1.5, 0), Vector2(0, -1.5), Vector2(0, 1.5)]:
-			draw_string(f, pos + o + Vector2(-sz.x / 2.0, sz.y * 0.3), c[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 19, Color(0, 0, 0, 0.75))
-		draw_string(f, pos + Vector2(-sz.x / 2.0, sz.y * 0.3), c[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 19, Color.WHITE)
+			draw_string(f, pos + o + Vector2(-sz.x / 2.0, sz.y * 0.3), c[1], HORIZONTAL_ALIGNMENT_LEFT, -1, cfs, Color(0, 0, 0, 0.75))
+		draw_string(f, pos + Vector2(-sz.x / 2.0, sz.y * 0.3), c[1], HORIZONTAL_ALIGNMENT_LEFT, -1, cfs, Color.WHITE)
 	# you last, on top
 	var sorted := _cars.duplicate()
 	sorted.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.me) < int(b.me))
 	for c: Dictionary in sorted:
 		var p := _px(c.x, c.z)
-		var r := (15.0 if c.me else 11.0) * dot_scale
 		var fill := Color("ffd60a") if c.me else (Color("8b9099") if c.inPit else (Color("ff5a52") if c.lap == "ahead" else (Color("4aa3ff") if c.lap == "behind" else Color("f2f2f2"))))
+		var d := Vector2(float(c.get("fx", 0.0)), float(c.get("fz", 0.0)))
+		if _phone and d.length_squared() > 1e-6:
+			_arrow(p, d.normalized(), ARROW_ME if c.me else ARROW, fill)
+			continue
+		var r := (15.0 if c.me else 11.0) * dot_scale
 		draw_circle(p, r + 2.0 * dot_scale, Color("111111"))
 		draw_circle(p, r, fill)
 		var fs := int((17 if c.me else 13) * dot_scale)
 		var sz := f.get_string_size(c.label, HORIZONTAL_ALIGNMENT_CENTER, -1, fs)
 		draw_string(f, p + Vector2(-sz.x / 2.0, sz.y * 0.3), c.label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color("111111"))
+
+## A car on a phone's map: an arrow (a notched triangle) from p along d, h its half length, a dark outline round it.
+func _arrow(p: Vector2, d: Vector2, h: float, fill: Color) -> void:
+	var n := Vector2(-d.y, d.x)
+	_tri[0] = p + d * h
+	_tri[1] = p - d * h * 0.75 + n * h * 0.8
+	_tri[2] = p - d * h * 0.3
+	_tri[3] = p - d * h * 0.75 - n * h * 0.8
+	var o := h * 0.28
+	_tri_o[0] = _tri[0] + d * o
+	_tri_o[1] = _tri[1] + (n - d) * o
+	_tri_o[2] = _tri[2] - d * o
+	_tri_o[3] = _tri[3] - (n + d) * o
+	draw_colored_polygon(_tri_o, Color(0.05, 0.05, 0.06, 0.95))
+	draw_colored_polygon(_tri, fill)
