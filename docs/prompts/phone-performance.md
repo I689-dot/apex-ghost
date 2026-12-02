@@ -40,6 +40,17 @@ For each: frame rate (median and the 1 % worst frames), the CPU and GPU time a f
 
 The race on High in the rain is below 30: candidates 4 and 6 first among the race's changes.
 
+2026-12-02, later (PerfProbe on the phone, one race; the overlay's breakdown):
+
+- The race frame: about 32-37 ms. Vsync at 60 Hz holds it to 30 fps or below (frames over 33 ms show at 20).
+- Rendering: 2,150-2,600 draw calls and 12-14 ms of the renderer's CPU before; 1,600-1,700 and 8.5-9 ms after the
+  shadow stand-ins, two cascades and the 300 m car limit (8e2780c, 698e2e1).
+- Game code: physics and the session's frame about 16-20 ms (the vehicle model 7-12 ms: two 60 Hz steps in most
+  frames below 60 fps; the session's process 4.5-6.6 ms).
+- 120 Hz: the vote reaches Android (the log says so) but the phone's Smooth Display is off (peak_refresh_rate 60):
+  every app stays at 60 Hz. With it on, frames under 25 ms would show at 40 fps.
+- Consecutive runs heat the phone: every timing rose 25-60 % by the third race; compare within one race (PerfProbe).
+
 ## Candidate changes, by expected gain (each measured before it is kept)
 
 1. **Menus at 30 fps on a phone** (done 2026-12-02, to measure). Nothing capped them (Settings `maxFps` is 0): the garage's 3D draws at the
