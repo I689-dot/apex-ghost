@@ -522,8 +522,21 @@ func _apply_ui_scale() -> void:
 	if not is_equal_approx(win.content_scale_factor, want):
 		win.content_scale_factor = want
 
+## A phone's menus at MENU_FPS (the user, 2026-12-02: "menus 30 fps", automatic, no setting): the garage home and the
+## 2D screens drew at the display's full rate (up to 120 Hz) while nothing in them needs it; a race and its loading
+## keep the player's cap (Settings display.maxFps, 0: none). Desktops unchanged.
+const MENU_FPS := 30
+
+func _apply_frame_cap() -> void:
+	if not OS.has_feature("mobile"):
+		return
+	var want := int(Settings.data.display.maxFps) if screen == "race" or screen == "loading" else MENU_FPS
+	if Engine.max_fps != want:
+		Engine.max_fps = want
+
 func _process(_dt: float) -> void:
 	_apply_ui_scale()
+	_apply_frame_cap()
 	# while driving no button keeps the focus: Space and Enter are driving keys, not presses of the last clicked button
 	if screen == "race" and pause_ui == null and replay_ui == null:
 		var f := get_viewport().gui_get_focus_owner()

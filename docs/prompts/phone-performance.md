@@ -31,7 +31,7 @@ For each: frame rate (median and the 1 % worst frames), the CPU and GPU time a f
 
 ## Candidate changes, by expected gain (each measured before it is kept)
 
-1. **Menus at 30 fps on a phone.** Nothing caps them now (Settings `maxFps` is 0): the garage's 3D draws at the
+1. **Menus at 30 fps on a phone** (done 2026-12-02, to measure). Nothing capped them (Settings `maxFps` is 0): the garage's 3D draws at the
    display's full rate (up to 120 Hz) all the time the home is open. Cap at 30 outside a race; the race keeps its rate.
 2. **The garage draws only when something moves.** The car stands still; the camera's sway and a drag are the only
    motion. Draw its viewport on change (a drag, the sway at a few frames a second, the car loading), else keep the last
@@ -46,10 +46,10 @@ For each: frame rate (median and the 1 % worst frames), the CPU and GPU time a f
    renderer, then on the phone: shadows' cascades, grass, crowd, tyre smoke, the mirror, reflection probes, the AI's
    update rate for cars far away.
 
-## Decisions for the user (before 1-4)
+## The user's decisions (2026-12-02)
 
-- Menus at 30 fps (smoothness of the home's garage against battery)?
-- A battery-saver setting the player can switch (30 fps races, lower resolution) or automatic only?
+- Menus at 30 fps: yes (done: App.MENU_FPS, a phone outside a race and its loading).
+- Battery saving automatic only: no setting for the player; 4 and 5 act by themselves.
 
 ## Done when
 
