@@ -571,11 +571,13 @@ const DETAIL_MAT_RE =
 const BARRIER_MAT_RE = /^(grail|tyrewall|walls_new|wall_pitlane)/i;
 const GROUND_PIECE_RE = /^(grille|curb_misc)/i;
 
-interface Chunk {
+export interface Chunk {
   object: THREE.Object3D;
   kind: string;
   center: THREE.Vector3;
   radius: number;
+  /** Its own draw distance (m) instead of the quality's for its kind (the cartoon circuits' cheap trees and props). */
+  range?: number;
 }
 
 /** Loaded track: render scene, collision, and centreline helpers. */
@@ -987,7 +989,7 @@ export class Track {
   updateVisibility(camPos: THREE.Vector3, q: QualityConfig): void {
     for (const c of this.chunks) {
       if (c.kind === 'track' || c.kind === 'terrain') continue;
-      const max = c.kind === 'trees' ? q.treeDistance : q.sceneryDistance;
+      const max = c.range ?? (c.kind === 'trees' ? q.treeDistance : q.sceneryDistance);
       c.object.visible = c.center.distanceTo(camPos) - c.radius < max;
     }
     for (const d of this.details) d.mesh.visible = d.center.distanceTo(camPos) - d.radius < q.detailDistance;

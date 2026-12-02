@@ -1,0 +1,503 @@
+/**
+ * The website's cartoon circuits as three.js meshes (the plan, the collision and the reasons: cartoonPlan.ts).
+ * Everything is built here from the layout, in about half a second (1.5 s for the 25.9 km layout), instead of
+ * downloading 19-32 MB of map: flat-coloured, low-poly, a handful of draw calls per kind of thing. Ground, roads and
+ * barriers are vertex-coloured meshes; trees, tyre stacks and boards are instanced in tiles (culled by distance with
+ * their own ranges, which are long: they are cheap); the stands and the pit building are merged meshes. The start
+ * lights and the lamps use the track's light materials, the road the wet look (Track.applyWetness).
+ */
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import type { TrackData } from '@apex/shared';
+import type { CollisionMesh } from './assets';
+import { Track } from './track';
+import { PALETTE, planCartoon, type CartoonPlan, type PlanMesh } from './cartoonPlan';
+
+/** Draw distances (m) of the cartoon props, whatever the quality (they cost little), and their tile size (m). */
+const RANGE = { trees: 1100, tyres: 420, boards: 650, stands: 1800, garage: 1800 } as const;
+const TILE_M = 450;
+
+/* ---------------------------------------------------------------------------------------------- helpers --- */
+
+/** The palette is written in sRGB (as picked from the reference); vertex colours are linear in three.js. */
+const linear = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+
+function geometryOf(m: PlanMesh): THREE.BufferGeometry {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(m.positions, 3));
+  if (m.colors) g.setAttribute('color', new THREE.BufferAttribute(m.colors.map(linear), 3));
+  g.setIndex(new THREE.BufferAttribute(m.indices, 1));
+  g.computeVertexNormals();
+  g.computeBoundingSphere();
+  return g;
+}
+
+/** Painted layers lie a few centimetres apart: a depth offset keeps the top one in front at any distance. */
+function layered<M extends THREE.Material>(m: M, units: number): M {
+  m.polygonOffset = true;
+  m.polygonOffsetFactor = -1;
+  m.polygonOffsetUnits = -units;
+  return m;
+}
+
+const lambert = (name: string, o: THREE.MeshLambertMaterialParameters = {}) => new THREE.MeshLambertMaterial({ name, vertexColors: true, ...o });
+
+/** A three.js geometry given one colour per vertex (for the merged props and the instanced models). */
+function painted(g: THREE.BufferGeometry, col: readonly number[] | ((y: number, i: number) => readonly number[])): THREE.BufferGeometry {
+  const ng = g.index ? g.toNonIndexed() : g;
+  const pos = ng.getAttribute('position');
+  const c = new Float32Array(pos.count * 3);
+  for (let i = 0; i < pos.count; i++) {
+    const v = typeof col === 'function' ? col(pos.getY(i), i) : col;
+    c[i * 3] = linear(v[0]);
+    c[i * 3 + 1] = linear(v[1]);
+    c[i * 3 + 2] = linear(v[2]);
+  }
+  ng.setAttribute('color', new THREE.BufferAttribute(c, 3));
+  ng.deleteAttribute('uv');
+  ng.deleteAttribute('normal');
+  return ng;
+}
+
+/** Oriented boxes merged into one vertex-coloured geometry (stands, the gantry, lamps). */
+class Boxes {
+  private parts: THREE.BufferGeometry[] = [];
+  private static unit = new THREE.BoxGeometry(1, 1, 1).toNonIndexed();
+  private m = new THREE.Matrix4();
+  private q = new THREE.Quaternion();
+  private up = new THREE.Vector3(0, 1, 0);
+
+  /** A box centred on (x, z) with its base at y: `len` along the yaw, `w` across, `h` high. */
+  box(x: number, y: number, z: number, yaw: number, len: number, w: number, h: number, col: readonly number[]): void {
+    const g = Boxes.unit.clone();
+    this.q.setFromAxisAngle(this.up, yaw);
+    this.m.compose(new THREE.Vector3(x, y + h / 2, z), this.q, new THREE.Vector3(w, h, len));
+    g.applyMatrix4(this.m);
+    this.parts.push(painted(g, col));
+  }
+
+  /** A box between two points on the ground (a beam, a roof edge): thickness `w`, height `h`, base at `y`. */
+  between(ax: number, az: number, bx: number, bz: number, y: number, w: number, h: number, col: readonly number[]): void {
+    const len = Math.hypot(bx - ax, bz - az);
+    this.box((ax + bx) / 2, y, (az + bz) / 2, Math.atan2(bx - ax, bz - az), len, w, h, col);
+  }
+
+  add(g: THREE.BufferGeometry): void {
+    this.parts.push(g);
+  }
+
+  build(material: THREE.Material): THREE.Mesh | null {
+    if (!this.parts.length) return null;
+    const g = mergeGeometries(this.parts);
+    for (const p of this.parts) p.dispose();
+    this.parts = [];
+    g.computeVertexNormals();
+    g.computeBoundingSphere();
+    return new THREE.Mesh(g, material);
+  }
+}
+
+/** Instances grouped in square tiles (one InstancedMesh per tile), so each tile is culled on its own. */
+function tiled(
+  geometry: THREE.BufferGeometry,
+  material: THREE.Material,
+  count: number,
+  place: (i: number, m: THREE.Matrix4, c: THREE.Color) => [number, number],
+): { mesh: THREE.InstancedMesh; center: THREE.Vector3; radius: number }[] {
+  const m = new THREE.Matrix4();
+  const c = new THREE.Color();
+  const tiles = new Map<number, { mats: THREE.Matrix4[]; cols: THREE.Color[] }>();
+  for (let i = 0; i < count; i++) {
+    const [x, z] = place(i, m, c);
+    const k = (Math.floor(x / TILE_M) + 1000) * 4096 + Math.floor(z / TILE_M) + 1000;
+    let t = tiles.get(k);
+    if (!t) tiles.set(k, (t = { mats: [], cols: [] }));
+    t.mats.push(m.clone());
+    t.cols.push(c.clone());
+  }
+  const out: { mesh: THREE.InstancedMesh; center: THREE.Vector3; radius: number }[] = [];
+  const p = new THREE.Vector3();
+  for (const t of tiles.values()) {
+    const mesh = new THREE.InstancedMesh(geometry, material, t.mats.length);
+    const box = new THREE.Box3();
+    t.mats.forEach((mat, i) => {
+      mesh.setMatrixAt(i, mat);
+      mesh.setColorAt(i, t.cols[i]);
+      box.expandByPoint(p.setFromMatrixPosition(mat));
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    mesh.computeBoundingSphere();
+    const center = box.getCenter(new THREE.Vector3());
+    out.push({ mesh, center, radius: box.getSize(p).length() / 2 + 20 });
+  }
+  return out;
+}
+
+/** A board's picture: chevrons for the corners, the game's own name on the others (no real brands). */
+function boardTexture(kind: number): THREE.Texture {
+  const cv = document.createElement('canvas');
+  cv.width = 256;
+  cv.height = 64;
+  const g = cv.getContext('2d') as CanvasRenderingContext2D;
+  if (kind === 0) {
+    g.fillStyle = '#f2c230';
+    g.fillRect(0, 0, 256, 64);
+    g.fillStyle = '#1d1f22';
+    for (let i = 0; i < 4; i++) {
+      const x = 28 + i * 58;
+      g.beginPath();
+      g.moveTo(x, 8);
+      g.lineTo(x + 26, 32);
+      g.lineTo(x, 56);
+      g.lineTo(x + 16, 56);
+      g.lineTo(x + 42, 32);
+      g.lineTo(x + 16, 8);
+      g.fill();
+    }
+  } else {
+    const bg = ['#2f6fb6', '#d8392d', '#1d1f22', '#3e9b5a'][(kind - 1) % 4];
+    const fg = kind === 3 ? '#f2c230' : '#ffffff';
+    g.fillStyle = bg;
+    g.fillRect(0, 0, 256, 64);
+    g.fillStyle = fg;
+    g.font = 'bold 40px sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(kind === 2 ? 'RACE' : 'GRIDCORSA', 128, 34);
+  }
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+
+/* ------------------------------------------------------------------------------------------------ models --- */
+
+/** The three tree kinds, 1 m tall, base at the origin: a two-tier pine, a round tree, a narrow poplar. */
+function treeModels(): THREE.BufferGeometry[] {
+  const trunk = [0.42, 0.29, 0.2]; // bark brown
+  const leaves = [0.27, 0.52, 0.2];
+  const pine = mergeGeometries([
+    painted(new THREE.CylinderGeometry(0.045, 0.06, 0.22, 4).translate(0, 0.11, 0), trunk),
+    painted(new THREE.ConeGeometry(0.34, 0.55, 7).translate(0, 0.42, 0), leaves),
+    painted(
+      new THREE.ConeGeometry(0.25, 0.48, 7).translate(0, 0.76, 0),
+      leaves.map((v) => v * 1.08),
+    ),
+  ]);
+  const round = mergeGeometries([
+    painted(new THREE.CylinderGeometry(0.05, 0.07, 0.45, 4).translate(0, 0.22, 0), trunk),
+    painted(new THREE.IcosahedronGeometry(0.36, 0).translate(0, 0.66, 0), [0.36, 0.6, 0.22]),
+  ]);
+  const poplar = mergeGeometries([
+    painted(new THREE.CylinderGeometry(0.035, 0.05, 0.16, 4).translate(0, 0.08, 0), trunk),
+    painted(new THREE.ConeGeometry(0.15, 0.9, 6).translate(0, 0.55, 0), [0.22, 0.45, 0.2]),
+  ]);
+  for (const g of [pine, round, poplar]) g.computeVertexNormals();
+  return [pine, round, poplar];
+}
+
+/** A stack of three tyres: black with a yellow band at the top. */
+function tyreModel(): THREE.BufferGeometry {
+  const g = mergeGeometries([
+    painted(new THREE.CylinderGeometry(0.33, 0.33, 0.6, 7, 1).translate(0, 0.3, 0), [0.1, 0.1, 0.11]),
+    painted(new THREE.CylinderGeometry(0.335, 0.335, 0.18, 7, 1, true).translate(0, 0.69, 0), [0.95, 0.78, 0.17]),
+  ]);
+  g.computeVertexNormals();
+  return g;
+}
+
+/* ------------------------------------------------------------------------------------------------- build --- */
+
+/** The cartoon circuit for a layout, as Track.load gives the realistic ones: the track and its collision. */
+export function buildCartoonTrack(data: TrackData): { track: Track; collision: CollisionMesh[] } {
+  const plan = planCartoon(data);
+  const t = new Track(data);
+  t.root.name = 'track_cartoon';
+  const L = plan.layers;
+
+  // ground, roads and paint: one group, never culled, receiving shadows
+  const roadMat = layered(new THREE.MeshStandardMaterial({ name: 'asph_cartoon', vertexColors: true, roughness: 0.9, metalness: 0 }), 4);
+  const pitMat = layered(new THREE.MeshStandardMaterial({ name: 'pits_cartoon', vertexColors: true, roughness: 0.9, metalness: 0 }), 3);
+  t.roadMaterials.push({ mat: roadMat, color: roadMat.color.clone(), roughness: roadMat.roughness });
+  t.roadMaterials.push({ mat: pitMat, color: pitMat.color.clone(), roughness: pitMat.roughness });
+  const ground = new THREE.Group();
+  ground.name = 'cartoon_ground';
+  const layer = (m: PlanMesh, mat: THREE.Material, name: string) => {
+    if (!m.indices.length) return;
+    const mesh = new THREE.Mesh(geometryOf(m), mat);
+    mesh.name = name;
+    ground.add(mesh);
+  };
+  layer(L.terrain, lambert('grass_cartoon'), 'terrain');
+  layer(L.shoulder, layered(lambert('grass_verge_cartoon'), 1), 'shoulder');
+  layer(L.gravel, layered(lambert('gravel_cartoon'), 2), 'gravel');
+  layer(L.pit, pitMat, 'pit');
+  layer(L.road, roadMat, 'road');
+  layer(L.kerb, layered(lambert('curb_cartoon'), 6), 'kerb');
+  layer(L.lines, layered(lambert('lines_cartoon'), 8), 'lines');
+  layer(L.barrier, lambert('wall_cartoon', { flatShading: true }), 'barrier');
+  t.root.add(ground);
+  t.chunks.push({ object: ground, kind: 'track', center: new THREE.Vector3(), radius: 1e5 });
+
+  // the island beyond: far ground, cliffs, mountains, balloons (no shadows)
+  const far = new THREE.Group();
+  far.name = 'cartoon_island';
+  const farLayer = (m: PlanMesh, mat: THREE.Material) => {
+    if (m.indices.length) far.add(new THREE.Mesh(geometryOf(m), mat));
+  };
+  farLayer(L.ground, lambert('grass_far_cartoon'));
+  farLayer(L.cliff, lambert('rock_cartoon', { flatShading: true }));
+  addMountains(far, plan);
+  addBalloons(far, plan);
+  t.root.add(far);
+  t.chunks.push({ object: far, kind: 'terrain', center: new THREE.Vector3(), radius: 1e5 });
+
+  const props = lambert('props_cartoon', { flatShading: true, side: THREE.DoubleSide });
+
+  // the pit building
+  if (L.garage.indices.length) {
+    const g = new THREE.Mesh(geometryOf(L.garage), props);
+    g.name = 'pit_building';
+    g.geometry.computeBoundingSphere();
+    const bs = g.geometry.boundingSphere as THREE.Sphere;
+    t.root.add(g);
+    t.chunks.push({ object: g, kind: 'scenery', center: bs.center.clone(), radius: bs.radius, range: RANGE.garage });
+  }
+
+  // grandstands: stepped rows, spectators, a back wall and a light blue roof
+  for (const s of plan.stands) {
+    const b = new Boxes();
+    const yaw = Math.atan2(s.ax, s.az);
+    const rows = 6;
+    const depth = 13;
+    const seat = [PALETTE.doors[1], PALETTE.wall, PALETTE.doors[2], PALETTE.doors[0]][Math.floor(Math.abs(s.x * 7 + s.z * 3)) % 4];
+    const r = mulberry(Math.floor(Math.abs(s.x * 13 + s.z * 17)));
+    for (let k = 0; k < rows; k++) {
+      // row k: from the front (towards the track) back, each a step higher
+      const w = depth / 2 - (k + 0.5) * (depth / rows);
+      const x = s.x + s.tx * w;
+      const z = s.z + s.tz * w;
+      const h = 0.6 + k * 0.85;
+      b.box(x, s.y, z, yaw, s.length, depth / rows, h, k % 2 ? seat : shadeOf(seat, 0.85));
+      // spectators: little coloured blocks on the step
+      for (let u = -s.length / 2 + 0.6; u < s.length / 2 - 0.6; u += 0.75) {
+        if (r() < 0.35) continue;
+        const px = x + s.ax * u - s.tx * 0.3;
+        const pz = z + s.az * u - s.tz * 0.3;
+        b.box(px, s.y + h, pz, yaw, 0.42, 0.36, 0.55 + r() * 0.2, CROWD[Math.floor(r() * CROWD.length)]);
+      }
+    }
+    const backW = -depth / 2 - 0.3;
+    const top = 0.6 + rows * 0.85;
+    b.box(s.x + s.tx * backW, s.y, s.z + s.tz * backW, yaw, s.length + 0.6, 0.6, top + 3.4, PALETTE.wall);
+    for (const u of [-s.length / 2, -s.length / 6, s.length / 6, s.length / 2])
+      b.box(s.x + s.tx * backW + s.ax * u, s.y, s.z + s.tz * backW + s.az * u, yaw, 0.4, 0.4, top + 4.6, PALETTE.barrierDark);
+    const roofW = 1.5;
+    b.box(s.x + s.tx * roofW, s.y + top + 4.4, s.z + s.tz * roofW, yaw, s.length + 2, depth + 3.5, 0.35, [0.66, 0.78, 0.86]);
+    const mesh = b.build(props);
+    if (!mesh) continue;
+    mesh.name = 'stand';
+    t.root.add(mesh);
+    t.chunks.push({ object: mesh, kind: 'scenery', center: new THREE.Vector3(s.x, s.y, s.z), radius: s.length, range: RANGE.stands });
+  }
+
+  // trees, tyre stacks, boards: instanced in tiles
+  const treeMat = lambert('trees_cartoon', { flatShading: true });
+  const models = treeModels();
+  const tr = plan.trees;
+  const perKind = [0, 1, 2].map((kind) => {
+    const ids: number[] = [];
+    for (let i = 0; i < tr.length / 6; i++) if (tr[i * 6 + 4] === kind) ids.push(i);
+    return ids;
+  });
+  const q = new THREE.Quaternion();
+  const up = new THREE.Vector3(0, 1, 0);
+  const pos = new THREE.Vector3();
+  const scl = new THREE.Vector3();
+  perKind.forEach((ids, kind) => {
+    for (const tile of tiled(models[kind], treeMat, ids.length, (k, m, c) => {
+      const i = ids[k] * 6;
+      const h = tr[i + 3];
+      const sh = tr[i + 5];
+      q.setFromAxisAngle(up, sh * Math.PI * 2);
+      m.compose(pos.set(tr[i], tr[i + 1] - 0.15, tr[i + 2]), q, scl.set(h * (0.9 + sh * 0.25), h, h * (0.9 + sh * 0.25)));
+      // a little hue and brightness per tree: a forest of several greens
+      c.setRGB(0.85 + sh * 0.3, 0.9 + ((sh * 7) % 1) * 0.2, 0.8 + ((sh * 13) % 1) * 0.25);
+      return [tr[i], tr[i + 2]];
+    })) {
+      tile.mesh.name = 'trees';
+      t.root.add(tile.mesh);
+      t.chunks.push({ object: tile.mesh, kind: 'trees', center: tile.center, radius: tile.radius, range: RANGE.trees });
+    }
+  });
+
+  const ty = plan.tyres;
+  const tyreMat = lambert('tyrewall_cartoon', { flatShading: true });
+  for (const tile of tiled(tyreModel(), tyreMat, ty.length / 3, (k, m, c) => {
+    q.setFromAxisAngle(up, k * 0.7);
+    m.compose(pos.set(ty[k * 3], ty[k * 3 + 1], ty[k * 3 + 2]), q, scl.set(1, 1, 1));
+    c.setRGB(1, 1, 1);
+    return [ty[k * 3], ty[k * 3 + 2]];
+  })) {
+    t.root.add(tile.mesh);
+    t.chunks.push({ object: tile.mesh, kind: 'scenery', center: tile.center, radius: tile.radius, range: RANGE.tyres });
+  }
+
+  const bd = plan.boards;
+  for (let kind = 0; kind < 5; kind++) {
+    const ids: number[] = [];
+    for (let i = 0; i < bd.length / 5; i++) if (bd[i * 5 + 4] === kind) ids.push(i);
+    if (!ids.length) continue;
+    const w = kind === 0 ? 3.2 : 5.5;
+    const panel = new THREE.PlaneGeometry(w, w / 4).translate(0, 1.15 + w / 8, 0);
+    const mat = new THREE.MeshLambertMaterial({ name: 'board_cartoon', map: boardTexture(kind), side: THREE.DoubleSide });
+    for (const tile of tiled(panel, mat, ids.length, (k, m, c) => {
+      const i = ids[k] * 5;
+      q.setFromAxisAngle(up, bd[i + 3]);
+      m.compose(pos.set(bd[i], bd[i + 1], bd[i + 2]), q, scl.set(1, 1, 1));
+      c.setRGB(1, 1, 1);
+      return [bd[i], bd[i + 2]];
+    })) {
+      t.root.add(tile.mesh);
+      t.chunks.push({ object: tile.mesh, kind: 'scenery', center: tile.center, radius: tile.radius, range: RANGE.boards });
+    }
+  }
+
+  // the start gantry with its lights, and the lamp posts of the pit straight (not culled: they are few)
+  const fixed = new Boxes();
+  const g = plan.gantry;
+  if (g) {
+    const grey: readonly number[] = PALETTE.barrierDark;
+    fixed.box(g.ax, g.ay, g.az, 0, 0.6, 0.6, g.h - g.ay + 0.8, grey);
+    fixed.box(g.bx, g.by, g.bz, 0, 0.6, 0.6, g.h - g.by + 0.8, grey);
+    fixed.between(g.ax, g.az, g.bx, g.bz, g.h, 0.7, 0.9, [0.2, 0.21, 0.24]);
+    // five light pods in the middle, facing the grid (both ways: the cars see them on either side of the line)
+    const red = new THREE.MeshStandardMaterial({ name: 'red_lights_cartoon', color: 0x3a0806, emissive: 0xff2010, emissiveIntensity: 0.05 });
+    const green = new THREE.MeshStandardMaterial({ name: 'green_lights_cartoon', color: 0x06300a, emissive: 0x20ff40, emissiveIntensity: 0.05 });
+    t.startLights.red.push(red);
+    t.startLights.green.push(green);
+    const mx = (g.ax + g.bx) / 2;
+    const mz = (g.az + g.bz) / 2;
+    const ux = (g.bx - g.ax) / Math.hypot(g.bx - g.ax, g.bz - g.az);
+    const uz = (g.bz - g.az) / Math.hypot(g.bx - g.ax, g.bz - g.az);
+    const yaw = Math.atan2(ux, uz);
+    const lights = new THREE.Group();
+    const pod = new THREE.BoxGeometry(0.62, 0.62, 0.9);
+    for (let k = -2; k <= 2; k++) {
+      const x = mx + ux * k * 0.85;
+      const z = mz + uz * k * 0.85;
+      fixed.box(x, g.h - 1.6, z, yaw, 0.7, 0.7, 1.6, [0.12, 0.12, 0.14]);
+      const r = new THREE.Mesh(pod, red);
+      r.position.set(x, g.h - 0.45, z);
+      r.rotation.y = yaw;
+      const gr = new THREE.Mesh(pod, green);
+      gr.position.set(x, g.h - 1.2, z);
+      gr.rotation.y = yaw;
+      lights.add(r, gr);
+    }
+    lights.name = 'start_lights';
+    t.root.add(lights);
+  }
+  const lamp = new THREE.MeshStandardMaterial({ name: 'lights_emissive_cartoon', color: 0xffffff, emissive: 0xfff2c0, emissiveIntensity: 0.3 });
+  t.lightMaterials.push(lamp);
+  const lp = plan.lamps;
+  const heads = new THREE.Group();
+  for (let k = 0; k < lp.length / 4; k++) {
+    const [x, y, z, yaw] = [lp[k * 4], lp[k * 4 + 1], lp[k * 4 + 2], lp[k * 4 + 3]];
+    fixed.box(x, y - 0.3, z, yaw, 0.25, 0.25, 10.3, [0.55, 0.6, 0.66]);
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.25, 1.4), lamp);
+    head.position.set(x, y + 10, z);
+    head.rotation.y = yaw;
+    heads.add(head);
+  }
+  t.root.add(heads);
+  const fixedMesh = fixed.build(props);
+  if (fixedMesh) {
+    fixedMesh.name = 'gantry_lamps';
+    fixedMesh.castShadow = true;
+    t.root.add(fixedMesh);
+  }
+
+  t.root.updateMatrixWorld(true);
+  const collision: CollisionMesh[] = plan.collision.map((c) => ({ surface: c.surface, positions: c.positions, indices: c.indices }));
+  return { track: t, collision };
+}
+
+/* ------------------------------------------------------------------------------------------------ extras --- */
+
+const CROWD: readonly (readonly number[])[] = [
+  [0.85, 0.2, 0.18],
+  [0.2, 0.42, 0.78],
+  [0.95, 0.8, 0.2],
+  [0.95, 0.95, 0.95],
+  [0.25, 0.6, 0.32],
+  [0.95, 0.5, 0.15],
+  [0.55, 0.3, 0.7],
+];
+
+function shadeOf(c: readonly number[], f: number): number[] {
+  return [c[0] * f, c[1] * f, c[2] * f];
+}
+
+function mulberry(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Low-poly peaks: grey rock with a snow cap. */
+function addMountains(parent: THREE.Object3D, plan: CartoonPlan): void {
+  const mt = plan.mountains;
+  if (!mt.length) return;
+  const parts: THREE.BufferGeometry[] = [];
+  for (let k = 0; k < mt.length / 5; k++) {
+    const [x, y, z, r, h] = [mt[k * 5], mt[k * 5 + 1], mt[k * 5 + 2], mt[k * 5 + 3], mt[k * 5 + 4]];
+    const cone = new THREE.ConeGeometry(r, h, 7, 4).translate(0, h / 2, 0);
+    // a craggy outline: each ring of vertices pushed in and out a little
+    const p = cone.getAttribute('position');
+    for (let i = 0; i < p.count; i++) {
+      const f = 0.85 + 0.3 * Math.abs(Math.sin(i * 12.9898 + k * 78.233));
+      if (p.getY(i) < h * 0.98) p.setXYZ(i, p.getX(i) * f, p.getY(i), p.getZ(i) * f);
+    }
+    parts.push(
+      painted(cone.translate(x, y, z), (py) => {
+        const t = (py - y) / h;
+        return t > 0.66 ? [0.95, 0.96, 0.98] : t > 0.5 ? [0.72, 0.75, 0.8] : [0.42 + t * 0.2, 0.45 + t * 0.2, 0.5 + t * 0.2];
+      }),
+    );
+  }
+  const g = mergeGeometries(parts);
+  g.computeVertexNormals();
+  const m = new THREE.Mesh(g, lambert('rock_peaks_cartoon', { flatShading: true }));
+  m.name = 'mountains';
+  parent.add(m);
+}
+
+/** Hot-air balloons in striped colours, floating over the island. */
+function addBalloons(parent: THREE.Object3D, plan: CartoonPlan): void {
+  const bl = plan.balloons;
+  if (!bl.length) return;
+  const colours = [PALETTE.kerbRed, PALETTE.doors[0], PALETTE.doors[1], PALETTE.doors[3], PALETTE.doors[4], PALETTE.doors[5], PALETTE.wall];
+  const parts: THREE.BufferGeometry[] = [];
+  for (let k = 0; k < bl.length / 5; k++) {
+    const [x, y, z, s, seed] = [bl[k * 5], bl[k * 5 + 1], bl[k * 5 + 2], bl[k * 5 + 3], bl[k * 5 + 4]];
+    const a = colours[seed % colours.length];
+    const b = colours[(seed >> 3) % colours.length];
+    const env = new THREE.SphereGeometry(1, 10, 7).scale(s, s * 1.2, s).translate(x, y, z);
+    // vertical stripes: every other segment in the second colour (6 vertices per triangle pair, 10 segments a ring)
+    parts.push(painted(env, (_y, i) => (Math.floor(i / 6) % 2 ? a : b)));
+    parts.push(painted(new THREE.ConeGeometry(s * 0.45, s * 0.7, 8).rotateX(Math.PI).translate(x, y - s * 1.35, z), a));
+    parts.push(painted(new THREE.BoxGeometry(s * 0.3, s * 0.25, s * 0.3).translate(x, y - s * 1.95, z), [0.45, 0.3, 0.18]));
+  }
+  const g = mergeGeometries(parts);
+  g.computeVertexNormals();
+  const m = new THREE.Mesh(g, lambert('balloons_cartoon', { flatShading: true }));
+  m.name = 'balloons';
+  parent.add(m);
+}

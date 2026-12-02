@@ -1,4 +1,4 @@
-import { cpSync, existsSync } from 'node:fs';
+import { cpSync, existsSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, type Plugin } from 'vite';
@@ -23,6 +23,22 @@ function appPublicFiles(outDir: string): Plugin {
   };
 }
 
+/**
+ * The website's build leaves out the realistic maps (assets/track, assets/maps: ~100 MB): its circuits are the
+ * cartoon ones, built in the page from each layout's JSON (src/game/cartoonPlan.ts). The dev server keeps them
+ * (`?realmaps`).
+ */
+function withoutRealisticMaps(outDir: string): Plugin {
+  return {
+    name: 'apex-without-realistic-maps',
+    apply: 'build',
+    enforce: 'post',
+    closeBundle() {
+      for (const dir of ['assets/track', 'assets/maps']) rmSync(path.join(outDir, dir), { recursive: true, force: true });
+    },
+  };
+}
+
 export default defineConfig(({ mode }) => {
   const app = mode === 'app';
   // the website (apps/web) fills dist/apex-ghost and the game sits under it at /play/ (the folder name became the
@@ -32,7 +48,7 @@ export default defineConfig(({ mode }) => {
     base: './',
     server: { port: 5173 },
     publicDir: app ? false : 'public',
-    plugins: app ? [appPublicFiles(path.join(here, outDir))] : [],
+    plugins: app ? [appPublicFiles(path.join(here, outDir))] : [withoutRealisticMaps(path.join(here, outDir))],
     build: {
       outDir,
       emptyOutDir: true,

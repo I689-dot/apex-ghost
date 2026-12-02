@@ -60,6 +60,8 @@ import { FUEL, PROXY_GROUPS, Vehicle, trackRubber } from '../physics/vehicle';
 import { CAMERA_MODES, saveSettings, settings } from '../settings';
 import { Hud } from '../ui/hud';
 import { loadCarModel, loadTrackFile, type Progress } from './assets';
+import { buildCartoonTrack } from './cartoonTrack';
+import { CARTOON_TRACKS } from '../config';
 import { AiDriver, BOT_ASSISTS, botPersona, hashSeed } from './ai';
 import { Cinematic, type Entrant } from './cinematic';
 import { TvCameras } from './tvCameras';
@@ -485,7 +487,8 @@ export class RaceSession {
     const remoteEntries = racers
       .filter((r) => r.id !== this.me && r.player?.carId && entries.has(r.player.carId))
       .map((r) => ({ id: r.id, entry: entries.get(r.player?.carId as string) as CarEntry }));
-    const trackBytes = 22_000_000;
+    // the cartoon circuits are built here, nothing to download (cartoonPlan.ts)
+    const trackBytes = CARTOON_TRACKS ? 0 : 22_000_000;
     const total = trackBytes + myEntry.bytes + remoteEntries.reduce((s, r) => s + r.entry.bytes * REMOTE_LIGHT_SHARE, 0);
     let loaded = 0;
     // downloads after the first step (the forest) keep that step's name on screen
@@ -497,8 +500,10 @@ export class RaceSession {
 
     // with the detailed cockpit model, also the normal LOD0: it is what the outside cameras show (half the triangles)
     const withCockpit = this.gfx.quality.cockpitDetail && !!myEntry.cockpit;
+    const td = this.trackData;
     const [trackRes, myModel, myOutside, ...remoteModels] = await Promise.all([
-      Track.load(this.trackData, onBytes),
+      // the cartoon build is main-thread work (0.3-1.5 s): it starts once the car downloads are on their way
+      CARTOON_TRACKS ? new Promise<ReturnType<typeof buildCartoonTrack>>((ok) => setTimeout(() => ok(buildCartoonTrack(td)), 0)) : Track.load(td, onBytes),
       loadCarModel(myEntry, onBytes, 1, this.gfx.quality.cockpitDetail),
       withCockpit ? loadCarModel(myEntry, onBytes, 1, false) : Promise.resolve(null),
       // other cars: their lightest level now (~0.5 MB each instead of ~2.3), the others after loading
@@ -517,14 +522,11 @@ export class RaceSession {
     this.track.crispKerbs(this.gfx.renderer);
     this.scene.add(this.track.root);
     await step(t('Planting the forest'));
-    // the scattered forest, and the map's own trackside trees (flat cards) replanted as the same 3D trees
-    const forest = await Forest.load(
-      this.trackData.forest,
-      offTheRoad(this.trackData, this.track.extractCardTrees()),
-      this.gfx.renderer,
-      onBytes,
-      this.gfx.quality,
-    );
+    // the scattered forest, and the map's own trackside trees (flat cards) replanted as the same 3D trees (the
+    // cartoon circuits plant their own low-poly trees)
+    const forest = CARTOON_TRACKS
+      ? null
+      : await Forest.load(this.trackData.forest, offTheRoad(this.trackData, this.track.extractCardTrees()), this.gfx.renderer, onBytes, this.gfx.quality);
     if (forest) this.track.setForest(forest);
 
     await step(t('Building the circuit physics'));
@@ -535,24 +537,26 @@ export class RaceSession {
     // ray casts only see colliders once the query structure is built: placing the cars on the ground needs it
     this.world.updateSceneQueries();
     this.track.buildSmoothSurfaces(this.world, this.trackData);
-    // blades on the verges near the racing line, kept off the ground under grandstands and buildings
-    const grassMask = GrassMask.build(this.track.chunks, this.trackData, this.track.groundMaterials);
-    grassMask.publish();
-    this.shells = GrassShells.build(this.track.root, this.track.lawnMaterials, this.trackData, grassMask);
-    if (this.shells) this.scene.add(this.shells.root);
-    const q = this.gfx.quality;
-    if (q.grassBladeRadius > 0) {
-      this.blades = GrassBlades.build(
-        this.trackData,
-        this.track.groundQuery(this.world),
-        { blades: q.grassBlades, perM2: q.grassDensity, band: q.grassBand },
-        grassMask,
-      );
-      if (this.blades) this.scene.add(this.blades.mesh);
+    // blades on the verges near the racing line, kept off the ground under grandstands and buildings; spectators on
+    // the stands (the realistic maps only: the cartoon circuits are flat-coloured and bring their own crowd)
+    if (!CARTOON_TRACKS) {
+      const grassMask = GrassMask.build(this.track.chunks, this.trackData, this.track.groundMaterials);
+      grassMask.publish();
+      this.shells = GrassShells.build(this.track.root, this.track.lawnMaterials, this.trackData, grassMask);
+      if (this.shells) this.scene.add(this.shells.root);
+      const q = this.gfx.quality;
+      if (q.grassBladeRadius > 0) {
+        this.blades = GrassBlades.build(
+          this.trackData,
+          this.track.groundQuery(this.world),
+          { blades: q.grassBlades, perM2: q.grassDensity, band: q.grassBand },
+          grassMask,
+        );
+        if (this.blades) this.scene.add(this.blades.mesh);
+      }
+      const crowd = buildCrowd(this.track.root, this.trackData, this.gfx.quality.crowd);
+      if (crowd) this.scene.add(crowd);
     }
-    // spectators on the stands
-    const crowd = buildCrowd(this.track.root, this.trackData, this.gfx.quality.crowd);
-    if (crowd) this.scene.add(crowd);
 
     // weather & environment
     await step(t('Setting up sky and weather'));
@@ -748,7 +752,7 @@ export class RaceSession {
         if (h !== null) return h;
         return gq.cast(x, y + 2.5, z, 0, -1, 0, 6, hit) ? hit.py : y;
       };
-      if (PIT_SURFACE_MAPS.has(this.trackData.map ?? '')) this.scene.add(this.pit.buildSurface(paintGround, this.wallProbe));
+      if (!CARTOON_TRACKS && PIT_SURFACE_MAPS.has(this.trackData.map ?? '')) this.scene.add(this.pit.buildSurface(paintGround, this.wallProbe));
       this.scene.add(this.pit.buildMarkings(paintGround, this.spectator ? null : { slot: this.race.slots[this.me] ?? 0, name: this.names.get(this.me) ?? '' }));
       // a crew in front of every entrant's garage, in the car's colour
       const lane = this.trackData.pitLane;

@@ -1843,3 +1843,36 @@ assumes the old peak; retune AI_GRIP if needed).
 - **Guardrails:** `CLAUDE.md` (scope, checks, rules, Godot traps, the session's layers, patterns not to copy);
   `tools/godot/check.sh` (compile_all, every headless test, compared with `docs/code-quality/baseline/`);
   compile_all counts errors and warnings in runs that reload every script.
+
+## Website: cartoon circuits, built in the page; several players loading at once (2026-12-02)
+
+- **The problem.** With three or more players a race "failed or did not load". The realtime server is not it: 6
+  clients joining the same room at the same moment (tools/loadtest, local `wrangler dev`) all joined, raced and
+  finished. Every player downloaded 55-62 MB to start a race (the map 26-32 MB, the forest 3.5 MB, ~2.3 MB per
+  other car, 16 MB with the lobby's 7 AI cars), and the room starts the countdown after `LOAD_TIMEOUT_MS` (45 s)
+  whoever is still loading. Measured with tools/e2e/crowd.mjs (4 browsers at once, each throttled): 36.6 s at
+  10 Mbit/s on the GP, **80-93 s at 5 Mbit/s on Spa**, so on home connections players started late or dropped out.
+- **The circuits.** The website's circuits are cartoon ones, built in the browser from each layout's JSON
+  (`game/cartoonPlan.ts` plans, `game/cartoonTrack.ts` draws; `config.ts` CARTOON_TRACKS): nothing is downloaded
+  for the circuit beyond its 70-380 KB layout. The look follows the user's reference model
+  (RESOURCES/WEBSITE-ONLY, not shipped, not used: its textures carry a real brand): flat greens with mowing stripes,
+  dark asphalt, white edge lines, red and white kerbs, tan gravel, grey and white concrete barriers, black and yellow
+  tyre walls, a white pit building with a terracotta roof and coloured garage doors, stands with light blue roofs
+  and a crowd, low-poly trees, the circuit on a floating island with rock cliffs, snowy peaks, balloons. Boards say
+  GRIDCORSA (no real brands). Building takes 0.45-1.3 s (2.6 s for the 25.9 km layout).
+- **Physics on it.** The collision is the plan's own (asphalt, curb, gravel, grass, wall), so the cars and bots drive
+  exactly what is drawn; `tools/sim/cartoon.ts` writes it as .apxc for `ailap --collision`. What the bots needed:
+  asphalt 1.6 m past the painted line (the racing lines use it), a flush 2.5 m verge before the slope down, an
+  asphalt apron before the gravel, the road as a smooth curve every 2.5 m with heights smoothed over ~10 m (straight
+  5 m pieces put up to a 3 % slope kink at each point: the fastest bot ran wide at Spa), the inside edge limited by
+  the local curvature and no barrier, gravel, verge or kerb over another road (the short GP's junction, the pit
+  lanes). Final, Porsche 992, skill 0.88 / 0.97, real map in brackets: GP 2:21.9 / 2:18.2, short 1:45.3 / 1:44.8
+  (the real one has resets), Spa 2:29.8 / 2:29.8 (2:28.7 / 2:28.1), Zandvoort 1:51.8 / 1:52.3 (1:51.7 / 1:51.4),
+  24h at 0.9 10:16.9; every one 0 resets, 0 spins, 0 wall contacts.
+- **Other cars** arrive with their lightest level (LOD2, 8 % of a car's download) and get LOD1, then LOD0 when the
+  quality wants it, during the intro and the countdown, nearest first (`streamRemoteDetail`).
+- **The build** leaves out assets/track and assets/maps (vite.config.ts): the site is 275 MB instead of 366 MB.
+  The dev server keeps them: `?realmaps` shows the realistic maps there. The menu photos were re-shot on the
+  cartoon circuits (tools/e2e/photos.mjs).
+- **Result** (crowd.mjs, 4 players at 5 Mbit/s each, Spa): the race loaded in 12-16 s, 18-22 MB per player with the
+  menu, against 80-93 s and 58-62 MB.
