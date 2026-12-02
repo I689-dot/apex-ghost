@@ -501,8 +501,9 @@ export class RaceSession {
       Track.load(this.trackData, onBytes),
       loadCarModel(myEntry, onBytes, 1, this.gfx.quality.cockpitDetail),
       withCockpit ? loadCarModel(myEntry, onBytes, 1, false) : Promise.resolve(null),
-      // other cars: the light levels now, their full-detail level after loading (streamRemoteDetail)
-      ...remoteEntries.map((r) => loadCarModel(r.entry, onBytes, 3, false, 1)),
+      // other cars: their lightest level now (~0.5 MB each instead of ~2.3), the others after loading
+      // (streamRemoteDetail): with 7 AI cars in the lobby the light levels alone were 16 MB of a race's download
+      ...remoteEntries.map((r) => loadCarModel(r.entry, onBytes, 3, false, 2)),
     ]);
     // the rest runs on the main thread in long steps (seconds on a phone): name each one and let the loading screen
     // repaint before it, so the player sees it moving on
@@ -1032,26 +1033,32 @@ export class RaceSession {
   }
 
   /**
-   * Other cars' full-detail models (LOD0, drawn within 18 m) after loading, while the intro and the countdown
-   * play: one car at a time, the nearest on the grid first. Loading them up front made a 9-car session download
-   * a third more and keep everyone waiting; a car whose model fails just stays on its lighter level.
+   * Other cars' more detailed models after loading, while the intro and the countdown play: first every car's
+   * middle level (LOD1, from 30 m), then, when the quality wants it, the full-detail one (LOD0, close up); one car
+   * at a time, the nearest on the grid first. Loading them up front kept everyone waiting (several players on home
+   * connections went past the server's 45 s); a car whose model fails just stays on its lighter level.
    */
   private async streamRemoteDetail(): Promise<void> {
     const mySlot = this.race.slots[this.me] ?? 0;
     const order = [...this.remotes.values()].sort((a, b) => Math.abs(a.slot - mySlot) - Math.abs(b.slot - mySlot));
-    for (const r of order) {
-      if (!this.running) return;
-      try {
-        const model = await loadCarModel(r.entry, () => {}, 1);
+    for (const level of this.gfx.quality.remoteDetail ? [1, 0] : [1])
+      for (const r of order) {
         if (!this.running) return;
-        await r.visual.addDetailLevel(model.lods[0], async (level) => {
-          this.uploadTextures(level);
-          await this.gfx.renderer.compileAsync(level, this.cockpit.camera, this.scene);
-        });
-      } catch (e) {
-        console.warn(`[assets] full-detail model of ${r.entry.id} not loaded`, e);
+        try {
+          const model = await loadCarModel(r.entry, () => {}, level + 1, false, level);
+          if (!this.running) return;
+          await r.visual.addDetailLevel(
+            model.lods[0],
+            async (obj) => {
+              this.uploadTextures(obj);
+              await this.gfx.renderer.compileAsync(obj, this.cockpit.camera, this.scene);
+            },
+            level,
+          );
+        } catch (e) {
+          console.warn(`[assets] level ${level} of ${r.entry.id} not loaded`, e);
+        }
       }
-    }
   }
 
   /* ------------------------------------------------------------ control --- */
@@ -1066,7 +1073,7 @@ export class RaceSession {
       window.addEventListener('keydown', this.onKeySkip, true);
     }
     this.raf = requestAnimationFrame(this.frame);
-    if (this.gfx.quality.remoteDetail) void this.streamRemoteDetail();
+    void this.streamRemoteDetail();
   }
 
   setStartAt(t: number): void {
@@ -3681,8 +3688,8 @@ export class RaceSession {
   }
 }
 
-/** Share of a car's download in its two light levels (LOD1 + LOD2 of the three; measured over the 18 cars: 0.29). */
-const REMOTE_LIGHT_SHARE = 0.3;
+/** Share of a car's download in its lightest level (LOD2, what other cars load up front; measured over the 21 cars: 0.081). */
+const REMOTE_LIGHT_SHARE = 0.081;
 
 const SUSP = new Float32Array(4);
 const STOP_POSE = { wheelOut: new Float32Array(4), lift: 0 };

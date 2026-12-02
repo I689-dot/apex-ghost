@@ -113,7 +113,8 @@ export class CarVisual {
     this.object.name = `car_${entry.id}`;
     if (entry.steering) this.steerAxis.set(...entry.steering.axis).normalize();
     const levels = local ? model.lods.slice(0, 1) : model.lods;
-    if (levels.length > 1) {
+    // other cars always get an LOD: they arrive with their lightest level and the others are added (addDetailLevel)
+    if (levels.length > 1 || !local) {
       this.lod = new THREE.LOD();
       this.lod.autoUpdate = true;
       this.object.add(this.lod);
@@ -165,9 +166,12 @@ export class CarVisual {
    * once it has arrived: other cars' LOD0s are a third of a session's download. `warm` uploads its textures and
    * compiles its shaders before it is shown. False when the car already has it.
    */
-  async addDetailLevel(src: THREE.Group, warm: (level: THREE.Object3D) => Promise<void>): Promise<boolean> {
+  async addDetailLevel(src: THREE.Group, warm: (level: THREE.Object3D) => Promise<void>, level = 0): Promise<boolean> {
     const lod = this.lod;
-    if (!lod || lod.levels[0]?.distance === 0) return false;
+    const dist = level === 0 ? 0 : (LOD_DIST[level] ?? 200) * CAR_LOD.scale;
+    if (!lod || lod.levels.some((l) => Math.abs(l.distance - dist) < 1e-3)) return false;
+    // dents go on the most detailed level the car has
+    const best = lod.levels.length ? Math.min(...lod.levels.map((l) => l.distance)) : Infinity;
     const root = src.clone(true);
     this.prepareMaterials(root, new Map());
     const rig = this.rig(root);
@@ -175,9 +179,11 @@ export class CarVisual {
     for (const m of this.fadeMats) m.opacity = this.opacity * ((m as THREE.MeshStandardMaterial).transparent ? 0.5 : 1);
     await warm(root);
     this.levels.push(rig);
-    lod.addLevel(root, 0, 0.02);
-    this.bodyMeshes = [];
-    this.addBody(root);
+    lod.addLevel(root, dist, 0.02);
+    if (dist < best) {
+      this.bodyMeshes = [];
+      this.addBody(root);
+    }
     return true;
   }
 
