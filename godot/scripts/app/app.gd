@@ -530,9 +530,12 @@ const MENU_FPS := 30
 func _apply_frame_cap() -> void:
 	if not OS.has_feature("mobile"):
 		return
-	var want := int(Settings.data.display.maxFps) if screen == "race" or screen == "loading" else MENU_FPS
+	var racing := screen == "race" or screen == "loading"
+	var want := int(Settings.data.display.maxFps) if racing else MENU_FPS
 	if Engine.max_fps != want:
 		Engine.max_fps = want
+	# the display at 120 Hz for a race (AndroidDisplay: a 25 ms frame shows at 40 fps there, at 30 on 60 Hz)
+	AndroidDisplay.want(AndroidDisplay.RACE_HZ if racing else AndroidDisplay.MENU_HZ)
 
 func _process(_dt: float) -> void:
 	_apply_ui_scale()
