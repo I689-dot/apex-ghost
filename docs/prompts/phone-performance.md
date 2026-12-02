@@ -29,6 +29,17 @@ For each: frame rate (median and the 1 % worst frames), the CPU and GPU time a f
   --no-incremental` after the key check (memory: apk-install-signature), the track packs in place.
 - CPU: `adb shell top -b -n 1 -p <pid>` every 30 s. Thermal: `adb shell dumpsys thermalservice` (status 0-6).
 
+## Measured (Pixel 10a, plugged in: frame rate and CPU only; the battery numbers need the unplugged runs)
+
+2026-12-02, SurfaceFlinger's timestats (the app's layer) and `top`:
+
+| Scenario | fps | CPU (of one core) | Thermal |
+|---|---|---|---|
+| A. Home idle, after the 30 fps cap | 30.2 | 53 % | 0 |
+| C/E. Quick race, Nürburgring GP, 10 cars, High, rain (first lap) | 27.2 | 147 % | 0 |
+
+The race on High in the rain is below 30: candidates 4 and 6 first among the race's changes.
+
 ## Candidate changes, by expected gain (each measured before it is kept)
 
 1. **Menus at 30 fps on a phone** (done 2026-12-02, to measure). Nothing capped them (Settings `maxFps` is 0): the garage's 3D draws at the
