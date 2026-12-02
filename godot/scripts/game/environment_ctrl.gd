@@ -11,6 +11,10 @@ const LUT_SIZE := Vector2i(128, 64)
 ## two. Short first cascades: the car's shadow sharp (Ultra's reach 600 m: 24, 72, 210 m; High's 360 m: 22 m).
 const SHADOW_SPLITS_4 := Vector3(0.04, 0.12, 0.35)
 const SHADOW_SPLIT_2 := 0.06
+## The sun's shadows' reach on a phone (m): the car and the cars round it, the near scenery; and its first cascade's
+## length (m): the car's own shadow, as long as Medium and Low had it (0.06 of 180 m) before the reach was capped.
+const PHONE_SHADOW_REACH_M := 120.0
+const PHONE_FIRST_CASCADE_M := 11.0
 
 ## Tests and look comparisons: the sun's {elevation, azimuth} (radians) instead of the clock's (empty: off).
 static var sun_override := {}
@@ -370,6 +374,10 @@ func _apply_shadows(q: Dictionary) -> void:
 	sun.shadow_enabled = sun_shadows(q)
 	sun.directional_shadow_max_distance = maxf(60.0, float(q.shadowRange) * 3.0)
 	var compat := RenderingServer.get_current_rendering_method() == "gl_compatibility"
+	# phones: the shadows' reach capped (every caster in it is drawn again in each cascade; on the Pixel 10a the
+	# renderer's CPU, not its GPU, held the race at 26 fps on High: 2,600 draw calls a frame, 2026-12-02)
+	if compat:
+		sun.directional_shadow_max_distance = minf(sun.directional_shadow_max_distance, PHONE_SHADOW_REACH_M)
 	var atlas := clampi(int(q.shadowMapSize), 1024, 8192)
 	# phones: at least 2048 (Low's 1024 drew the car's shadow in steps several centimetres wide on the Pixel 10a; the
 	# shorter first cascade alone did not change it there)
@@ -379,14 +387,15 @@ func _apply_shadows(q: Dictionary) -> void:
 	# the cascades: two are enough on a phone. The first, where the car and its own shadow are, is kept short so its
 	# texels are small: at Godot's default split (a tenth of the reach) the car's shadow came out in stair-steps on High
 	# and on phones (the user, 2026-11-23: "look rectangular with many corners instead of smooth")
-	if int(q.shadowMapSize) >= 4096:
+	# (four only off the phones: two halve the shadow pass's draw calls there, where they are the frame's cost)
+	if int(q.shadowMapSize) >= 4096 and not compat:
 		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 		sun.directional_shadow_split_1 = SHADOW_SPLITS_4.x
 		sun.directional_shadow_split_2 = SHADOW_SPLITS_4.y
 		sun.directional_shadow_split_3 = SHADOW_SPLITS_4.z
 	else:
 		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-		sun.directional_shadow_split_1 = SHADOW_SPLIT_2
+		sun.directional_shadow_split_1 = SHADOW_SPLIT_2 if not compat else PHONE_FIRST_CASCADE_M / sun.directional_shadow_max_distance
 	# no seam where one cascade hands over to the next. Not on the Compatibility renderer: on the Pixel 10a the car's own
 	# shadow vanished with it (the first cascade's shadows gone, the far ones kept)
 	sun.directional_shadow_blend_splits = not compat
