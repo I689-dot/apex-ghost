@@ -7,6 +7,8 @@ extends SessionWorld
 ## The H-pattern lever's last gear (DeviceBindings), -99 none.
 var _h_gear := -99
 var _ui_acc := 0.0
+## A phone's share of the preset's car detail distance for the other cars (see load_session).
+const PHONE_CAR_LOD := 0.4
 
 # ------------------------------------------------------------ loading ---
 
@@ -14,6 +16,12 @@ var _ui_acc := 0.0
 func load_session(progress: Callable) -> void:
 	progress.call(0.0, 1.0, I18n.t("Starting physics"))
 	CarVisual.car_lod_scale = float(Settings.quality_config().carLodScale)
+	# a phone: other cars' near model (300-400k triangles) only up to 0.4 of the distance (High 42 -> 17 m), their 80k one
+	# beyond; on the Pixel 10a hiding the other cars took 8.5 ms off a 34 ms frame, most of it their triangles on its
+	# GPU (8.6 M a frame), 2 ms the renderer's CPU (2026-12-02). Your own car keeps its full model.
+	if RenderingServer.get_current_rendering_method() == "gl_compatibility":
+		CarVisual.car_lod_scale *= PHONE_CAR_LOD
+
 	track_data = Assets.load_track_file(race.trackId)
 	var entries := {}
 	for c: Dictionary in cars_file.cars:
