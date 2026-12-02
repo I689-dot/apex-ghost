@@ -230,6 +230,9 @@ func load_session(progress: Callable) -> void:
 	_apply_weather()
 	await step.call(I18n.t("Compiling shaders"))
 	await _warm_up()
+	# dev: the phone's frame broken down by part of the scene (PerfProbe; a hidden setting, set over adb)
+	if bool(Settings.data.get("perfProbe", false)):
+		add_child(PerfProbe.new(self))
 	# network
 	conn.message.connect(_on_message)
 	conn.binary.connect(_on_binary)
