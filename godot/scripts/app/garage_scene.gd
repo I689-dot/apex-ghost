@@ -106,8 +106,8 @@ func _build_room() -> void:
 	sky.sky_material = sky_mat
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	# (the phones' renderer draws the shade under the slats near black at 0.35)
-	env.ambient_light_energy = 0.6 if _phone else 0.35
+	# (the phones' renderer draws the shade under the slats near black at 0.35; 0.6 still harsh on the Pixel)
+	env.ambient_light_energy = 0.9 if _phone else 0.35
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	# (1.0 blew the windows and the white wall out, the floor stripes harsh)
@@ -131,6 +131,10 @@ func _build_room() -> void:
 	sun.light_energy = 1.7
 	sun.light_color = Color(1.0, 0.96, 0.9)
 	sun.shadow_enabled = true
+	# a phone (seen on the Pixel, 2026-12-02): the slats' stripes black and white over every wall and the car near black;
+	# their shade lighter there
+	if _phone:
+		sun.shadow_opacity = 0.55
 	sun.shadow_blur = 1.5
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	sun.directional_shadow_max_distance = 30.0
