@@ -55,7 +55,7 @@ Status: todo / done <commit>.
 - [x] 28 (c0d4d8e server, not deployed; 06f5b9c app) "Delete the live sessions thing" and "allow users to send invitations to races to other friends".
 
 ## Performance
-- [ ] 29 Battery and phone performance: a proper brief first (docs/prompts/phone-performance.md), measured on the
+- [ ] 29 (brief written: docs/prompts/phone-performance.md; measuring needs the phone) Battery and phone performance: a proper brief first (docs/prompts/phone-performance.md), measured on the
   Pixel 10a (fps, CPU/GPU time, battery drain per 10 minutes), then the changes.
 
 Order: 1-11, then 12-17, 19, 24-25, 28, then 20-23, 26-27, 18, 29.

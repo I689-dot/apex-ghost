@@ -1,0 +1,57 @@
+# Phone performance and battery (polish item 29)
+
+The user, 2026-11-24: "improve battery and overall phone performance (proper prompt)". Godot app only, the Pixel 10a
+(Compatibility renderer). First measure, then change one thing at a time, each measured against the same numbers.
+A change must not alter physics, AI or timing (check.sh's numbers match); a change of look is named in its commit.
+
+## What is measured
+
+On the Pixel, each scenario 10 minutes, the screen at the same brightness, the phone at room temperature first:
+
+| Scenario | Where |
+|---|---|
+| A. Home idle | the garage home (GarageScene), nothing touched |
+| B. Menus | moving through Game modes, Cars, Store, Daily |
+| C. Race, medium | Nürburgring GP, 10 cars, the phone's default quality |
+| D. Race, high | the same at High |
+| E. Race, rain | Spa, 10 cars, wet (spray, puddles) |
+
+For each: frame rate (median and the 1 % worst frames), the CPU and GPU time a frame, the battery used (% and mAh) in
+10 minutes, and the phone's temperature at the end (does it throttle by minute 8?).
+
+## How
+
+- Frame times: the app's own counter (Settings `showPerf`, or a log line once a second with
+  `Performance.TIME_FPS`, `TIME_PROCESS` and the viewport's measured render time, as `tests/session_test.gd` reads it).
+- Battery: unplugged (USB charging hides the drain): adb over Wi-Fi (`adb tcpip 5555`, then `adb connect`), then
+  `adb shell dumpsys batterystats --reset` before and `adb shell dumpsys batterystats` after (the app's estimated mAh),
+  plus `dumpsys battery` (level, temperature) at both ends. Keep the first install's saves: `adb install -r
+  --no-incremental` after the key check (memory: apk-install-signature), the track packs in place.
+- CPU: `adb shell top -b -n 1 -p <pid>` every 30 s. Thermal: `adb shell dumpsys thermalservice` (status 0-6).
+
+## Candidate changes, by expected gain (each measured before it is kept)
+
+1. **Menus at 30 fps on a phone.** Nothing caps them now (Settings `maxFps` is 0): the garage's 3D draws at the
+   display's full rate (up to 120 Hz) all the time the home is open. Cap at 30 outside a race; the race keeps its rate.
+2. **The garage draws only when something moves.** The car stands still; the camera's sway and a drag are the only
+   motion. Draw its viewport on change (a drag, the sway at a few frames a second, the car loading), else keep the last
+   picture; or stop the sway on a phone.
+3. **Low-processor mode in the 2D menus** (Store, Daily, Cars without the 3D preview): Godot redraws only when the UI
+   changes.
+4. **The race on a phone: a 60 fps cap** (unless the player picks otherwise) and a resolution that follows the frame
+   time (down to 70 % when frames run long, back up when there is room) instead of a fixed scale.
+5. **Thermal steps:** when the phone reports moderate heat (thermal status 2+), lower the race's resolution and the
+   grass and crowd before the phone throttles on its own.
+6. **The costly parts of a race, measured one at a time** with session_test's TEST_SET on the PC's Compatibility
+   renderer, then on the phone: shadows' cascades, grass, crowd, tyre smoke, the mirror, reflection probes, the AI's
+   update rate for cars far away.
+
+## Decisions for the user (before 1-4)
+
+- Menus at 30 fps (smoothness of the home's garage against battery)?
+- A battery-saver setting the player can switch (30 fps races, lower resolution) or automatic only?
+
+## Done when
+
+Every scenario measured before and after, the numbers in this file, each kept change in its own commit with its
+measurement; check.sh PASS.
