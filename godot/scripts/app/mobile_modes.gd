@@ -118,53 +118,8 @@ static func _mode_card(title: String, photo: String, sub: String, cb: Callable, 
 # ---------------------------------------------------------------- career ---
 
 static func _career(app: App, cards: HBoxContainer) -> void:
-	for c: Array in Progression.CUPS:
-		var id: String = c[0]
-		var open := Progression.cup_open(id)
-		var b := _cup_card(app, c, open)
-		cards.add_child(b)
-
-static func _cup_card(app: App, c: Array, open: bool) -> Button:
-	var id: String = c[0]
-	var races: Array = c[3]
-	var lic: String = c[1]
-	var photo := MobileUI.photo(MobileUI.map_of(app, races[0][0]), "aerial")
-	var b := MobileUI.card(I18n.t(c[2]), photo, 0.95 if open else 0.35)
-	b.custom_minimum_size = Vector2(250, 0)
-	b.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	var col := UIW.vbox(6)
-	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	# the class badge, as the references' licence seal
-	var seal := CenterContainer.new()
-	seal.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	seal.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	var s := PanelContainer.new()
-	s.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var lc := Color(CareerData.LICENCE_COLOUR[lic])
-	s.add_theme_stylebox_override("panel", UIKit.box(Color(lc, 0.9), Color.WHITE if open else Color(1, 1, 1, 0.3), 3, 46, Vector2(22, 4)))
-	s.add_child(UIKit.label(lic, 58, Color.WHITE, true, 800))
-	seal.add_child(s)
-	col.add_child(seal)
-	col.add_child(UIKit.label(I18n.t(CareerData.LICENCE_NAME[lic]).to_upper() + " · " + I18n.t("{n} races", {"n": races.size()}), 15, UIKit.SOFT, true, 600))
-	var tr := UIW.hbox(8)
-	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	if open:
-		tr.add_child(MobileUI.badge("%d/%d" % [Progression.cup_trophies(id), 3 * races.size()], Color(0, 0, 0, 0.8), MobileUI.GOLD, "star"))
-		tr.add_child(MobileUI.badge(I18n.t("{n} PR", {"n": int(Progression.RECOMMENDED_PR.get(id, 0))}), Color(0, 0, 0, 0.8), UIKit.TEXT))
-	else:
-		tr.add_child(MobileUI.badge(I18n.t("Unlock: {n}", {"n": int(c[4])}), Color(UIKit.BAD, 0.9), Color.WHITE, "lock"))
-		tr.add_child(MobileUI.badge("%d" % Progression.total_trophies(), Color(0, 0, 0, 0.8), MobileUI.GOLD, "star"))
-	col.add_child(tr)
-	col.add_child(_class_tags(id))
-	var boss := str(Progression.BOSSES.get(id, ""))
-	if boss != "":
-		col.add_child(MobileUI.badge(I18n.t("Rival: {n}", {"n": boss}).to_upper(), MobileUI.GOOD_BG if Progression.boss_beaten(id) else Color(MobileUI.PURPLE, 0.9), Color.WHITE))
-	MobileUI.card_body(b).add_child(col)
-	if open:
-		b.pressed.connect(func() -> void: show_cup(app, id))
-	else:
-		b.pressed.connect(func() -> void: app.toast(I18n.t("Earn {n} stars in the career, or beat the rival of the cup before, to open this cup.", {"n": int(c[4])})))
-	return b
+	# the cups as stops along a route (CareerMap; a row of cup cards before 2026-12-01)
+	cards.add_child(CareerMap.new(app))
 
 ## A cup's page: its races as cards (circuit, laps, the AI's level, your best trophies, start).
 static func show_cup(app: App, id: String) -> void:
@@ -185,7 +140,7 @@ static func show_cup(app: App, id: String) -> void:
 	var mine := CarStudio.my_car()
 	var my_pr := int(Garage.stats(mine).pr) + Garage.upgrade_pr(str(mine.get("id", "")))
 	var rec := int(Progression.RECOMMENDED_PR.get(id, 0))
-	var right: Array = [_class_tags(id), MobileUI.badge(I18n.t("Recommended {r} PR · yours {m}", {"r": rec, "m": my_pr}), Color(0, 0, 0, 0.7), UIKit.GOOD if my_pr >= rec else UIKit.BAD)]
+	var right: Array = [class_tags(id), MobileUI.badge(I18n.t("Recommended {r} PR · yours {m}", {"r": rec, "m": my_pr}), Color(0, 0, 0, 0.7), UIKit.GOOD if my_pr >= rec else UIKit.BAD)]
 	if my_pr < rec and Garage.owns(str(mine.get("id", ""))):
 		# under the cup's rating: the parts from here (phone polish item 26)
 		var up := MobileUI.main_button(I18n.t("Upgrade"), func() -> void: MobileCars.upgrades(app, str(mine.get("id", "")), func() -> void: show_cup(app, id)))
@@ -327,7 +282,7 @@ static func _prize_row(id: String) -> Control:
 	return row
 
 ## The rarities a cup takes, as the cars' rarity badges ("Any car" for none).
-static func _class_tags(cup_id: String) -> Control:
+static func class_tags(cup_id: String) -> Control:
 	var row := UIW.hbox(6)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var cls := Progression.cup_classes(cup_id)
@@ -346,7 +301,7 @@ static func _class_prompt(app: App, cup_id: String, race: int) -> void:
 	UIW.modal_head(b, I18n.t("Car class"), func() -> void: m.root.queue_free(), I18n.t(c[2]))
 	var mine := CarStudio.my_car()
 	b.add_child(UIKit.label(I18n.t("This cup is raced in these cars:"), 18, UIKit.SOFT, true, 600))
-	b.add_child(_class_tags(cup_id))
+	b.add_child(class_tags(cup_id))
 	b.add_child(UIKit.label(I18n.t("Your {car} is {r}.", {"car": str(mine.get("name", "")), "r": I18n.t(Garage.RARITY_NAME[Garage.rarity(str(mine.get("id", "")))])}), 17, UIKit.TEXT, true, 600))
 	var fits: Array = CarsDb.selectable().filter(func(car: Dictionary) -> bool: return Progression.car_fits(cup_id, car.id))
 	var owned: Array = fits.filter(func(car: Dictionary) -> bool: return Garage.owns(car.id))

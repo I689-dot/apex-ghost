@@ -40,7 +40,7 @@ Status: todo / done <commit>.
 - [x] 24 (feded7a) Paint page "more interactive, like the references" (the bottom category bar: mobile-f2p-pass items 9, 10, 21).
 - [x] 25 (feded7a, 839a019: no flat rims) Car colour modifications improved.
 - [x] 26 (UPGRADE on the home, the cup page and the results; a dot on Cars) Car improvements for the career (exists: Garage parts; make them visible and worth it).
-- [ ] 27 Career experience overall: the user, 2026-12-01, all four: a career map path (reference 90), rival
+- [x] 27 (c817126 classes, d7444b7 rewards, bc43aba rivals, the map commit) Career experience overall: the user, 2026-12-01, all four: a career map path (reference 90), rival
   introductions (reference 80), each cup's rewards preview and a completed-cup celebration, car classes per cup.
   Plan (one commit each):
   1. Car classes: each cup takes certain rarities (Rookie: Common; D: Common, Rare; C: Rare; B: Rare, Epic;
