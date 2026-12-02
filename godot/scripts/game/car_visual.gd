@@ -7,6 +7,9 @@ const WHEELS := ["FL", "FR", "RL", "RR"]
 ## Where a car's levels switch (x car_lod_scale), by their place in its list: the first up to 30 m, the second to 130 m,
 ## the third beyond. Other cars load lod1 and lod2 (Assets.load_car_model's first_level 1): lod1 near, lod2 from 30 m.
 const LOD_DIST := [0.0, 30.0, 130.0]
+## On a phone (the Compatibility renderer) other cars are not drawn beyond this (m): a few pixels there, and each one
+## still 24-74 draw calls on a renderer whose CPU held the race to 26 fps (the Pixel 10a, 2026-12-02); the map shows them.
+const PHONE_DRAW_M := 300.0
 ## The quality preset's car detail distance (the preset's carLodScale): set before the cars are built.
 static var car_lod_scale := 1.0
 ## 1 while the camera is in your own cockpit (set by the session each frame).
@@ -115,7 +118,9 @@ func _init(car_entry: Dictionary, model: Dictionary, is_local: bool, outside: Pa
 			# the ranges go by the level's place in the list, not its file: other cars start at lod1 (first 1), and
 			# their nearest level must be drawn from 0 m (it took lod1's 30 m start: within 30 m x the preset's scale,
 			# 120 m on Ultra, other cars were not drawn at all, and lod1 went on to 520 m)
-			_set_lod_range(root, LOD_DIST[i] * car_lod_scale, (LOD_DIST[i + 1] * car_lod_scale) if i + 1 < levels.size() else 0.0)
+			# (a phone: the farthest level ends at PHONE_DRAW_M instead of never: 24-74 draw calls a car for a few pixels)
+			var last_end := PHONE_DRAW_M if RenderingServer.get_current_rendering_method() == "gl_compatibility" else 0.0
+			_set_lod_range(root, LOD_DIST[i] * car_lod_scale, (LOD_DIST[i + 1] * car_lod_scale) if i + 1 < levels.size() else last_end)
 		if i == 0:
 			_add_body(root)
 			_inside_root = root
@@ -128,6 +133,8 @@ func _init(car_entry: Dictionary, model: Dictionary, is_local: bool, outside: Pa
 		add_child(root2)
 		_outside_root = root2
 	_set_shadows(self)
+	if not local and RenderingServer.get_current_rendering_method() == "gl_compatibility" and levels.size() > 1:
+		_shadow_stand_in()
 	# after _set_shadows (which draws everything): from the seat only the cockpit model is drawn, the exterior one
 	# just casts the car's shadow. Set before, it was undone and the exterior showed through the cockpit
 	# (the Vantage's white door and pillars in front of its black interior).
@@ -139,6 +146,42 @@ func _init(car_entry: Dictionary, model: Dictionary, is_local: bool, outside: Pa
 		if n is GeometryInstance3D and n != _pool:
 			n.layers = VIS_OWN if local else VIS_CARS
 	_make_contact_shadow()
+
+## Another car's sun shadow on a phone (the Compatibility renderer): its farthest level merged into one mesh that only
+## casts, every level's own meshes casting none. A car is 24-101 surfaces, each drawn again in every shadow cascade:
+## on the Pixel 10a a 10-car grid made 2,600 draw calls a frame and the renderer's 12 ms of CPU (2026-12-02); the
+## stand-in is one draw a cascade. Its wheels and torn-off parts stay where they were built (a shadow, at a phone's size).
+func _shadow_stand_in() -> void:
+	var far: Node3D = (_levels[_levels.size() - 1] as LevelRig).root
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var any := false
+	for n: Node in _walk(far):
+		var mi := n as MeshInstance3D
+		if mi == null or mi.mesh == null:
+			continue
+		# its place on the car: the transforms up to the level's root
+		var t := mi.transform
+		var up := mi.get_parent()
+		while up != null and up != far:
+			if up is Node3D:
+				t = (up as Node3D).transform * t
+			up = up.get_parent()
+		for k in mi.mesh.get_surface_count():
+			if mi.mesh.surface_get_primitive_type(k) == Mesh.PRIMITIVE_TRIANGLES:
+				st.append_from(mi.mesh, k, t)
+				any = true
+	if not any:
+		return
+	for n: Node in _walk(self):
+		if n is GeometryInstance3D:
+			(n as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var proxy := MeshInstance3D.new()
+	proxy.name = "shadow_stand_in"
+	proxy.mesh = st.commit()
+	proxy.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	add_child(proxy)
+	proxy.transform = far.transform
 
 ## Moves a wheel modelled into the cockpit's "body" mesh to a node of its own (InteriorLook.BAKED_WHEELS), which _rig then
 ## turns with the steering. A triangle goes when all its corners are inside the wheel's box.
