@@ -358,9 +358,40 @@ func _phys_inner(dt: float) -> void:
 func _cast(origin: Vector3, dir: Vector3, max_dist: float) -> Dictionary:
 	return ground.cast(origin, dir, max_dist)
 
+# ------------------------------------------------------------ the step ---
+# One step in three parts, so the race can compute its cars side by side (SessionBots.step_bot_physics, a phone's
+# frame): gather (the main thread: the body's state from the physics server and the wheels' ground rays), compute (any
+# thread: only this car's own values, no engine call, no profiler), apply (the main thread: forces, velocity and mass
+# changes, in the order the single step made them). step() runs the three in a row; the numbers are the same either way.
+
+## The state gather took for compute, the forces and changes compute left for apply (preallocated: no allocation a step).
+var _g_tf := Transform3D.IDENTITY
+var _g_v := Vector3.ZERO
+var _g_av := Vector3.ZERO
+var _g_com := Vector3.ZERO
+var _g_hits: Array = [{}, {}, {}, {}]
+var _a_wheel := PackedByteArray([0, 0, 0, 0])
+var _a_wheel_f := PackedVector3Array([Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO])
+var _a_wheel_at := PackedVector3Array([Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO])
+var _a_drag := Vector3.ZERO
+var _a_aero := PackedVector3Array([Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO])
+var _a_frozen := false
+var _a_park := false
+var _a_mass := false
+## compute running off the main thread (no profiler marks)
+var _threaded := false
+
 ## One fixed physics step (before the physics server steps).
 func step(dt: float, c: Controls) -> void:
 	Prof.start()
+	if not step_gather():
+		return
+	step_compute(dt, c)
+	step_apply()
+
+## The main thread's first part: the body's state, the wheels' ground rays. False when the safety net moved the car
+## (no compute or apply this step).
+func step_gather() -> bool:
 	# safety net: a solver blow-up must never lose the car
 	var gt := global_transform
 	if not (is_finite(gt.origin.x) and is_finite(gt.origin.y) and is_finite(gt.origin.z)):
@@ -368,16 +399,53 @@ func step(dt: float, c: Controls) -> void:
 		_teleport(Transform3D(g.basis, g.origin + Vector3(0, 0.3, 0)), Vector3.ZERO, Vector3.ZERO)
 		for w in wheels:
 			w.omega = 0.0
-		return
+		return false
 	_last_good = gt
+	_g_tf = gt
+	_g_v = linear_velocity
+	_g_av = angular_velocity
+	_g_com = world_com()
+	var l := gt.basis.x
+	var u := gt.basis.y
+	var f := gt.basis.z
+	var p := gt.origin
+	var dmg := damage
+	for i in 4:
+		var w := wheels[i]
+		_g_hits[i] = _cast(p + l * w.hx + u * w.hy + f * w.hz, -u, w.rest_len + w.radius + dmg.ride_drop(w.key))
+	return true
+
+## The last part, on the main thread: what compute left, in the single step's order.
+func step_apply() -> void:
+	var v := _g_v
+	if _a_frozen:
+		linear_velocity = Vector3(v.x * 0.8, v.y, v.z * 0.8)
+	if _a_mass:
+		_update_mass()
+	var p := _g_tf.origin
+	for i in 4:
+		if _a_wheel[i] != 0:
+			apply_force(_a_wheel_f[i], _a_wheel_at[i] - p)
+	apply_central_force(_a_drag)
+	apply_force(_a_aero[0], _a_aero[1])
+	apply_force(_a_aero[2], _a_aero[3])
+	if _a_park:
+		linear_velocity = Vector3(v.x * 0.9, v.y, v.z * 0.9)
+
+## The middle part, on any thread: the car's model from gather's state, its forces left for apply.
+func step_compute(dt: float, c: Controls) -> void:
+	_a_frozen = false
+	_a_mass = false
+	_a_park = false
+	var gt := _g_tf
 	var bs := gt.basis
 	var l := bs.x
 	var u := bs.y
 	var f := bs.z
 	var p := gt.origin
-	var v := linear_velocity
-	var av := angular_velocity
-	var com := world_com()
+	var v := _g_v
+	var av := _g_av
+	var com := _g_com
 	var s := specs
 	var dmg := damage
 
@@ -394,9 +462,10 @@ func step(dt: float, c: Controls) -> void:
 	_prev_vel = v
 
 	if frozen:
-		linear_velocity = Vector3(v.x * 0.8, v.y, v.z * 0.8)
+		_a_frozen = true
 
-	Prof.mark("v.pre")
+	if not _threaded:
+		Prof.mark("v.pre")
 	# ---------------------------------------------------- gear logic
 	var dt2 := drivetrain
 	var throttle_in := c.throttle
@@ -477,14 +546,14 @@ func step(dt: float, c: Controls) -> void:
 		var t: float = _toe[0 if w.front else 1]
 		w.steer += -t if w.left else t
 
-	Prof.mark("v.gear_assist_steer")
+	if not _threaded:
+		Prof.mark("v.gear_assist_steer")
 	# ---------------------------------------------------- suspension
 	var contacts := 0
 	var rumble := 0.0
-	for w in wheels:
-		var hp := p + l * w.hx + u * w.hy + f * w.hz
-		var max_d := w.rest_len + w.radius + dmg.ride_drop(w.key)
-		var h := _cast(hp, -u, max_d)
+	for wi in 4:
+		var w := wheels[wi]
+		var h: Dictionary = _g_hits[wi]
 		w.prev_compression = w.compression
 		if not h.is_empty():
 			w.contact = true
@@ -529,7 +598,8 @@ func step(dt: float, c: Controls) -> void:
 			fs += w.flat_spot * 2600.0 * minf(1.0, speed / 25.0) * pow(maxf(0.0, cos(w.angle)), 16.0)
 		w.fz = maxf(0.0, fs)
 
-	Prof.mark("v.suspension")
+	if not _threaded:
+		Prof.mark("v.suspension")
 	# ---------------------------------------------------- drivetrain
 	var driven_omega := 0.0
 	var n_driven := 0
@@ -548,14 +618,15 @@ func step(dt: float, c: Controls) -> void:
 		_mass_timer -= dt
 		if _mass_timer <= 0.0:
 			_mass_timer = 1.0
-			_update_mass()
+			_a_mass = true
 	tel.rpm = dt2.rpm
 	tel.gear = dt2.gear
 	var front_split: float = float(s.frontTorqueSplit) if s.drivetrain == "AWD" else (1.0 if s.drivetrain == "FWD" else 0.0)
 	_split_axle(0, 1, axle_torque * front_split)
 	_split_axle(2, 3, axle_torque * (1.0 - front_split))
 
-	Prof.mark("v.drivetrain")
+	if not _threaded:
+		Prof.mark("v.drivetrain")
 	# ---------------------------------------------------- brakes
 	tel.absActive = false
 	var brake_total: float = float(s.brakeTorqueNm) * brake
@@ -584,7 +655,8 @@ func step(dt: float, c: Controls) -> void:
 		var cool: float = (BT.coolBase + BT.coolPerMs * speed) * (w.brake_temp - ambient_c) * _ducts
 		w.brake_temp += ((heat - cool) / BT.heatCapacity) * dt
 
-	Prof.mark("v.brakes")
+	if not _threaded:
+		Prof.mark("v.brakes")
 	# ---------------------------------------------------- tyres
 	var SUB := 4
 	var h_sub := dt / SUB
@@ -593,7 +665,9 @@ func step(dt: float, c: Controls) -> void:
 	var roll_r := rad_to_deg(atan2(wheels[2].compression - wheels[3].compression, float(car.trackRear) if car.trackRear else 1.6))
 	var TP := C.TYRE_PRESSURE
 	var TT := C.TYRE_TEMP
-	for w in wheels:
+	for wi in 4:
+		var w := wheels[wi]
+		_a_wheel[wi] = 0
 		var sin_s := sin(w.steer)
 		var cos_s := cos(w.steer)
 		var wf := f * cos_s + l * sin_s
@@ -693,16 +767,18 @@ func step(dt: float, c: Controls) -> void:
 		if w.contact and brake_in > 0.25 and absf(v_f) > 12.0 and w.slip_ratio < -0.75:
 			w.flat_spot = minf(1.0, w.flat_spot + dt * 0.11 * minf(2.0, absf(v_f) / 40.0))
 		# force at the contact patch, raised towards a roll centre to tame roll-over
-		var fw := wf * fx_t + wl * fy_t + nrm * fz
-		apply_force(fw, w.cp + u * 0.12 - p)
+		_a_wheel[wi] = 1
+		_a_wheel_f[wi] = wf * fx_t + wl * fy_t + nrm * fz
+		_a_wheel_at[wi] = w.cp + u * 0.12
 
-	Prof.mark("v.tyres")
+	if not _threaded:
+		Prof.mark("v.tyres")
 	# ---------------------------------------------------- aero
 	var beta := atan2(absf(v_l), absf(v_f)) if absf(v_f) > 8.0 else 0.0
 	var yaw_keep: float = maxf(CH.yawMin, 1.0 - CH.yawLoss * beta * beta)
 	var drag_area: float = float(s.dragArea) * dmg.drag_scale() * wake.drag * (1.0 + CH.yawDrag * beta * beta)
 	var fd := 0.5 * air_density * drag_area * speed
-	apply_central_force(-fd * v)
+	_a_drag = -fd * v
 	var W0 := wheels
 	var heave_mm: float = ((W0[0].compression + W0[1].compression - (2.0 * W0[0].fz0) / W0[0].k + W0[2].compression + W0[3].compression - (2.0 * W0[2].fz0) / W0[2].k) / 4.0) * 1000.0
 	var heave := clampf(1.0 + CH.heavePerMm * heave_mm, 1.0 - CH.heaveMax, 1.0 + CH.heaveMax)
@@ -714,12 +790,14 @@ func step(dt: float, c: Controls) -> void:
 	var df_r: float = (df - df_f0) * dmg.downforce_rear()
 	var zf: float = car.wheels.FL.position[2]
 	var zr: float = car.wheels.RL.position[2]
-	apply_force(-u * df_f, f * zf)
-	apply_force(-u * df_r, f * zr)
+	_a_aero[0] = -u * df_f
+	_a_aero[1] = f * zf
+	_a_aero[2] = -u * df_r
+	_a_aero[3] = f * zr
 
 	# parking brake when stopped with nothing pressed keeps the car from creeping on slopes
 	if speed < 0.25 and throttle_in < 0.02 and contacts >= 3:
-		linear_velocity = Vector3(v.x * 0.9, v.y, v.z * 0.9)
+		_a_park = true
 
 ## Limited-slip differential: open split plus a speed-difference locking torque.
 func _split_axle(a: int, b: int, torque: float) -> void:
