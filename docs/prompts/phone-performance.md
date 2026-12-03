@@ -68,6 +68,16 @@ The race on High in the rain is below 30: candidates 4 and 6 first among the rac
    renderer, then on the phone: shadows' cascades, grass, crowd, tyre smoke, the mirror, reflection probes, the AI's
    update rate for cars far away.
 
+## Tried and dropped: the bots' physics side by side (2026-12-02)
+
+The user chose "parallel car physics" for the race's CPU. Vehicle.step was split into gather (main thread: state,
+ground rays), compute (the model, only the car's own values) and apply (main thread: forces, velocity, mass): 1d9af64,
+kept (check.sh's numbers to the last digit). The bots' compute ran on WorkerThreadPool (Vehicle.step_side_by_side), and
+a test stepping eight AI cars 1,200 steps both ways matched to the last bit. On the Pixel 10a it was slower: the bots'
+step 7 ms one after another, 19.6 ms on every core (16.8 fps), 34.5 ms on three threads (12 fps). GDScript's shared
+Variants (the constant tables, the cars' specs, strings) are reference-counted across threads and the cores fight over
+them; the phone's small cores take some of the work. Reverted; the split stays for a native (C++) model one day.
+
 ## The user's decisions (2026-12-02)
 
 - Menus at 30 fps: yes (done: App.MENU_FPS, a phone outside a race and its loading).
