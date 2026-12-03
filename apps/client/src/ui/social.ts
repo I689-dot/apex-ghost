@@ -1,6 +1,6 @@
 import { PROFILE_RE, type CarEntry, type FriendEntry, type Presence, type RecordRow, type UserStats } from '@apex/shared';
-import { h } from './dom';
-import { getLang, t } from '../i18n';
+import { fmtTime, h } from './dom';
+import { t } from '../i18n';
 import * as acc from '../net/account';
 import { ICONS } from './icons';
 import { avatarEl } from './avatar';
@@ -249,12 +249,6 @@ export function friendsPanel(tracks: () => TrackChoice[], join: (code: string) =
 
 /* --------------------------------------------------------------- records --- */
 
-export function fmtLap(ms: number): string {
-  const m = Math.floor(ms / 60000);
-  const s = (ms - m * 60000) / 1000;
-  return `${m}:${s.toFixed(3).padStart(6, '0')}`;
-}
-
 /**
  * Records: the best lap of every driver on a layout (everyone or friends; any car or one; dry or wet), and your
  * career (sessions, wins, podiums, poles, laps, your best lap everywhere).
@@ -320,7 +314,7 @@ export function recordsPage(tracks: TrackChoice[], cars: CarEntry[], startTrack:
             h('td', { text: String(r.position) }),
             h('td', { text: r.nick }),
             h('td', { text: carName(r.carId) }),
-            h('td.mono', { text: fmtLap(r.lapMs) }),
+            h('td.mono', { text: fmtTime(r.lapMs) }),
             h('td.mono', { text: r.position === 1 ? '' : `+${((r.lapMs - best) / 1000).toFixed(3)}` }),
             h('td', { text: String(r.laps) }),
             h('td.muted', { text: new Date(r.at).toLocaleDateString() }),
@@ -364,7 +358,7 @@ export function recordsPage(tracks: TrackChoice[], cars: CarEntry[], startTrack:
               'ul.best-laps',
               {},
               ...s.best.map((b) =>
-                h('li', {}, h('span', { text: trackName(b.trackId) }), h('b.mono', { text: fmtLap(b.lapMs) }), h('small', { text: carName(b.carId) })),
+                h('li', {}, h('span', { text: trackName(b.trackId) }), h('b.mono', { text: fmtTime(b.lapMs) }), h('small', { text: carName(b.carId) })),
               ),
             )
           : h('p.muted', { text: t('No timed laps yet.') }),
@@ -394,88 +388,4 @@ export const COUNTRIES = (
 export function flagImg(cc: string | null | undefined, w = 20): HTMLElement | null {
   if (!cc || !PROFILE_RE.country.test(cc)) return null;
   return h('img.flag', { src: `https://flagcdn.com/w40/${cc.toLowerCase()}.png`, alt: cc, width: w, height: Math.round(w * 0.75), loading: 'lazy' });
-}
-
-/**
- * The driver profile, as iRacing's member profile and F1's driver card keep it: country, car number, the three-letter
- * code of the timing screens, helmet colour. Shown on the timing tower and the relative box in races.
- */
-export function profileModal(onDone: () => void): HTMLElement {
-  const me = acc.account()?.user;
-  let names: Intl.DisplayNames | null = null;
-  try {
-    names = new Intl.DisplayNames([getLang()], { type: 'region' });
-  } catch {
-    names = null;
-  }
-  const country = h(
-    'select.auth-input',
-    {},
-    h('option', { value: '', text: t('Not set') }),
-    ...COUNTRIES.map((c) => h('option', { value: c, text: `${names?.of(c) ?? c} (${c})`, selected: me?.country === c })),
-  );
-  const flag = h('span.profile-flag');
-  const showFlag = () => flag.replaceChildren(flagImg(country.value, 32) ?? '');
-  country.addEventListener('change', showFlag);
-  showFlag();
-  const num = h('input.auth-input', { type: 'number', min: 1, max: 999, placeholder: '1 - 999', value: me?.num ?? '' });
-  const abbr = h('input.auth-input', {
-    type: 'text',
-    maxlength: 3,
-    placeholder: (me?.nick ?? '')
-      .replace(/[^a-z]/gi, '')
-      .slice(0, 3)
-      .toUpperCase(),
-    value: me?.abbr ?? '',
-    spellcheck: 'false',
-  });
-  abbr.addEventListener('input', () => (abbr.value = abbr.value.replace(/[^a-z]/gi, '').toUpperCase()));
-  const colour = h('input.profile-colour', { type: 'color', value: me?.colour ?? '#ff2d3d' });
-  const err = h('div.form-error.auth-error');
-  const close = () => {
-    modal.remove();
-    onDone();
-  };
-  const submit = h('button.primary.auth-submit', { type: 'submit', text: t('Save') });
-  const card = h(
-    'form.auth-card.profile-card',
-    {
-      onsubmit: async (e: Event) => {
-        e.preventDefault();
-        err.textContent = '';
-        const n = num.value ? Number(num.value) : null;
-        const a = abbr.value || null;
-        if (n !== null && !(Number.isInteger(n) && n >= 1 && n <= 999)) return void (err.textContent = t('The number goes from 1 to 999.'));
-        if (a !== null && !PROFILE_RE.abbr.test(a)) return void (err.textContent = t('The code is three letters.'));
-        submit.setAttribute('disabled', '');
-        try {
-          await acc.saveProfile({ country: country.value || null, num: n, abbr: a, colour: colour.value });
-          close();
-        } catch (x) {
-          err.textContent = x instanceof Error ? x.message : String(x);
-        } finally {
-          submit.removeAttribute('disabled');
-        }
-      },
-    },
-    h(
-      'header.auth-head',
-      {},
-      h('div', {}, h('span.auth-kicker', { text: me?.nick ?? '' }), h('h2', { text: t('Driver profile') })),
-      h('button.auth-close', { type: 'button', html: ICONS.close, title: t('Close'), 'aria-label': t('Close'), onclick: close }),
-    ),
-    h('p.auth-lead', { text: t('How you appear on the timing screens: your flag, your number and your three-letter code.') }),
-    h('label.auth-field', {}, h('span', { text: t('Country') }), h('div.profile-row', {}, flag, country)),
-    h(
-      'div.profile-pair',
-      {},
-      h('label.auth-field', {}, h('span', { text: t('Car number') }), num),
-      h('label.auth-field', {}, h('span', { text: t('Code') }), abbr),
-    ),
-    h('label.auth-field', {}, h('span', { text: t('Helmet colour') }), colour),
-    err,
-    submit,
-  );
-  const modal: HTMLElement = h('div.modal.auth-modal', { onclick: (e: Event) => e.target === modal && close() }, card);
-  return modal;
 }

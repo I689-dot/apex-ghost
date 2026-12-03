@@ -1876,3 +1876,41 @@ assumes the old peak; retune AI_GRIP if needed).
   cartoon circuits (tools/e2e/photos.mjs).
 - **Result** (crowd.mjs, 4 players at 5 Mbit/s each, Spa): the race loaded in 12-16 s, 18-22 MB per player with the
   menu, against 80-93 s and 58-62 MB.
+
+## Website: the cartoon circuits take the real maps' shape; the realistic path removed (2026-12-03)
+
+- **Why.** The first cartoon circuits had the real lap but not the real map around it: no other roads, junction
+  plazas, paddocks or asphalt run-offs, invented gravel and walls, no buildings, a ground that stepped between roads
+  (a car bounced off the steps or fell off the edge of the ground grid), kerbs and lines that followed the layout's
+  widths point by point (zig-zags at every run-off and junction).
+- **The shape.** `tools/asset-pipeline/cartoon_extract.ts` probes each realistic map's collision with rays and reads
+  its scenery models, and writes `assets/cartoon/<layout>.json` (`game/cartoonData.ts`; 0.3-0.55 MB, 2 MB for the
+  25.9 km layout): per centreline point the real asphalt width, camber (paved samples only, capped at 0.36: the
+  verge's drop read as 22 % on the Nordschleife), kerbs and walls; around the roads the surface (asphalt, kerb,
+  gravel, sand, grass) and height on a 2.5 m grid to 45 m and heights on an 8 m grid to 150 m (the far terrain model
+  where the collision ends); the buildings as boxes (scenery triangles on a 2 m grid, the cells 2.5 m over the
+  ground grouped, a box along each group's main axis; over a road: an overhead structure). The realistic files stay
+  in the repository for this tool and are not on the website. A layout without the file still gets a circuit.
+- **The planner** (`cartoonPlan.ts` and its parts: `cartoonLap.ts`, `cartoonRoads.ts`, `cartoonGround.ts`,
+  `cartoonMesh.ts`): the lap with the real camber; lines, edges, kerbs and walls smoothed with limited rates (a median
+  first: one odd camber measurement put a 7 cm ridge across Zandvoort's last corner and spun the fastest bot);
+  walls only within 30 m of the asphalt, gaps to 10 m closed, runs under 20 m dropped (fragments read as stray white
+  dashes from above); the real other surfaces as patches with smooth outlines (marching squares, the outline eased
+  8 times); one continuous ground from the measured heights, under every road and rising at most 8 cm per metre from
+  its edge (real sand 25 cm over the smoothed road at the short GP's junction, a run-off over the lap at Zandvoort's
+  pit entry); the island has collision too; mown stripes five grid cells wide (narrower ones aliased into a
+  checkerboard); mountains at least 350 m from any road.
+- **Standstill.** A stopped car with nothing pressed was slowed by 10 % a step, so it crept on every slope, on the
+  real maps too (`tools/sim/standstill.ts`: up to 48 cm in 8 s on the cartoon Spa, 19 m on the real one). It is held
+  now (only the motion along its up axis kept), latched until the throttle or 1.5 m/s: set down at Raidillon a car
+  gathered speed before its wheels touched and was never held. Worst now 4 cm in 8 s, Raidillon included.
+- **Bots** (Porsche 992, skill 0.88 / 0.97, cartoon with the real shape; real map in brackets): GP 2:20.8 / 2:16.9,
+  short 1:47.2 / 1:45.6 (real: resets), Spa 2:28.7 / 2:26.9 (2:28.7 / 2:28.1), Zandvoort 1:51.4 / 1:48.9
+  (1:51.7 / 1:51.4), all 0 resets and 0 spins; the 24h at 0.9 10:22.1, 1 reset (the real map: 1 reset, 3 spins).
+- **Removed** (the website draws only cartoon circuits): the realistic map loader (`Track.load`), its material
+  processing, the forest, grass shells and blades, grass mask, crowd, vegetation module, Zandvoort's pit surface,
+  the collision-file loader, `?realmaps`, and the quality settings only they read (Grass, Spectators, forest and
+  detail distances; old saved settings stay readable); `tools/e2e/graphicsshots.mjs` (it shot the forest and grass).
+  Six never-used exports, unused members and two duplicated helpers went too (`fmtLap` → `ui/dom.ts fmtTime`; the
+  controller's and touch controls' key presses → `input/actionKeys.ts`). `tools/e2e/tour.mjs --top <m>` shoots the
+  circuit straight down, segment by segment (how the line and colour issues were found).

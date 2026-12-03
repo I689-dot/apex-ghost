@@ -60,7 +60,7 @@ export class Environment {
   private colourHaze = -1;
 
   constructor(
-    private readonly scene: THREE.Scene,
+    scene: THREE.Scene,
     private readonly plan: WeatherPlan,
     private quality: QualityConfig,
     renderer: THREE.WebGLRenderer,
@@ -354,9 +354,9 @@ export class Environment {
  */
 /**
  * The wiper's geometry on screen (fractions of the view height, from the bottom) and speeds (a whole turn, there and
- * back, in rad/s): ~1.3 s a cycle normally, ~0.85 s fast, as on a road car's two speeds.
+ * back, in rad/s): ~1.3 s a cycle, as on a road car.
  */
-const WIPER = { sweep: 1.45, length: 0.78, pivotY: 0.36, normal: (Math.PI * 2) / 1.3, fast: (Math.PI * 2) / 0.85, intervalS: 3 };
+const WIPER = { sweep: 1.45, length: 0.78, pivotY: 0.36, normal: (Math.PI * 2) / 1.3 };
 
 export class WindshieldFx {
   readonly mesh: THREE.Mesh;
@@ -480,31 +480,10 @@ export class WindshieldFx {
     u.uAspect.value = aspect;
     u.uLight.value = light;
     // no wipers (they looked wrong drawn over the view): the drops stay, the airflow moves them
-    // this.updateWiper(dt, rain);
     u.uPhase.value = this.wipe.frac;
     u.uOmega.value = this.wipe.omega;
     u.uIdle.value = this.wipe.idle;
     this.mesh.visible = rain > 0.02 && lookingForward;
-  }
-
-  /**
-   * Automatic wipers, as a driver would set them: off in the dry, one sweep every few seconds in a drizzle,
-   * continuous in steady rain, fast in a downpour. A sweep in progress always finishes back at the park position.
-   */
-  private updateWiper(dt: number, rain: number): void {
-    const w = this.wipe;
-    const mode = rain < 0.04 ? 'off' : rain < 0.25 ? 'interval' : rain < 0.6 ? 'normal' : 'fast';
-    if (w.frac === 0) {
-      w.idle += dt;
-      w.wait -= dt;
-      if (mode === 'off' || (mode === 'interval' && w.wait > 0)) return;
-      w.omega = mode === 'fast' ? WIPER.fast : WIPER.normal;
-      w.wait = WIPER.intervalS;
-    }
-    w.idle = 0;
-    w.frac += w.omega * dt;
-    // back at the park position
-    if (w.frac >= Math.PI * 2) w.frac = 0;
   }
 
   setCrack(frontDamage: number, lookingForward: boolean): void {

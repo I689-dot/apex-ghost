@@ -363,10 +363,6 @@ export interface QualityConfig {
   pbrScenery: boolean;
   treeDistance: number;
   sceneryDistance: number;
-  /** Small trackside detail (posts, fences, signs) is hidden beyond this distance. */
-  detailDistance: number;
-  /** Guard rails, tyre walls and the pit wall are hidden beyond this distance (sub-pixel there). */
-  barrierDistance: number;
   rainParticles: number;
   /** Real spot lights for your own headlights (costly on integrated GPUs: every lit pixel evaluates them). */
   ownHeadlightSpots: boolean;
@@ -374,19 +370,8 @@ export interface QualityConfig {
   cockpitDetail: boolean;
   /** Other cars get their full-detail model up close, streamed in after loading (a third of a session's download). */
   remoteDetail: boolean;
-  /** Spectators on the grandstands: share of the seats taken (0 = none). */
-  crowd: number;
   /** Sky clouds: 0 flat (one noise sample), 1 lit cumulus + cirrus, 2 cumulus with deeper self-shadowing. */
   cloudDetail: 0 | 1 | 2;
-  /** 3D lawn on the verges (grassShells.ts): layers of blades (0 = flat lawn) within grassShellRadius m. */
-  grassShells: number;
-  grassShellRadius: number;
-  /** Real blades over the lawn (grassBlades.ts) within this many m (0 = none): blades per tuft, tufts per m² at the
-   * edge, and how wide a strip beside the edge gets them (m). */
-  grassBladeRadius: number;
-  grassBlades: number;
-  grassDensity: number;
-  grassBand: number;
   /** Screen-space ambient occlusion (N8AO): soft contact shadows in the cockpit and around cars. */
   ao: boolean;
   ownHeadlightShadows: boolean;
@@ -395,12 +380,6 @@ export interface QualityConfig {
   softShadows: boolean;
   anisotropy: number;
   envMapSize: number;
-  /** Procedural Eifel forest (forest.ts): 3D trees up to forestNear m, impostor cards up to forestFar m. */
-  forestNear: number;
-  forestFar: number;
-  /** Share of the scattered trees drawn as 3D trees / as far cards (0..1). */
-  forestNearDensity: number;
-  forestDensity: number;
   /** The rear-view mirror is redrawn every n-th frame. */
   mirrorEvery: number;
 }
@@ -423,30 +402,17 @@ export const QUALITY: Record<QualityPreset, QualityConfig> = {
     pbrScenery: false,
     treeDistance: 180,
     sceneryDistance: 380,
-    detailDistance: 140,
-    barrierDistance: 900,
     rainParticles: 3000,
     ao: false,
     cockpitDetail: false,
     remoteDetail: false,
-    crowd: 0.5,
     cloudDetail: 0,
-    grassShells: 0,
-    grassShellRadius: 0,
-    grassBladeRadius: 0,
-    grassBlades: 6,
-    grassDensity: 3,
-    grassBand: 8,
     ownHeadlightSpots: false,
     ownHeadlightShadows: false,
     treeShadows: false,
     softShadows: false,
     anisotropy: 1,
     envMapSize: 64,
-    forestNear: 0,
-    forestFar: 700,
-    forestNearDensity: 0.0,
-    forestDensity: 0.45,
     mirrorEvery: 2,
   },
   medium: {
@@ -466,30 +432,17 @@ export const QUALITY: Record<QualityPreset, QualityConfig> = {
     pbrScenery: false,
     treeDistance: 380,
     sceneryDistance: 800,
-    detailDistance: 280,
-    barrierDistance: 1500,
     rainParticles: 6000,
     ao: false,
     cockpitDetail: true,
     remoteDetail: true,
-    crowd: 1,
     cloudDetail: 1,
-    grassShells: 6,
-    grassShellRadius: 16,
-    grassBladeRadius: 0,
-    grassBlades: 6,
-    grassDensity: 3,
-    grassBand: 8,
     ownHeadlightSpots: false,
     ownHeadlightShadows: false,
     treeShadows: false,
     softShadows: false,
     anisotropy: 4,
     envMapSize: 128,
-    forestNear: 80,
-    forestFar: 1100,
-    forestNearDensity: 0.8,
-    forestDensity: 0.6,
     mirrorEvery: 2,
   },
   high: {
@@ -509,34 +462,21 @@ export const QUALITY: Record<QualityPreset, QualityConfig> = {
     pbrScenery: true,
     treeDistance: 700,
     sceneryDistance: 1500,
-    detailDistance: 450,
-    barrierDistance: 2200,
     rainParticles: 10000,
     ao: true,
     cockpitDetail: true,
     remoteDetail: true,
-    crowd: 1,
     cloudDetail: 2,
-    grassShells: 10,
-    grassShellRadius: 24,
-    grassBladeRadius: 36,
-    grassBlades: 12,
-    grassDensity: 7,
-    grassBand: 10,
     ownHeadlightSpots: true,
     ownHeadlightShadows: true,
     treeShadows: true,
     softShadows: true,
     anisotropy: 8,
     envMapSize: 256,
-    forestNear: 110,
-    forestFar: 1400,
-    forestNearDensity: 1,
-    forestDensity: 0.7,
     mirrorEvery: 1,
   },
   // Ultra: picture quality only, whatever it costs (the user's rule): 2× supersampling with TAA on top (the
-  // smoothest distant edges and textures), full-resolution AO, the longest view and the most grass and trees
+  // smoothest distant edges and textures), full-resolution AO, the longest view and the most trees
   ultra: {
     shadowMapSize: 8192,
     shadows: true,
@@ -554,30 +494,17 @@ export const QUALITY: Record<QualityPreset, QualityConfig> = {
     pbrScenery: true,
     treeDistance: 2000,
     sceneryDistance: 4500,
-    detailDistance: 1400,
-    barrierDistance: 5000,
     rainParticles: 18000,
     ao: true,
     cockpitDetail: true,
     remoteDetail: true,
-    crowd: 1,
     cloudDetail: 2,
-    grassShells: 20,
-    grassShellRadius: 60,
-    grassBladeRadius: 110,
-    grassBlades: 22,
-    grassDensity: 16,
-    grassBand: 26,
     ownHeadlightSpots: true,
     ownHeadlightShadows: true,
     treeShadows: true,
     softShadows: true,
     anisotropy: 16,
     envMapSize: 1024,
-    forestNear: 220,
-    forestFar: 3000,
-    forestNearDensity: 1,
-    forestDensity: 1,
     mirrorEvery: 1,
   },
 };
@@ -592,11 +519,9 @@ export const GRAPHICS_GROUPS = {
   shadows: ['shadowMapSize', 'shadows', 'shadowRange', 'softShadows', 'sceneryShadows', 'treeShadows', 'ownHeadlightShadows'],
   ao: ['ao', 'aoQuality', 'aoFullRes'],
   textures: ['anisotropy', 'envMapSize', 'pbrScenery', 'envOnTrack'],
-  viewDistance: ['sceneryDistance', 'detailDistance', 'barrierDistance', 'carLodScale'],
-  trees: ['treeDistance', 'forestNear', 'forestFar', 'forestNearDensity', 'forestDensity'],
-  grass: ['grassShells', 'grassShellRadius', 'grassBladeRadius', 'grassBlades', 'grassDensity', 'grassBand'],
+  viewDistance: ['sceneryDistance', 'carLodScale'],
+  trees: ['treeDistance'],
   clouds: ['cloudDetail'],
-  crowd: ['crowd'],
   effects: ['bloom', 'grade', 'rainParticles'],
 } as const satisfies Record<string, readonly (keyof QualityConfig)[]>;
 export type GraphicsGroup = keyof typeof GRAPHICS_GROUPS;

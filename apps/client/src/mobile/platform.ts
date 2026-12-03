@@ -34,10 +34,6 @@ export const APK_URL = `${WEB_URL}/${APK_PATH}`;
 /** The beta ("APEX GHOST Beta", its own app id: installs next to the stable app). */
 export const APK_BETA_PATH = 'downloads/apex-ghost-beta.apk';
 
-export function isAndroid(): boolean {
-  return /Android/i.test(navigator.userAgent);
-}
-
 export function isIOS(): boolean {
   const ua = navigator.userAgent;
   return /iPhone|iPad|iPod/i.test(ua) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(ua));

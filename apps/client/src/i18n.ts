@@ -122,13 +122,9 @@ const ES: Record<string, string> = {
   'View distance': 'Distancia de dibujado',
   'How far buildings, barriers and detailed cars are drawn': 'Hasta dónde se dibujan edificios, barreras y coches detallados',
   Trees: 'Árboles',
-  'Forest density and distance': 'Densidad y distancia del bosque',
-  Grass: 'Hierba',
-  'The 3D lawn and grass blades on the verges': 'El césped 3D y las briznas de hierba de los márgenes',
+  'How far trees are drawn': 'Hasta dónde se dibujan los árboles',
   Clouds: 'Nubes',
   'Flat, lit, or with deep self-shadowing': 'Planas, iluminadas o con autosombreado profundo',
-  Spectators: 'Público',
-  'People on the grandstands': 'Gente en las gradas',
   'Bloom, colour grade and rain': 'Bloom, gradación de color y lluvia',
   // main menu
   'Desktop only': 'Solo para ordenador',
@@ -646,7 +642,6 @@ const ES: Record<string, string> = {
     'La web está pensada para teclado. En el móvil, corre con la app de GRIDCORSA: dirección táctil o por inclinación, las mismas salas que tus amigos.',
   'Install the app': 'Instalar la app',
   'Frame rate': 'Frecuencia de imagen',
-  'Planting the forest': 'Plantando el bosque',
   'Building the circuit physics': 'Creando la física del circuito',
   'Setting up sky and weather': 'Preparando el cielo y el tiempo',
   'Placing the cars on the grid': 'Colocando los coches en la parrilla',
@@ -887,11 +882,11 @@ const ES: Record<string, string> = {
   'Frame time, network and draw calls in a corner': 'Tiempo de fotograma, red y llamadas de dibujo en una esquina',
   'Low: no shadows or post-processing, short view distance. For integrated graphics and phones.':
     'Bajo: sin sombras ni posprocesado, poca distancia de visión. Para gráficas integradas y móviles.',
-  'Medium: sun shadows, 3D grass near the track, the full cockpit.': 'Medio: sombras del sol, hierba 3D junto a la pista, el habitáculo completo.',
+  'Medium: sun shadows, the full cockpit.': 'Medio: sombras del sol, el habitáculo completo.',
   'High: soft shadows, ambient occlusion, bloom, reflections on the track, longer view distance.':
     'Alto: sombras suaves, oclusión ambiental, resplandor, reflejos en la pista, más distancia de visión.',
-  'Ultra: everything at its best, regardless of performance: 4K shadows, the densest grass and forest, the farthest view.':
-    'Ultra: todo al máximo, sin mirar el rendimiento: sombras 4K, la hierba y el bosque más densos, la visión más lejana.',
+  'Ultra: everything at its best, regardless of performance: 4K shadows, the farthest view.':
+    'Ultra: todo al máximo, sin mirar el rendimiento: sombras 4K, la visión más lejana.',
   'Signed in as {nick}': 'Conectado como {nick}',
   'Sign out': 'Cerrar sesión',
   'Sign in to keep your records and add friends': 'Inicia sesión para guardar tus récords y añadir amigos',

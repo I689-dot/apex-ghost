@@ -8,8 +8,6 @@ import { h } from './dom';
  * others see your helmet). Stored as "h<design>:<#second colour>" (PROFILE_RE.avatar).
  */
 export const AVATAR_DESIGNS = 16;
-export const DEFAULT_AVATAR = 'h1:#ffffff';
-
 export interface AvatarLook {
   avatar?: string | null;
   colour?: string | null;

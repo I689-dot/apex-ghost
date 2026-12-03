@@ -9,8 +9,6 @@ const BOX_M = 12.5;
 const HALF = 3;
 /** A box's outer edge this far from the garage front (m). */
 const GARAGE_GAP = 0.8;
-/** Our pit lane surface over the model's road (m): above its painted lines, which it replaces with ours. */
-const SURFACE_LIFT = 0.03;
 
 /** Distance (m) to the nearest wall from (x, y, z) horizontally along (dx, dz), or null within `max`. */
 export type WallProbe = (x: number, y: number, z: number, dx: number, dz: number, max: number) => number | null;
@@ -64,8 +62,8 @@ export class PitLaneMonitor {
   private inBoxStop = false;
 
   private readonly geo: LaneGeometry;
-  /** Markings above the road (m); above our own surface where there is one (buildSurface). */
-  private paintLift = 0.025;
+  /** Markings above the road (m). */
+  private readonly paintLift = 0.025;
 
   constructor(track: TrackData) {
     if (!track.pitLane) throw new Error('track has no pit lane');
@@ -339,95 +337,4 @@ export class PitLaneMonitor {
     if (own >= 0 && mine) board(Math.round((boxes[own][0] + boxes[own][1]) / 2), mine.name.toUpperCase(), t('YOUR BOX'), '#ffd60a');
     return g;
   }
-
-  /**
-   * A pit lane surface over the model's (Zandvoort's lane is drawn in a near-white, flat tint of the track's asphalt
-   * that the racing surface shares, so it can't be recoloured): grey asphalt with a fine grain from the pit wall to
-   * the garages, both edges found with the wall probe, laid 3 cm over the visible ground (over the model's own lane
-   * paint, broken bits of which showed through at 1.5 cm). Call before buildMarkings: they go on top of it.
-   */
-  buildSurface(ground: (x: number, z: number, y: number) => number, probe: WallProbe): THREE.Object3D {
-    const pts = this.lane.points;
-    const n = pts.length;
-    // edges each side (m along `away`): the walls found, a margin off them, smoothed; open ends a lane's width
-    const raw = pts.map((p, i) => {
-      const [ax, az] = this.awayAt(i);
-      const out = probe(p[0], p[1], p[2], ax, az, 20);
-      const inn = probe(p[0], p[1], p[2], -ax, -az, 20);
-      return [out === null ? 5 : Math.min(14, out - 0.25), inn === null ? 3 : Math.min(12, inn - 0.25)];
-    });
-    const edge = raw.map((_, i) => {
-      const w = raw.slice(Math.max(0, i - 3), Math.min(n, i + 4));
-      const med = (k: 0 | 1) => w.map((x) => x[k]).sort((a, b) => a - b)[Math.floor(w.length / 2)];
-      return [med(0), -med(1)];
-    });
-    const COLS = 8;
-    const pos: number[] = [];
-    const uv: number[] = [];
-    let along = 0;
-    for (let i = 0; i < n; i++) {
-      if (i > 0) along += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][2] - pts[i - 1][2]);
-      const [ax, az] = this.awayAt(i);
-      const [o, inn] = edge[i];
-      for (let c = 0; c <= COLS; c++) {
-        const d = inn + ((o - inn) * c) / COLS;
-        const x = pts[i][0] + ax * d;
-        const z = pts[i][2] + az * d;
-        pos.push(x, ground(x, z, pts[i][1]) + SURFACE_LIFT, z);
-        uv.push(d / 4, along / 4);
-      }
-    }
-    const idx: number[] = [];
-    // not over the first and last metres, where the lane joins the circuit
-    for (let i = 4; i < n - 5; i++)
-      for (let c = 0; c < COLS; c++) {
-        const k = i * (COLS + 1) + c;
-        idx.push(k, k + COLS + 1, k + 1, k + 1, k + COLS + 1, k + COLS + 2);
-      }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-    geo.setIndex(idx);
-    geo.computeVertexNormals();
-    const mat = new THREE.MeshStandardMaterial({
-      color: 0x84868b,
-      map: asphaltGrain(),
-      roughness: 0.92,
-      metalness: 0,
-      side: THREE.DoubleSide,
-      polygonOffset: true,
-      polygonOffsetFactor: -1,
-      polygonOffsetUnits: -1,
-    });
-    mat.name = 'pits_surface';
-    this.paintLift = SURFACE_LIFT + 0.015;
-    const m = new THREE.Mesh(geo, mat);
-    m.name = 'pit-surface';
-    m.receiveShadow = true;
-    m.renderOrder = 1;
-    return m;
-  }
-}
-
-/** A fine asphalt grain (tiling, 4 m), drawn once. */
-let grain: THREE.Texture | null = null;
-function asphaltGrain(): THREE.Texture {
-  if (grain) return grain;
-  const c = document.createElement('canvas');
-  c.width = c.height = 256;
-  const g = c.getContext('2d') as CanvasRenderingContext2D;
-  const img = g.createImageData(256, 256);
-  let seed = 7;
-  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  for (let i = 0; i < 256 * 256; i++) {
-    const v = 150 + rnd() * 70 + (rnd() < 0.04 ? 35 : 0);
-    img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = v;
-    img.data[i * 4 + 3] = 255;
-  }
-  g.putImageData(img, 0, 0);
-  grain = new THREE.CanvasTexture(c);
-  grain.wrapS = grain.wrapT = THREE.RepeatWrapping;
-  grain.colorSpace = THREE.SRGBColorSpace;
-  grain.anisotropy = 8;
-  return grain;
 }

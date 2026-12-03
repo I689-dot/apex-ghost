@@ -4,6 +4,7 @@ import { t } from '../i18n';
 import { settings, type ControlAction } from '../settings';
 import { touchInput } from '../physics/input';
 import { onTouchPrefs, touchPrefs } from './touchSettings';
+import { dispatchKey, pressAction } from '../input/actionKeys';
 
 /**
  * On-screen driving controls of the mobile app. They sit over the race UI and drive the game through the
@@ -272,19 +273,6 @@ export class TouchControls {
 }
 
 /* ------------------------------------------------------------- helpers --- */
-
-function dispatchKey(code: string, key: string, down: boolean): void {
-  window.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code, key, bubbles: true, cancelable: true }));
-}
-
-const KEY_NAMES: Record<string, string> = { Escape: 'Escape', Tab: 'Tab', Space: ' ', Enter: 'Enter' };
-
-/** Presses or releases the first key bound to an action. */
-function pressAction(action: ControlAction, down: boolean): void {
-  const code = settings.bindings[action][0];
-  if (!code) return;
-  dispatchKey(code, KEY_NAMES[code] ?? code.replace(/^Key/, '').toLowerCase(), down);
-}
 
 function buzz(ms: number): void {
   if (!touchPrefs.haptics) return;

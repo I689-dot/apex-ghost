@@ -526,7 +526,7 @@ export class Vehicle {
   private lz = 0;
 
   constructor(
-    private readonly R: R,
+    R: R,
     private readonly world: RAPIER.World,
     readonly car: CarEntry,
     private readonly ground: GroundQuery,

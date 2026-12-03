@@ -106,7 +106,6 @@ export class App {
     this.screenNow = s;
     this.sendPresence();
   }
-  private browsing: string | null = null;
   private lobbyEl: HTMLElement | null = null;
   private overlay: HTMLElement | null = null;
   private countdownEl: HTMLElement | null = null;
@@ -1847,11 +1846,7 @@ export class App {
       others,
       state: this.garageState,
       disabled: room.phase !== 'lobby' && !mine?.waiting,
-      onBrowse: (c) => {
-        this.browsing = c.id;
-      },
       onPick: (id) => {
-        this.browsing = id;
         settings.garageCar = id;
         saveSettings(settings);
         this.conn?.sendJson({ t: 'selectCar', carId: id });
@@ -2117,7 +2112,6 @@ export class App {
     const steps = [
       t('Loading track and cars'),
       t('Building the world'),
-      t('Planting the forest'),
       t('Building the circuit physics'),
       t('Setting up sky and weather'),
       t('Placing the cars on the grid'),

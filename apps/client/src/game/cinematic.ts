@@ -53,7 +53,7 @@ export class Cinematic {
 
   constructor(
     private readonly track: TrackData,
-    private readonly entrants: Entrant[],
+    entrants: Entrant[],
     info: CinematicInfo,
   ) {
     this.camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.5, 16000);

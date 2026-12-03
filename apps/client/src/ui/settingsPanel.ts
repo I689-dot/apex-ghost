@@ -1104,9 +1104,9 @@ export function settingsPanel(onClose: () => void, onChange: () => void): HTMLEl
 /** What each preset changes, under the preset menu. */
 const PRESET_NOTE: Record<QualityPreset, string> = {
   low: 'Low: no shadows or post-processing, short view distance. For integrated graphics and phones.',
-  medium: 'Medium: sun shadows, 3D grass near the track, the full cockpit.',
+  medium: 'Medium: sun shadows, the full cockpit.',
   high: 'High: soft shadows, ambient occlusion, bloom, reflections on the track, longer view distance.',
-  ultra: 'Ultra: everything at its best, regardless of performance: 4K shadows, the densest grass and forest, the farthest view.',
+  ultra: 'Ultra: everything at its best, regardless of performance: 4K shadows, the farthest view.',
 };
 
 /** The tab shown when the panel last closed (a per-browser convenience). */
@@ -1218,10 +1218,8 @@ function graphicsDetailRows(
     group('ao', 'Ambient occlusion', 'Soft contact shadows in corners and under cars'),
     group('textures', 'Textures and reflections', 'Texture filtering at grazing angles, reflections'),
     group('viewDistance', 'View distance', 'How far buildings, barriers and detailed cars are drawn'),
-    group('trees', 'Trees', 'Forest density and distance'),
-    group('grass', 'Grass', 'The 3D lawn and grass blades on the verges'),
+    group('trees', 'Trees', 'How far trees are drawn'),
     group('clouds', 'Clouds', 'Flat, lit, or with deep self-shadowing'),
-    group('crowd', 'Spectators', 'People on the grandstands'),
     group('effects', 'Effects', 'Bloom, colour grade and rain'),
   ];
 }

@@ -190,35 +190,3 @@ export interface CollisionMesh {
   positions: Float32Array;
   indices: Uint32Array;
 }
-
-export async function loadCollision(track: TrackData, onBytes: (n: number) => void): Promise<CollisionMesh[]> {
-  const files = [track.collision.file, ...(track.collision.extra ?? [])];
-  const all = await Promise.all(files.map((f) => loadCollisionFile(f, track, onBytes)));
-  return all.flat();
-}
-
-async function loadCollisionFile(file: string, track: TrackData, onBytes: (n: number) => void): Promise<CollisionMesh[]> {
-  const raw = await fetchWithProgress(file, onBytes);
-  const head = new Uint8Array(raw, 0, 2);
-  // gzip magic → inflate here; otherwise the host already decoded it (Content-Encoding)
-  const buf =
-    head[0] === 0x1f && head[1] === 0x8b ? await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : raw;
-  const dv = new DataView(buf);
-  const magic = String.fromCharCode(dv.getUint8(0), dv.getUint8(1), dv.getUint8(2), dv.getUint8(3));
-  if (magic !== 'APXC') throw new Error('Invalid collision file');
-  const n = dv.getUint32(8, true);
-  let o = 12;
-  const out: CollisionMesh[] = [];
-  for (let i = 0; i < n; i++) {
-    const si = dv.getUint32(o, true);
-    const nv = dv.getUint32(o + 4, true);
-    const ni = dv.getUint32(o + 8, true);
-    o += 12;
-    const positions = new Float32Array(buf.slice(o, o + nv * 12));
-    o += nv * 12;
-    const indices = new Uint32Array(buf.slice(o, o + ni * 4));
-    o += ni * 4;
-    out.push({ surface: track.collision.surfaces[si], positions, indices });
-  }
-  return out;
-}

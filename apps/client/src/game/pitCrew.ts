@@ -3,9 +3,11 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { parseGltf } from './assets';
-import { VEG_BASE } from './vegetation';
 import type { CarEntry } from '@apex/shared';
 import { SERVICE, serviceTime, type ServicePlan, type Zones } from './pitService';
+
+/** The crew's models (the user's mechanic, the tool cart). */
+const VEG_BASE = `${import.meta.env.BASE_URL}assets/vegetation/`;
 
 /**
  * Pit crews and the pit stop as it happens, not a timer: each entrant's crew waits in front of its garage; when its

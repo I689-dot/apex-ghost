@@ -16,7 +16,6 @@ export interface Account {
 }
 
 let current: Account | null = load();
-const listeners = new Set<(a: Account | null) => void>();
 
 function load(): Account | null {
   try {
@@ -35,17 +34,11 @@ function save(a: Account | null): void {
   } catch {
     /* private mode: signed in for this visit only */
   }
-  for (const l of listeners) l(a);
   if (a) sendPresence();
 }
 
 export function account(): Account | null {
   return current;
-}
-
-export function onAccount(l: (a: Account | null) => void): () => void {
-  listeners.add(l);
-  return () => listeners.delete(l);
 }
 
 export class AccountError extends Error {

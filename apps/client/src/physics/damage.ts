@@ -1,7 +1,6 @@
 import type { WheelKey } from './vehicle';
 
 /** Zones: 0 front, 1 rear, 2 left, 3 right, 4 engine, 5 suspension. Values 0 (new) … 1 (wrecked). */
-export const ZONES = ['front', 'rear', 'left', 'right', 'engine', 'suspension'] as const;
 
 /** Mechanical effects are capped so that a race can always be finished. */
 const CAP = {

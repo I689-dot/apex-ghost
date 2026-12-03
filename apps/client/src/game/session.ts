@@ -59,9 +59,9 @@ import { InputSmoother, Keyboard, WHEEL } from '../physics/input';
 import { FUEL, PROXY_GROUPS, Vehicle, trackRubber } from '../physics/vehicle';
 import { CAMERA_MODES, saveSettings, settings } from '../settings';
 import { Hud } from '../ui/hud';
+import { fmtTime } from '../ui/dom';
 import { loadCarModel, loadCartoonData, loadTrackFile, type Progress } from './assets';
 import { buildCartoonTrack } from './cartoonTrack';
-import { CARTOON_TRACKS } from '../config';
 import { AiDriver, BOT_ASSISTS, botPersona, hashSeed } from './ai';
 import { Cinematic, type Entrant } from './cinematic';
 import { TvCameras } from './tvCameras';
@@ -82,7 +82,6 @@ import { COMPOUNDS, compoundForWeather, compoundGrip } from '../physics/tyres';
 import { RacingLineFx } from './racingLineFx';
 import { trafficView, type TrafficCar } from './ai';
 import { RearMirror } from './mirror';
-import { GrassMask } from './grassMask';
 import { TrackLimits, beyondLimitsNow } from './trackLimits';
 import { CAR_LOD, CarVisual, cockpitGlass } from './carVisual';
 import { renderTopLines, renderTopView } from './topView';
@@ -98,13 +97,8 @@ import type { RelativeRow } from '../ui/overlays';
 import type { MapCar } from '../ui/circuitMap';
 import type { Graphics } from './graphics';
 import { Track } from './track';
-import { Forest, type CardTree } from './forest';
 import { RoadWear } from './roadWear';
-import { buildCrowd } from './crowd';
-import { WIND } from './vegetation';
 import { prepareRacingLine } from './racingLinePrep';
-import { GrassShells } from './grassShells';
-import { GRASS_CARS, GrassBlades, type GrassFrame } from './grassBlades';
 import { PerfOverlay } from './perf';
 import { TrackEditor } from './trackEditor';
 import { IS_DEV } from '../config';
@@ -146,8 +140,6 @@ const BUMP_DEDUPE_MS = 500;
 /** Every this many physics steps, cars under the road are put back on it (Vehicle.rescueBelowGround). */
 const RESCUE_STEPS = 12;
 const FCY_MS = RACE_CONTROL.fcyKmh / 3.6;
-/** Maps whose pit lane gets our own surface (pitLane.buildSurface): Zandvoort's model draws it near-white. */
-const PIT_SURFACE_MAPS = new Set(['zandvoort']);
 /** What race control's penalties are for (the drive-through announcements). */
 const PENALTY_TEXT: Record<PenaltyReason, string> = {
   'track-limits': 'track limits',
@@ -258,8 +250,6 @@ export class RaceSession {
   private track!: Track;
   private trackData!: TrackData;
   private env!: Environment;
-  private shells: GrassShells | null = null;
-  private blades: GrassBlades | null = null;
   private windshield = new WindshieldFx();
   /** Sparks and debris from crashes (mine and the cars simulated here). */
   private crashFx = new CrashFx();
@@ -284,7 +274,6 @@ export class RaceSession {
     return this.numbers.get(id) ?? null;
   }
   private standings: Standing[] = [];
-  private finishDeadline: number | null = null;
 
   private running = false;
   private disposed = false;
@@ -487,8 +476,8 @@ export class RaceSession {
     const remoteEntries = racers
       .filter((r) => r.id !== this.me && r.player?.carId && entries.has(r.player.carId))
       .map((r) => ({ id: r.id, entry: entries.get(r.player?.carId as string) as CarEntry }));
-    // a cartoon circuit downloads only its shape (0.3-0.55 MB; cartoonPlan.ts)
-    const trackBytes = CARTOON_TRACKS ? 450_000 : 22_000_000;
+    // the circuit downloads only its shape (0.3-0.55 MB; cartoonPlan.ts)
+    const trackBytes = 450_000;
     const total = trackBytes + myEntry.bytes + remoteEntries.reduce((s, r) => s + r.entry.bytes * REMOTE_LIGHT_SHARE, 0);
     let loaded = 0;
     // downloads after the first step (the forest) keep that step's name on screen
@@ -503,7 +492,7 @@ export class RaceSession {
     const td = this.trackData;
     const [trackRes, myModel, myOutside, ...remoteModels] = await Promise.all([
       // (main-thread work, 0.5-3 s: after its shape file has arrived, while the cars download)
-      CARTOON_TRACKS ? loadCartoonData(td, onBytes).then((shape) => buildCartoonTrack(td, shape)) : Track.load(td, onBytes),
+      loadCartoonData(td, onBytes).then((shape) => buildCartoonTrack(td, shape)),
       loadCarModel(myEntry, onBytes, 1, this.gfx.quality.cockpitDetail),
       withCockpit ? loadCarModel(myEntry, onBytes, 1, false) : Promise.resolve(null),
       // other cars: their lightest level now (~0.5 MB each instead of ~2.3), the others after loading
@@ -519,15 +508,7 @@ export class RaceSession {
     };
     await step(t('Building the world'));
     this.track = trackRes.track;
-    this.track.crispKerbs(this.gfx.renderer);
     this.scene.add(this.track.root);
-    await step(t('Planting the forest'));
-    // the scattered forest, and the map's own trackside trees (flat cards) replanted as the same 3D trees (the
-    // cartoon circuits plant their own low-poly trees)
-    const forest = CARTOON_TRACKS
-      ? null
-      : await Forest.load(this.trackData.forest, offTheRoad(this.trackData, this.track.extractCardTrees()), this.gfx.renderer, onBytes, this.gfx.quality);
-    if (forest) this.track.setForest(forest);
 
     await step(t('Building the circuit physics'));
     this.world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
@@ -537,26 +518,6 @@ export class RaceSession {
     // ray casts only see colliders once the query structure is built: placing the cars on the ground needs it
     this.world.updateSceneQueries();
     this.track.buildSmoothSurfaces(this.world, this.trackData);
-    // blades on the verges near the racing line, kept off the ground under grandstands and buildings; spectators on
-    // the stands (the realistic maps only: the cartoon circuits are flat-coloured and bring their own crowd)
-    if (!CARTOON_TRACKS) {
-      const grassMask = GrassMask.build(this.track.chunks, this.trackData, this.track.groundMaterials);
-      grassMask.publish();
-      this.shells = GrassShells.build(this.track.root, this.track.lawnMaterials, this.trackData, grassMask);
-      if (this.shells) this.scene.add(this.shells.root);
-      const q = this.gfx.quality;
-      if (q.grassBladeRadius > 0) {
-        this.blades = GrassBlades.build(
-          this.trackData,
-          this.track.groundQuery(this.world),
-          { blades: q.grassBlades, perM2: q.grassDensity, band: q.grassBand },
-          grassMask,
-        );
-        if (this.blades) this.scene.add(this.blades.mesh);
-      }
-      const crowd = buildCrowd(this.track.root, this.trackData, this.gfx.quality.crowd);
-      if (crowd) this.scene.add(crowd);
-    }
 
     // weather & environment
     await step(t('Setting up sky and weather'));
@@ -752,7 +713,6 @@ export class RaceSession {
         if (h !== null) return h;
         return gq.cast(x, y + 2.5, z, 0, -1, 0, 6, hit) ? hit.py : y;
       };
-      if (!CARTOON_TRACKS && PIT_SURFACE_MAPS.has(this.trackData.map ?? '')) this.scene.add(this.pit.buildSurface(paintGround, this.wallProbe));
       this.scene.add(this.pit.buildMarkings(paintGround, this.spectator ? null : { slot: this.race.slots[this.me] ?? 0, name: this.names.get(this.me) ?? '' }));
       // a crew in front of every entrant's garage, in the car's colour
       const lane = this.trackData.pitLane;
@@ -1226,7 +1186,6 @@ export class RaceSession {
       case 'standings':
         if (m.raceId !== this.race.raceId) break;
         this.standings = m.list;
-        this.finishDeadline = m.finishDeadline;
         this.hud.setBoard(m.list, this.me, this.names);
         this.updateTiming();
         break;
@@ -1241,7 +1200,7 @@ export class RaceSession {
           }
           if (m.outLap) {
             this.career.lapIncidents = 0;
-            this.flash(t('Out lap {time} (not timed) · timed lap starts now · Tab: timing', { time: fmtLap(m.lapMs) }), 4000);
+            this.flash(t('Out lap {time} (not timed) · timed lap starts now · Tab: timing', { time: fmtTime(m.lapMs) }), 4000);
             break;
           }
           this.lapTimes.push(m.lapMs);
@@ -1261,7 +1220,7 @@ export class RaceSession {
           const sessionBest = this.standings.every((s) => s.id === this.me || s.bestLapMs === null || s.bestLapMs > m.lapMs);
           const tag = !m.valid ? t('  ·  INVALID') : m.best ? (sessionBest ? t('  ·  FASTEST LAP') : t('  ·  personal best')) : '';
           const pen = m.penaltyMs > 0 ? t('  ·  incl. +{s} s penalties', { s: (m.penaltyMs / 1000).toFixed(1) }) : '';
-          this.flash(t('Lap {n}: {time}', { n: m.lap - 1, time: fmtLap(m.lapMs) }) + tag + pen, 3500);
+          this.flash(t('Lap {n}: {time}', { n: m.lap - 1, time: fmtTime(m.lapMs) }) + tag + pen, 3500);
           if (m.valid) this.snd?.chime(m.best ? (sessionBest ? 'session-best' : 'best') : 'lap');
           if (m.valid && m.best) this.radio?.say(sessionBest ? 'fastest_lap' : 'personal_best', 1, { key: 'lap-best', cooldown: 30 });
           this.radioLap();
@@ -1590,14 +1549,9 @@ export class RaceSession {
     const tEnv = performance.now();
     this.env.update(dt, this.weather, viewCam, this.currPos, _carVel, this.gfx.renderer);
     this.crashFx.update(dt);
-    // trees and grass sway: a breeze, stronger under cloud and in rain
-    WIND.time.value += dt;
-    WIND.strength.value = 0.7 + this.weather.clouds * 0.6 + this.weather.rain * 0.9;
     // aerial shots see the whole circuit: distance culling (meant for the cockpit) would leave holes
-    if (this.cinematic?.aerial) {
-      this.track.showAll();
-      this.track.forest?.update(_camPos, this.gfx.quality);
-    } else this.track.updateVisibility(_camPos, this.gfx.quality);
+    if (this.cinematic?.aerial) this.track.showAll();
+    else this.track.updateVisibility(_camPos, this.gfx.quality);
     if (!this.spectator)
       this.windshield.update(
         dt,
@@ -1607,11 +1561,6 @@ export class RaceSession {
         1 - this.env.night * 0.8,
         this.cockpit.lookingForward && !outside && !this.pitCamOn && !this.tvOn,
       );
-    this.shells?.update(_camPos, this.gfx.quality, !!this.cinematic?.aerial);
-    if (this.blades) {
-      this.blades.update(_camPos, this.cinematic?.aerial ? 0 : this.gfx.quality.grassBladeRadius);
-      this.updateGrass(viewCam);
-    }
     this.windshield.setCrack(this.spectator ? 0 : this.damage.zones[0], this.cockpit.lookingForward && !outside && !this.pitCamOn && !this.tvOn);
     this.updateAudio(dt, viewCam);
     this.updateWake();
@@ -3058,53 +3007,6 @@ export class RaceSession {
     for (const r of this.remotes.values()) if (r.bot) apply(r.bot.vehicle, r.visual.object.position, r.vel);
   }
 
-  /**
-   * The blades' wind (the trees' breeze, WIND, in m/s; its direction from the session's seed, slowly veering), the
-   * sun through them, and the cars nearest the camera pushing them aside.
-   */
-  private updateGrass(viewCam: THREE.Camera): void {
-    const f = GRASS_FRAME;
-    const t = WIND.time.value;
-    const speed = 2.2 * WIND.strength.value;
-    const dir = (this.race.seed % 628) / 100 + 0.35 * Math.sin(t / 47);
-    f.time = t;
-    f.windX = Math.cos(dir) * speed;
-    f.windZ = Math.sin(dir) * speed;
-    f.wet = this.weather.wetness;
-    f.sunDir = this.env.sunDir;
-    f.sunLight.copy(this.env.sun.color).multiplyScalar(this.env.sun.intensity * 0.3);
-    f.camera = viewCam;
-    // the cars nearest the camera (mine first): a fast car blows the grass flat, a slow one parts it
-    const cars = f.cars;
-    cars.length = 0;
-    const add = (p: THREE.Vector3, v: THREE.Vector3) => {
-      const d = p.distanceToSquared(_camPos);
-      if (d > 90 * 90) return;
-      const push = Math.min(1, 0.35 + Math.hypot(v.x, v.z) / 40);
-      if (cars.length < GRASS_CARS) {
-        const c = GRASS_CAR_POOL[cars.length];
-        c.x = p.x;
-        c.z = p.z;
-        c.push = push;
-        c.d = d;
-        cars.push(c);
-        return;
-      }
-      let far = 0;
-      for (let i = 1; i < cars.length; i++) if (cars[i].d > cars[far].d) far = i;
-      if (cars[far].d > d) {
-        const o = cars[far];
-        o.x = p.x;
-        o.z = p.z;
-        o.push = push;
-        o.d = d;
-      }
-    };
-    if (!this.spectator) add(this.currPos, _carVel);
-    for (const r of this.remotes.values()) if (r.visual.object.visible) add(r.visual.object.position, r.vel);
-    this.blades?.frame(f);
-  }
-
   /** Load the ghost car's model the first time there is a best lap to show (not part of the loading screen). */
   private ensureGhostVisual(): void {
     if (this.ghostVisual || this.ghostLoading || !settings.ghost) return;
@@ -3216,11 +3118,8 @@ export class RaceSession {
         const dy = by - ay;
         const dz = bz - az;
         const d = Math.hypot(dx, dy, dz) || 1;
-        // the last metres are the road itself (a hit there is the target, not an obstacle); trees are not in the
-        // collision world, the forest answers for them
-        const hit = cast(ax, ay, az, dx / d, dy / d, dz / d, Math.max(0, d - 3));
-        if (hit !== null) return hit;
-        return this.track.forest?.blocks(ax, ay, az, bx, by, bz) ? d / 2 : null;
+        // the last metres are the road itself (a hit there is the target, not an obstacle)
+        return cast(ax, ay, az, dx / d, dy / d, dz / d, Math.max(0, d - 3));
       },
       (x, z, fromY) => {
         const hit = cast(x, fromY, z, 0, -1, 0, 600);
@@ -3686,7 +3585,6 @@ export class RaceSession {
       if (m.isMesh && m.geometry && !m.geometry.userData.shared) m.geometry.dispose();
     });
     this.crews?.dispose();
-    this.blades?.dispose();
     this.world?.free();
     this.events?.free();
   }
@@ -3697,17 +3595,6 @@ const REMOTE_LIGHT_SHARE = 0.081;
 
 const SUSP = new Float32Array(4);
 const STOP_POSE = { wheelOut: new Float32Array(4), lift: 0 };
-const GRASS_CAR_POOL = Array.from({ length: GRASS_CARS }, () => ({ x: 0, z: 0, push: 0, d: 0 }));
-const GRASS_FRAME: GrassFrame = {
-  time: 0,
-  windX: 0,
-  windZ: 0,
-  wet: 0,
-  sunDir: new THREE.Vector3(),
-  sunLight: new THREE.Color(),
-  camera: new THREE.PerspectiveCamera(),
-  cars: [],
-};
 const SC_PT = { x: 0, y: 0, z: 0, yaw: 0 };
 
 function safeFlag(key: string): boolean {
@@ -3731,12 +3618,6 @@ function lateralAt(t: TrackData, i: number, x: number, z: number): number {
 function fmtClock(ms: number): string {
   const t = Math.max(0, Math.ceil(ms / 1000));
   return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
-}
-
-function fmtLap(ms: number): string {
-  const m = Math.floor(ms / 60000);
-  const s = (ms - m * 60000) / 1000;
-  return `${m}:${s.toFixed(3).padStart(6, '0')}`;
 }
 
 /** Copy a vehicle's state into a network sample. Returns the flags (without reset/smoke). */
@@ -3802,33 +3683,4 @@ function zoneDir(zone: number, out: THREE.Vector3): THREE.Vector3 {
 /** Resolves after the browser has painted a frame (a progress label set before it is on screen). */
 function nextPaint(): Promise<void> {
   return new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
-}
-
-/**
- * Trees from the model's cards that would stand on the road or the pit lane (a mis-read card, a model's stray
- * strip): dropped. A grid of the lap line's points (10 m cells) keeps it quick for thousands of trees.
- */
-function offTheRoad(td: TrackData, trees: CardTree[]): CardTree[] {
-  const cl = td.centerline;
-  const n = cl.length / 3;
-  const grid = new Map<string, number[]>();
-  const add = (x: number, z: number, r: number) => {
-    const k = `${Math.floor(x / 10)},${Math.floor(z / 10)}`;
-    const a = grid.get(k);
-    if (a) a.push(x, z, r);
-    else grid.set(k, [x, z, r]);
-  };
-  for (let i = 0; i < n; i++) add(cl[i * 3], cl[i * 3 + 2], Math.max(td.widthL[i], td.widthR[i]) + 3);
-  for (const p of td.pitLane?.points ?? []) add(p[0], p[2], 7);
-  return trees.filter((t) => {
-    const cx = Math.floor(t.x / 10);
-    const cz = Math.floor(t.z / 10);
-    for (let dx = -2; dx <= 2; dx++)
-      for (let dz = -2; dz <= 2; dz++) {
-        const a = grid.get(`${cx + dx},${cz + dz}`);
-        if (!a) continue;
-        for (let k = 0; k < a.length; k += 3) if ((a[k] - t.x) ** 2 + (a[k + 1] - t.z) ** 2 < a[k + 2] * a[k + 2]) return false;
-      }
-    return true;
-  });
 }

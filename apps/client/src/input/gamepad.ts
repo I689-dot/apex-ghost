@@ -4,6 +4,7 @@ import { PAD } from '../physics/keyboardDriver';
 import { toast } from '../ui/dom';
 import { t } from '../i18n';
 import { isPlausiblePad, readPad, type VirtualPad } from './padMap';
+import { dispatchKey, pressAction } from './actionKeys';
 
 /**
  * Game controller support (Gamepad API, "standard" mapping: Xbox, PlayStation, Switch Pro and most USB pads).
@@ -44,17 +45,14 @@ let mode: 'drive' | 'menu' = 'menu';
 let held = new Set<ControlAction>();
 let navDir = '';
 let navNext = 0;
-let connected = false;
 
 export function initGamepad(): void {
   if (typeof navigator.getGamepads !== 'function') return;
   window.addEventListener('gamepadconnected', (e) => {
     if (!isPlausiblePad(e.gamepad)) return; // e.g. a keyboard's media-key interface
-    connected = true;
     toast(t('Controller connected: {name}', { name: shortName(e.gamepad.id) }));
   });
   window.addEventListener('gamepaddisconnected', () => {
-    connected = !!activePad();
     release();
     toast(t('Controller disconnected'));
   });
@@ -64,10 +62,6 @@ export function initGamepad(): void {
 }
 
 /** True while a controller is plugged in (and has been touched once, as browsers require). */
-export function controllerConnected(): boolean {
-  return connected;
-}
-
 /** A short jolt, 0…1, e.g. on a wall hit. */
 export function rumble(strength: number): void {
   const pad = activePad();
@@ -127,7 +121,6 @@ function loop(): void {
     if (padInput.active) release();
     return;
   }
-  connected = true;
   const pad = readPad(raw);
   const now = pad.buttons.map((b) => b.pressed);
   const pressed = (i: number) => !!now[i] && !prev[i];
@@ -369,24 +362,12 @@ function activate(): void {
 
 /* ------------------------------------------------------------- helpers --- */
 
-const KEY_NAMES: Record<string, string> = { Escape: 'Escape', Tab: 'Tab', Space: ' ', Enter: 'Enter' };
-
-function dispatchKey(code: string, key: string, down: boolean): void {
-  window.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code, key, bubbles: true, cancelable: true }));
-}
-
 function tapKey(code: string, key: string): void {
   dispatchKey(code, key, true);
   dispatchKey(code, key, false);
 }
 
 /** Presses or releases the first key bound to an action. */
-function pressAction(action: ControlAction, down: boolean): void {
-  const code = settings.bindings[action][0];
-  if (!code) return;
-  dispatchKey(code, KEY_NAMES[code] ?? code.replace(/^Key/, '').toLowerCase(), down);
-}
-
 function tapAction(action: ControlAction): void {
   pressAction(action, true);
   pressAction(action, false);
