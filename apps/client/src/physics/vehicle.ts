@@ -431,6 +431,8 @@ export interface VehicleTelemetry {
 const tmpF = new Float64Array(2);
 /** Unsprung-mass sub-steps per physics step (CHASSIS.unsprungKg: the wheel on its tyre rings at ~13 Hz). */
 const WHEEL_SUB = 4;
+/** Scratch velocity for holding a stopped car (no allocation in the physics step). */
+const HOLD = { x: 0, y: 0, z: 0 };
 /** Where the tyre's footprint is sampled along the car (m from the wheel centre): the enveloping in step(). */
 const ENVELOPE_X = [-0.18, -0.09, 0.09, 0.18];
 
@@ -491,6 +493,8 @@ export class Vehicle {
   airDensity = RHO;
   assists: Assists;
   frozen = false;
+  /** Stopped with nothing pressed: held where it stands (step()). */
+  private held = false;
   readonly telemetry: VehicleTelemetry = {
     speed: 0,
     forwardSpeed: 0,
@@ -776,6 +780,7 @@ export class Vehicle {
 
   place(x: number, y: number, z: number, yaw: number): void {
     const h = yaw / 2;
+    this.held = true;
     // On the ground under (x, z) when it can be found (grid slots, resets): dropped from a few centimetres the
     // car landed and bounced on its springs in front of everyone during the countdown.
     const gh = this.ground.cast(x, y + 1.2, z, 0, -1, 0, 3, this.hit);
@@ -1306,9 +1311,19 @@ export class Vehicle {
       true,
     );
 
-    // parking brake when stopped with nothing pressed keeps the car from creeping on slopes
-    if (speed < 0.25 && throttleIn < 0.02 && contacts >= 3) {
-      body.setLinvel({ x: v.x * 0.9, y: v.y, z: v.z * 0.9 }, true);
+    // held when stopped with nothing pressed: only the motion along the car's up axis is kept (the springs). Taking
+    // 10 % of the speed away each step let gravity win on any slope: tools/sim/standstill.ts measured a parked car
+    // creeping 5-48 cm in 8 s at 19 of 20 places at Spa, and rolling 19 m down the steepest. Latched: once held (or
+    // just placed) it stays held until the throttle or a real speed lets it go (set down at Raidillon, 17 %, a car
+    // gathered 0.25 m/s before its wheels had all touched, was never held and rolled away at 24 km/h)
+    if (throttleIn >= 0.02 || speed > 1.5) this.held = false;
+    else if (speed < 0.25 && contacts >= 3) this.held = true;
+    if (this.held && contacts >= 2) {
+      const along = v.x * this.ux + v.y * this.uy + v.z * this.uz;
+      HOLD.x = this.ux * along;
+      HOLD.y = this.uy * along;
+      HOLD.z = this.uz * along;
+      body.setLinvel(HOLD, true);
     }
   }
 
