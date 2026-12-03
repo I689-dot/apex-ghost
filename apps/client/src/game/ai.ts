@@ -1,4 +1,4 @@
-import { nearestCenterlineIndex, progressAt, wrapDelta, type CarSpecs, type TrackData } from '@apex/shared';
+import { hashSeed, nearestCenterlineIndex, progressAt, wrapDelta, type CarSpecs, type TrackData } from '@apex/shared';
 import type { Controls } from '../physics/input';
 import type { Vehicle } from '../physics/vehicle';
 import { laneGeometry } from './pitLane';
@@ -325,12 +325,8 @@ export function botPersona(seed: number): BotPersona {
   };
 }
 
-/** A string's hash (FNV-1a): a bot's persona seed from its id. */
-export function hashSeed(s: string): number {
-  let h = 0x811c9dc5;
-  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193);
-  return h >>> 0;
-}
+/** A string's hash (FNV-1a): a bot's persona seed from its id (shared/prng.ts; still reached through this module). */
+export { hashSeed };
 
 /** What the speed profile needs to know about the car. */
 export interface CarLimits {

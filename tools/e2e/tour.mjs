@@ -2,9 +2,10 @@
 /**
  * Visual check of a whole layout: starts a session on it, hides the UI and takes driver's-eye frames along the lap
  * line every --step metres (plus a few high shots looking down), to spot holes, missing textures or wrong scale.
- * Frames go to tools/e2e/out/tour-<track>-<s>.png.
+ * Frames go to tools/e2e/out/tour-<track>-<s>.png. --top <m>: instead, straight down from that height over each
+ * spot, the lap running up the frame (lines, kerbs, colours and the ground's shape at a glance: tour-<track>-<s>-top.png).
  *
- *   node tools/e2e/tour.mjs --track zandvoort [--url http://127.0.0.1:5173] [--step 300 | --at 1500,2700] [--aerial]
+ *   [CHROME=/path/to/chrome] node tools/e2e/tour.mjs --track zandvoort [--url http://127.0.0.1:5173] [--step 300 | --at 1500,2700] [--aerial]
  */
 import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
@@ -21,8 +22,9 @@ const TRACK = opt('track', '');
 const STEP = Number(opt('step', '300'));
 const AERIAL = args.includes('--aerial');
 const AT = opt('at', '');
+const TOP = Number(opt('top', '0'));
 
-const browser = await chromium.launch({ args: ['--use-angle=gl', '--enable-gpu', '--ignore-gpu-blocklist'] });
+const browser = await chromium.launch({ executablePath: process.env.CHROME || undefined, args: ['--use-angle=gl', '--enable-gpu', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
 page.on('pageerror', (e) => console.log('pageerror', String(e)));
 await page.addInitScript(() => {
@@ -75,6 +77,30 @@ const place = (s, h, back, ahead, fov) =>
     [s, h, back, ahead, fov],
   );
 const spots = AT ? AT.split(',').map(Number) : Array.from({ length: Math.ceil(L / STEP) }, (_, k) => k * STEP);
+if (TOP > 0) {
+  for (const s of spots) {
+    await page.evaluate(
+      ([s, h]) => {
+        const { session, gfx, THREE } = window.__apex;
+        const a = { x: 0, y: 0, z: 0, yaw: 0 };
+        session.track.pointAt(s, a);
+        const cam = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 1, 9000);
+        cam.position.set(a.x, a.y + h, a.z);
+        // the lap's direction up the frame
+        cam.up.set(Math.sin(a.yaw), 0, Math.cos(a.yaw));
+        cam.lookAt(a.x, a.y, a.z);
+        gfx.setCamera(cam);
+        session.track.updateVisibility(cam.position, session.gfx.quality);
+      },
+      [s, TOP],
+    );
+    await page.waitForTimeout(900);
+    await page.screenshot({ path: path.join(out, `tour-${id}-${String(Math.round(s)).padStart(5, '0')}-top.png`) });
+  }
+  console.log(`  ${spots.length} top views on ${id} (${Math.round(L)} m) → ${out}/tour-${id}-*-top.png`);
+  await browser.close();
+  process.exit(0);
+}
 for (const s of spots) {
   await place(s, 1.4, 0, 60, 70);
   await page.waitForTimeout(900);

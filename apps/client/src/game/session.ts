@@ -59,7 +59,7 @@ import { InputSmoother, Keyboard, WHEEL } from '../physics/input';
 import { FUEL, PROXY_GROUPS, Vehicle, trackRubber } from '../physics/vehicle';
 import { CAMERA_MODES, saveSettings, settings } from '../settings';
 import { Hud } from '../ui/hud';
-import { loadCarModel, loadTrackFile, type Progress } from './assets';
+import { loadCarModel, loadCartoonData, loadTrackFile, type Progress } from './assets';
 import { buildCartoonTrack } from './cartoonTrack';
 import { CARTOON_TRACKS } from '../config';
 import { AiDriver, BOT_ASSISTS, botPersona, hashSeed } from './ai';
@@ -487,8 +487,8 @@ export class RaceSession {
     const remoteEntries = racers
       .filter((r) => r.id !== this.me && r.player?.carId && entries.has(r.player.carId))
       .map((r) => ({ id: r.id, entry: entries.get(r.player?.carId as string) as CarEntry }));
-    // the cartoon circuits are built here, nothing to download (cartoonPlan.ts)
-    const trackBytes = CARTOON_TRACKS ? 0 : 22_000_000;
+    // a cartoon circuit downloads only its shape (0.3-0.55 MB; cartoonPlan.ts)
+    const trackBytes = CARTOON_TRACKS ? 450_000 : 22_000_000;
     const total = trackBytes + myEntry.bytes + remoteEntries.reduce((s, r) => s + r.entry.bytes * REMOTE_LIGHT_SHARE, 0);
     let loaded = 0;
     // downloads after the first step (the forest) keep that step's name on screen
@@ -502,8 +502,8 @@ export class RaceSession {
     const withCockpit = this.gfx.quality.cockpitDetail && !!myEntry.cockpit;
     const td = this.trackData;
     const [trackRes, myModel, myOutside, ...remoteModels] = await Promise.all([
-      // the cartoon build is main-thread work (0.3-1.5 s): it starts once the car downloads are on their way
-      CARTOON_TRACKS ? new Promise<ReturnType<typeof buildCartoonTrack>>((ok) => setTimeout(() => ok(buildCartoonTrack(td)), 0)) : Track.load(td, onBytes),
+      // (main-thread work, 0.5-3 s: after its shape file has arrived, while the cars download)
+      CARTOON_TRACKS ? loadCartoonData(td, onBytes).then((shape) => buildCartoonTrack(td, shape)) : Track.load(td, onBytes),
       loadCarModel(myEntry, onBytes, 1, this.gfx.quality.cockpitDetail),
       withCockpit ? loadCarModel(myEntry, onBytes, 1, false) : Promise.resolve(null),
       // other cars: their lightest level now (~0.5 MB each instead of ~2.3), the others after loading

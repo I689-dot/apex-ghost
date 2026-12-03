@@ -8,10 +8,12 @@
  */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import type { TrackData } from '@apex/shared';
+import { mulberry32, type TrackData } from '@apex/shared';
 import type { CollisionMesh } from './assets';
 import { Track } from './track';
-import { PALETTE, planCartoon, type CartoonPlan, type PlanMesh } from './cartoonPlan';
+import type { CartoonData } from './cartoonData';
+import { PALETTE, shade, type PlanMesh } from './cartoonMesh';
+import { planCartoon, type CartoonPlan } from './cartoonPlan';
 
 /** Draw distances (m) of the cartoon props, whatever the quality (they cost little), and their tile size (m). */
 const RANGE = { trees: 1100, tyres: 420, boards: 650, stands: 1800, garage: 1800 } as const;
@@ -210,9 +212,9 @@ function tyreModel(): THREE.BufferGeometry {
 
 /* ------------------------------------------------------------------------------------------------- build --- */
 
-/** The cartoon circuit for a layout, as Track.load gives the realistic ones: the track and its collision. */
-export function buildCartoonTrack(data: TrackData): { track: Track; collision: CollisionMesh[] } {
-  const plan = planCartoon(data);
+/** The cartoon circuit for a layout (with its realistic map's shape when it has one): the track and its collision. */
+export function buildCartoonTrack(data: TrackData, shape: CartoonData | null): { track: Track; collision: CollisionMesh[] } {
+  const plan = planCartoon(data, shape);
   const t = new Track(data);
   t.root.name = 'track_cartoon';
   const L = plan.layers;
@@ -220,8 +222,8 @@ export function buildCartoonTrack(data: TrackData): { track: Track; collision: C
   // ground, roads and paint: one group, never culled, receiving shadows
   const roadMat = layered(new THREE.MeshStandardMaterial({ name: 'asph_cartoon', vertexColors: true, roughness: 0.9, metalness: 0 }), 4);
   const pitMat = layered(new THREE.MeshStandardMaterial({ name: 'pits_cartoon', vertexColors: true, roughness: 0.9, metalness: 0 }), 3);
-  t.roadMaterials.push({ mat: roadMat, color: roadMat.color.clone(), roughness: roadMat.roughness });
-  t.roadMaterials.push({ mat: pitMat, color: pitMat.color.clone(), roughness: pitMat.roughness });
+  const apronMat = layered(new THREE.MeshStandardMaterial({ name: 'asph_apron_cartoon', vertexColors: true, roughness: 0.92, metalness: 0 }), 2);
+  for (const m of [roadMat, pitMat, apronMat]) t.roadMaterials.push({ mat: m, color: m.color.clone(), roughness: m.roughness });
   const ground = new THREE.Group();
   ground.name = 'cartoon_ground';
   const layer = (m: PlanMesh, mat: THREE.Material, name: string) => {
@@ -232,7 +234,12 @@ export function buildCartoonTrack(data: TrackData): { track: Track; collision: C
   };
   layer(L.terrain, lambert('grass_cartoon'), 'terrain');
   layer(L.shoulder, layered(lambert('grass_verge_cartoon'), 1), 'shoulder');
-  layer(L.gravel, layered(lambert('gravel_cartoon'), 2), 'gravel');
+  const gravelMat = layered(lambert('gravel_cartoon'), 2);
+  layer(L.gravel, gravelMat, 'gravel');
+  // the real map's other roads, run-offs, paddocks, gravel traps and sand
+  layer(L.patchAsphalt, apronMat, 'patch_asphalt');
+  layer(L.patchGravel, gravelMat, 'patch_gravel');
+  layer(L.patchSand, layered(lambert('sand_cartoon'), 2), 'patch_sand');
   layer(L.pit, pitMat, 'pit');
   layer(L.road, roadMat, 'road');
   layer(L.kerb, layered(lambert('curb_cartoon'), 6), 'kerb');
@@ -247,7 +254,7 @@ export function buildCartoonTrack(data: TrackData): { track: Track; collision: C
   const farLayer = (m: PlanMesh, mat: THREE.Material) => {
     if (m.indices.length) far.add(new THREE.Mesh(geometryOf(m), mat));
   };
-  farLayer(L.ground, lambert('grass_far_cartoon'));
+  farLayer(L.island, lambert('grass_far_cartoon'));
   farLayer(L.cliff, lambert('rock_cartoon', { flatShading: true }));
   addMountains(far, plan);
   addBalloons(far, plan);
@@ -266,6 +273,15 @@ export function buildCartoonTrack(data: TrackData): { track: Track; collision: C
     t.chunks.push({ object: g, kind: 'scenery', center: bs.center.clone(), radius: bs.radius, range: RANGE.garage });
   }
 
+  // the real map's buildings and structures
+  if (L.buildings.indices.length) {
+    const g = new THREE.Mesh(geometryOf(L.buildings), props);
+    g.name = 'buildings';
+    const bs = g.geometry.boundingSphere as THREE.Sphere;
+    t.root.add(g);
+    t.chunks.push({ object: g, kind: 'scenery', center: bs.center.clone(), radius: bs.radius, range: RANGE.garage });
+  }
+
   // grandstands: stepped rows, spectators, a back wall and a light blue roof
   for (const s of plan.stands) {
     const b = new Boxes();
@@ -273,14 +289,14 @@ export function buildCartoonTrack(data: TrackData): { track: Track; collision: C
     const rows = 6;
     const depth = 13;
     const seat = [PALETTE.doors[1], PALETTE.wall, PALETTE.doors[2], PALETTE.doors[0]][Math.floor(Math.abs(s.x * 7 + s.z * 3)) % 4];
-    const r = mulberry(Math.floor(Math.abs(s.x * 13 + s.z * 17)));
+    const r = mulberry32(Math.floor(Math.abs(s.x * 13 + s.z * 17)));
     for (let k = 0; k < rows; k++) {
       // row k: from the front (towards the track) back, each a step higher
       const w = depth / 2 - (k + 0.5) * (depth / rows);
       const x = s.x + s.tx * w;
       const z = s.z + s.tz * w;
       const h = 0.6 + k * 0.85;
-      b.box(x, s.y, z, yaw, s.length, depth / rows, h, k % 2 ? seat : shadeOf(seat, 0.85));
+      b.box(x, s.y, z, yaw, s.length, depth / rows, h, k % 2 ? seat : shade(seat, 0.85));
       // spectators: little coloured blocks on the step
       for (let u = -s.length / 2 + 0.6; u < s.length / 2 - 0.6; u += 0.75) {
         if (r() < 0.35) continue;
@@ -295,7 +311,7 @@ export function buildCartoonTrack(data: TrackData): { track: Track; collision: C
     for (const u of [-s.length / 2, -s.length / 6, s.length / 6, s.length / 2])
       b.box(s.x + s.tx * backW + s.ax * u, s.y, s.z + s.tz * backW + s.az * u, yaw, 0.4, 0.4, top + 4.6, PALETTE.barrierDark);
     const roofW = 1.5;
-    b.box(s.x + s.tx * roofW, s.y + top + 4.4, s.z + s.tz * roofW, yaw, s.length + 2, depth + 3.5, 0.35, [0.66, 0.78, 0.86]);
+    b.box(s.x + s.tx * roofW, s.y + top + 4.4, s.z + s.tz * roofW, yaw, s.length + 2, depth + 3.5, 0.35, PALETTE.standRoof);
     const mesh = b.build(props);
     if (!mesh) continue;
     mesh.name = 'stand';
@@ -436,20 +452,6 @@ const CROWD: readonly (readonly number[])[] = [
   [0.95, 0.5, 0.15],
   [0.55, 0.3, 0.7],
 ];
-
-function shadeOf(c: readonly number[], f: number): number[] {
-  return [c[0] * f, c[1] * f, c[2] * f];
-}
-
-function mulberry(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 /** Low-poly peaks: grey rock with a snow cap. */
 function addMountains(parent: THREE.Object3D, plan: CartoonPlan): void {

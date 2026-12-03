@@ -27,3 +27,10 @@ export function hashString(s: string): number {
   }
   return h >>> 0;
 }
+
+/** A string's hash (FNV-1a), for seeds: a bot's persona from its id, a cartoon circuit's placements from its layout. */
+export function hashSeed(s: string): number {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193);
+  return h >>> 0;
+}

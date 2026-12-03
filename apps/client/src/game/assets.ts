@@ -5,6 +5,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import type { CarEntry, CarsFile, Surface, TrackData } from '@apex/shared';
 import { ASSET_BASE } from '../config';
 import { assetFetch } from '../mobile/assetCache';
+import { decodeCartoonData, type CartoonData, type CartoonDataFile } from './cartoonData';
 
 export type Progress = (loaded: number, total: number, label: string) => void;
 
@@ -136,6 +137,20 @@ export async function loadTrackFile(trackId?: string): Promise<TrackData> {
       turns: d.turns ?? entry?.turns ?? null,
       map: entry?.map ?? 'nurburgring',
     })),
+  );
+}
+
+const shapes = new Map<string, Promise<CartoonData | null>>();
+/**
+ * A layout's cartoon shape (assets/cartoon/<id>.json, cartoonData.ts), or null when it has none (the circuit is
+ * then planned from the layout alone) or the file is for another version of the layout.
+ */
+export function loadCartoonData(track: TrackData, onBytes: (n: number) => void = () => {}): Promise<CartoonData | null> {
+  return cached(shapes, track.id, () =>
+    fetchWithProgress(`assets/cartoon/${track.id}.json`, onBytes).then(
+      (buf) => decodeCartoonData(track, JSON.parse(new TextDecoder().decode(buf)) as CartoonDataFile),
+      () => null,
+    ),
   );
 }
 

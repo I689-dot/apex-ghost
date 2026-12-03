@@ -1,16 +1,17 @@
 /**
- * The website's cartoon circuits (apps/client/src/game/cartoonPlan.ts) planned in Node: for every layout (or
+ * The website's cartoon circuits (apps/client/src/game/cartoonPlan.ts) planned in Node, with their shape files: for every layout (or
  * --track <id>) how long the plan takes, its triangles and props, and its collision written as an .apxc file in
  * tools/sim/out, so the bots can be checked on exactly what the browser builds:
  *
  *   pnpm tsx tools/sim/cartoon.ts [--track zandvoort]
  *   pnpm tsx tools/sim/ailap.ts --track zandvoort --collision tools/sim/out/cartoon_zandvoort.apxc
  */
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { TrackData } from '../../packages/shared/src/index.ts';
 import { planCartoon } from '../../apps/client/src/game/cartoonPlan.ts';
+import { decodeCartoonData, type CartoonDataFile } from '../../apps/client/src/game/cartoonData.ts';
 import { loadTrack, trackArg } from './trackfile.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -22,8 +23,11 @@ const ids = only ? [only] : (JSON.parse(readFileSync(path.join(pub, 'tracks.json
 
 for (const id of ids) {
   const { track } = loadTrack(id) as { track: TrackData };
+  // its shape file (tools/asset-pipeline/cartoon_extract.ts), as the browser loads it
+  const shapeFile = path.join(pub, 'cartoon', `${id}.json`);
+  const shape = existsSync(shapeFile) ? decodeCartoonData(track, JSON.parse(readFileSync(shapeFile, 'utf8')) as CartoonDataFile) : null;
   const t0 = performance.now();
-  const plan = planCartoon(track);
+  const plan = planCartoon(track, shape);
   const ms = performance.now() - t0;
   const tris = Object.entries(plan.layers)
     .map(([k, m]) => `${k} ${(m.indices.length / 3 / 1000).toFixed(1)}k`)
@@ -53,7 +57,7 @@ for (const id of ids) {
   const file = path.join(out, `cartoon_${id}.apxc`);
   writeFileSync(file, buf);
   const colTris = plan.collision.map((c) => `${c.surface} ${(c.indices.length / 3 / 1000).toFixed(1)}k`).join(', ');
-  console.log(`${id}: planned in ${ms.toFixed(0)} ms`);
+  console.log(`${id}: planned in ${ms.toFixed(0)} ms (${shape ? "with its map's shape" : 'from the layout alone'})`);
   console.log(`  render: ${tris}`);
   console.log(`  collision: ${colTris} → ${path.relative(process.cwd(), file)}`);
   console.log(
