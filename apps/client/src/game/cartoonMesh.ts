@@ -44,42 +44,6 @@ export class MeshBuilder {
     else this.quad(a, b, d, e);
   }
 
-  /**
-   * Eases the outline of the mesh (the vertices on edges only one triangle uses) towards its neighbours along it, in
-   * x and z: a shape traced on a grid loses its staircase.
-   */
-  relaxOutline(iterations: number, factor: number): void {
-    const count = new Map<number, number>();
-    const key = (a: number, b: number) => (a < b ? a * 4194304 + b : b * 4194304 + a);
-    for (let t = 0; t < this.idx.length; t += 3)
-      for (let e = 0; e < 3; e++) {
-        const k = key(this.idx[t + e], this.idx[t + ((e + 1) % 3)]);
-        count.set(k, (count.get(k) ?? 0) + 1);
-      }
-    const nb = new Map<number, number[]>();
-    for (const [k, c] of count) {
-      if (c !== 1) continue;
-      const a = Math.floor(k / 4194304);
-      const b = k % 4194304;
-      (nb.get(a) ?? nb.set(a, []).get(a))?.push(b);
-      (nb.get(b) ?? nb.set(b, []).get(b))?.push(a);
-    }
-    const p = this.pos;
-    for (let it = 0; it < iterations; it++) {
-      const next = new Map<number, [number, number]>();
-      for (const [v, ns] of nb) {
-        if (ns.length !== 2) continue;
-        const mx = (p[ns[0] * 3] + p[ns[1] * 3]) / 2;
-        const mz = (p[ns[0] * 3 + 2] + p[ns[1] * 3 + 2]) / 2;
-        next.set(v, [p[v * 3] + (mx - p[v * 3]) * factor, p[v * 3 + 2] + (mz - p[v * 3 + 2]) * factor]);
-      }
-      for (const [v, [x, z]] of next) {
-        p[v * 3] = x;
-        p[v * 3 + 2] = z;
-      }
-    }
-  }
-
   /** Vertices so far (the next one's index). */
   get count(): number {
     return this.pos.length / 3;
@@ -108,16 +72,17 @@ export const shade = (c: readonly number[], f: number): RGB => [c[0] * f, c[1] *
 export const PALETTE = {
   asphalt: hex(0x3a3d43),
   asphaltLight: hex(0x44474e),
-  /** Other roads, run-offs and paddocks: a touch lighter than the lap. */
-  apron: hex(0x4d5058),
-  pit: hex(0x463f55),
+  /** The asphalt band past the lap's dark road. */
+  runoff: hex(0x6f7279),
+  /** Other roads, run-offs and paddocks: light grey, as the cartoon Spa's run-offs and old road. */
+  apron: hex(0x8b8e94),
+  pit: hex(0x4f5259),
   line: hex(0xf1f1ee),
   chequer: hex(0x202226),
   kerbRed: hex(0xd8392d),
   kerbWhite: hex(0xf3f3f0),
-  grassDark: hex(0x4c8228),
-  grassLight: hex(0x67a338),
-  verge: hex(0x5f9b34),
+  kerbYellow: hex(0xf2c230),
+  verge: hex(0x6aa83a),
   far: hex(0x497c27),
   gravel: hex(0xa3906a),
   gravelDark: hex(0x8e7c5a),
@@ -137,6 +102,16 @@ export const PALETTE = {
   walls: [hex(0xf2f1ec), hex(0xe9e1cf), hex(0xd8dde3), hex(0xcfe0ea), hex(0xf0dccb)],
   roofs: [hex(0xc9673a), hex(0x8f99a6), hex(0xa8c7dc), hex(0x5d6b7a), hex(0xb5523b)],
 } as const;
+
+/** What differs between circuits: Spa's kerbs are red and yellow (as the cartoon Spa the user pointed to). */
+export interface CircuitStyle {
+  kerb: readonly [RGB, RGB];
+}
+
+export function styleOf(layoutId: string): CircuitStyle {
+  if (layoutId.startsWith('spa')) return { kerb: [PALETTE.kerbRed, PALETTE.kerbYellow] };
+  return { kerb: [PALETTE.kerbRed, PALETTE.kerbWhite] };
+}
 
 /* -------------------------------------------------------------------------------------------------- numbers --- */
 

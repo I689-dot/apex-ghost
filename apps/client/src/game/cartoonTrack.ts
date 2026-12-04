@@ -16,8 +16,27 @@ import { PALETTE, shade, type PlanMesh } from './cartoonMesh';
 import { planCartoon, type CartoonPlan } from './cartoonPlan';
 
 /** Draw distances (m) of the cartoon props, whatever the quality (they cost little), and their tile size (m). */
-const RANGE = { trees: 1100, tyres: 420, boards: 650, stands: 1800, garage: 1800 } as const;
+const RANGE = { trees: 1100, tyres: 420, boards: 650, stands: 1800, garage: 1800, fence: 700 } as const;
 const TILE_M = 450;
+/** Mown stripes: each band's width (m), how much lighter / darker (fraction), gone between these distances (m). */
+const STRIPE_M = 3.5;
+const STRIPE_CONTRAST = 0.16;
+const STRIPE_FADE_M = [55, 85] as const;
+/** The catch fence over the barriers: its height (m), the chain-link texture's tile (m), a post every (m). */
+const FENCE_H_M = 2.6;
+const FENCE_TILE_M = 1.3;
+const FENCE_POST_M = 4;
+/** The kit's braking boards are 0.7 m: scaled to read from a car at speed. */
+const BRAKE_BOARD_SCALE = 2.4;
+/** The kit's large grandstand: its length (m) along x; it faces +z. */
+const KIT_STAND_M = 16.1;
+
+/** The oval reference model's props (tools: assets/cartoon/kit.glb, built from RESOURCES/WEBSITE-ONLY; no branded
+ *  parts), by name, each one geometry in metres standing on y = 0, and the chain-link texture of its fences. */
+export interface CartoonKit {
+  props: Map<string, { geometry: THREE.BufferGeometry; material: THREE.Material }>;
+  fence: THREE.Texture;
+}
 
 /* ---------------------------------------------------------------------------------------------- helpers --- */
 
@@ -136,6 +155,26 @@ function tiled(
   return out;
 }
 
+/** Mown stripes along the roads, by the vertex's distance from the asphalt edge (attribute edgeDist): soft-edged
+ *  bands (a stripe narrower than a pixel blends into the mean colour instead of shimmering), faded out far off. */
+function mown<M extends THREE.MeshLambertMaterial>(m: M): M {
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float edgeDist;\nvarying float vEdgeDist;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvEdgeDist = edgeDist;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vEdgeDist;').replace(
+      '#include <color_fragment>',
+      `#include <color_fragment>
+      float mowU = vEdgeDist / ${(STRIPE_M * 2).toFixed(1)};
+      float mowAa = fwidth(mowU) * 2.0 + 0.002;
+      float mowBand = smoothstep(0.5 - mowAa, 0.5 + mowAa, abs(fract(mowU) - 0.5) * 2.0);
+      float mowFade = 1.0 - smoothstep(${STRIPE_FADE_M[0].toFixed(1)}, ${STRIPE_FADE_M[1].toFixed(1)}, vEdgeDist);
+      diffuseColor.rgb *= 1.0 + (mowBand - 0.5) * ${STRIPE_CONTRAST.toFixed(2)} * mowFade;`,
+    );
+  };
+  return m;
+}
+
 /** A board's picture: chevrons for the corners, the game's own name on the others (no real brands). */
 function boardTexture(kind: number): THREE.Texture {
   const cv = document.createElement('canvas');
@@ -176,16 +215,18 @@ function boardTexture(kind: number): THREE.Texture {
 
 /* ------------------------------------------------------------------------------------------------ models --- */
 
-/** The three tree kinds, 1 m tall, base at the origin: a two-tier pine, a round tree, a narrow poplar. */
+/** The three tree kinds, 1 m tall, base at the origin: a four-tier fir, a round tree, a narrow poplar. */
 function treeModels(): THREE.BufferGeometry[] {
   const trunk = [0.42, 0.29, 0.2]; // bark brown
-  const leaves = [0.27, 0.52, 0.2];
+  // a tall fir in four tiers, dark green, as the cartoon Spa's forest
+  const fir = [0.13, 0.36, 0.22];
   const pine = mergeGeometries([
-    painted(new THREE.CylinderGeometry(0.045, 0.06, 0.22, 4).translate(0, 0.11, 0), trunk),
-    painted(new THREE.ConeGeometry(0.34, 0.55, 7).translate(0, 0.42, 0), leaves),
-    painted(
-      new THREE.ConeGeometry(0.25, 0.48, 7).translate(0, 0.76, 0),
-      leaves.map((v) => v * 1.08),
+    painted(new THREE.CylinderGeometry(0.03, 0.05, 0.2, 4).translate(0, 0.1, 0), trunk),
+    ...[0, 1, 2, 3].map((k) =>
+      painted(
+        new THREE.ConeGeometry(0.3 - k * 0.06, 0.34, 7).translate(0, 0.3 + k * 0.19, 0),
+        fir.map((v) => v * (1 + k * 0.07)),
+      ),
     ),
   ]);
   const round = mergeGeometries([
@@ -213,7 +254,7 @@ function tyreModel(): THREE.BufferGeometry {
 /* ------------------------------------------------------------------------------------------------- build --- */
 
 /** The cartoon circuit for a layout (with its realistic map's shape when it has one): the track and its collision. */
-export function buildCartoonTrack(data: TrackData, shape: CartoonData | null): { track: Track; collision: CollisionMesh[] } {
+export function buildCartoonTrack(data: TrackData, shape: CartoonData | null, kit: CartoonKit | null = null): { track: Track; collision: CollisionMesh[] } {
   const plan = planCartoon(data, shape);
   const t = new Track(data);
   t.root.name = 'track_cartoon';
@@ -226,14 +267,21 @@ export function buildCartoonTrack(data: TrackData, shape: CartoonData | null): {
   for (const m of [roadMat, pitMat, apronMat]) t.roadMaterials.push({ mat: m, color: m.color.clone(), roughness: m.roughness });
   const ground = new THREE.Group();
   ground.name = 'cartoon_ground';
-  const layer = (m: PlanMesh, mat: THREE.Material, name: string) => {
+  const layer = (m: PlanMesh, mat: THREE.Material, name: string, mowed = false) => {
     if (!m.indices.length) return;
-    const mesh = new THREE.Mesh(geometryOf(m), mat);
+    const g = geometryOf(m);
+    if (mowed) {
+      const p = m.positions;
+      const e = new Float32Array(p.length / 3);
+      for (let i = 0; i < e.length; i++) e[i] = Math.min(500, plan.edgeAt(p[i * 3], p[i * 3 + 2]));
+      g.setAttribute('edgeDist', new THREE.BufferAttribute(e, 1));
+    }
+    const mesh = new THREE.Mesh(g, mat);
     mesh.name = name;
     ground.add(mesh);
   };
-  layer(L.terrain, lambert('grass_cartoon'), 'terrain');
-  layer(L.shoulder, layered(lambert('grass_verge_cartoon'), 1), 'shoulder');
+  layer(L.terrain, mown(lambert('grass_cartoon')), 'terrain', true);
+  layer(L.shoulder, layered(mown(lambert('grass_verge_cartoon')), 1), 'shoulder', true);
   const gravelMat = layered(lambert('gravel_cartoon'), 2);
   layer(L.gravel, gravelMat, 'gravel');
   // the real map's other roads, run-offs, paddocks, gravel traps and sand
@@ -282,8 +330,25 @@ export function buildCartoonTrack(data: TrackData, shape: CartoonData | null): {
     t.chunks.push({ object: g, kind: 'scenery', center: bs.center.clone(), radius: bs.radius, range: RANGE.garage });
   }
 
-  // grandstands: stepped rows, spectators, a back wall and a light blue roof
-  for (const s of plan.stands) {
+  // grandstands: the kit's (seats under a curved roof), side by side along the stand's length; without it, stepped
+  // rows of boxes with spectators, a back wall and a light blue roof
+  const kitStand = kit?.props.get('stand_large');
+  if (kitStand) {
+    const mats: THREE.Matrix4[] = [];
+    for (const s of plan.stands) {
+      const count = Math.max(1, Math.round(s.length / KIT_STAND_M));
+      // its front (+z) towards the track
+      const yaw = Math.atan2(s.tx, s.tz);
+      for (let k = 0; k < count; k++) {
+        const u = (k - (count - 1) / 2) * KIT_STAND_M;
+        const m = new THREE.Matrix4().makeRotationY(yaw);
+        m.setPosition(s.x + s.ax * u, s.y, s.z + s.az * u);
+        mats.push(m);
+      }
+    }
+    addKit(t, kitStand, mats, RANGE.stands, 'stand');
+  }
+  for (const s of kitStand ? [] : plan.stands) {
     const b = new Boxes();
     const yaw = Math.atan2(s.ax, s.az);
     const rows = 6;
@@ -317,6 +382,28 @@ export function buildCartoonTrack(data: TrackData, shape: CartoonData | null): {
     mesh.name = 'stand';
     t.root.add(mesh);
     t.chunks.push({ object: mesh, kind: 'scenery', center: new THREE.Vector3(s.x, s.y, s.z), radius: s.length, range: RANGE.stands });
+  }
+
+  // the chain-link catch fence on the barriers, on posts
+  if (kit) addFence(t, plan, kit.fence);
+
+  // braking boards: 3, 2, 1 before the corners at the end of the straights
+  const bb = plan.brakeBoards;
+  for (let num = 1; num <= 3; num++) {
+    const prop = kit?.props.get(`board_${num}`);
+    if (!prop) continue;
+    const mats: THREE.Matrix4[] = [];
+    for (let k = 0; k < bb.length / 5; k++) {
+      if (bb[k * 5 + 4] !== num) continue;
+      const m = new THREE.Matrix4().compose(
+        new THREE.Vector3(bb[k * 5], bb[k * 5 + 1], bb[k * 5 + 2]),
+        // (the kit's A-frame shows its number towards -x)
+        new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), bb[k * 5 + 3] - Math.PI / 2),
+        new THREE.Vector3(BRAKE_BOARD_SCALE, BRAKE_BOARD_SCALE, BRAKE_BOARD_SCALE),
+      );
+      mats.push(m);
+    }
+    addKit(t, prop, mats, RANGE.boards, `brake_board_${num}`);
   }
 
   // trees, tyre stacks, boards: instanced in tiles
@@ -442,6 +529,83 @@ export function buildCartoonTrack(data: TrackData, shape: CartoonData | null): {
 }
 
 /* ------------------------------------------------------------------------------------------------ extras --- */
+
+/** One of the kit's props at these places (instanced in tiles, culled beyond `range`). */
+function addKit(t: Track, prop: { geometry: THREE.BufferGeometry; material: THREE.Material }, mats: THREE.Matrix4[], range: number, name: string): void {
+  const p = new THREE.Vector3();
+  for (const tile of tiled(prop.geometry, prop.material, mats.length, (i, m, c) => {
+    m.copy(mats[i]);
+    c.setRGB(1, 1, 1);
+    p.setFromMatrixPosition(m);
+    return [p.x, p.z];
+  })) {
+    tile.mesh.name = name;
+    t.root.add(tile.mesh);
+    t.chunks.push({ object: tile.mesh, kind: 'scenery', center: tile.center, radius: tile.radius + 10, range });
+  }
+}
+
+/**
+ * The catch fence: chain-link (the oval model's texture, see-through, blended so it fades to a light haze far off
+ * instead of flickering) from the barrier's top up FENCE_H_M, with a grey post every FENCE_POST_M. In tiles, as
+ * the props: 7 km of fence on two sides is drawn only near the camera.
+ */
+function addFence(t: Track, plan: CartoonPlan, tex: THREE.Texture): void {
+  const f = plan.fences;
+  const segs = f.length / 6;
+  if (!segs) return;
+  const mat = new THREE.MeshLambertMaterial({ name: 'fence_cartoon', map: tex, transparent: true, depthWrite: false, side: THREE.DoubleSide, alphaTest: 0.02 });
+  // the pieces by tile, each tile one mesh
+  const tiles = new Map<number, { pos: number[]; uv: number[]; idx: number[] }>();
+  let u = 0;
+  let postGap = 0;
+  const posts: number[] = [];
+  for (let k = 0; k < segs; k++) {
+    const [ax, ay, az, bx, by, bz] = [f[k * 6], f[k * 6 + 1], f[k * 6 + 2], f[k * 6 + 3], f[k * 6 + 4], f[k * 6 + 5]];
+    const len = Math.hypot(bx - ax, bz - az);
+    const key = (Math.floor(ax / TILE_M) + 1000) * 4096 + Math.floor(az / TILE_M) + 1000;
+    let tl = tiles.get(key);
+    if (!tl) tiles.set(key, (tl = { pos: [], uv: [], idx: [] }));
+    const v0 = tl.pos.length / 3;
+    tl.pos.push(ax, ay, az, bx, by, bz, bx, by + FENCE_H_M, bz, ax, ay + FENCE_H_M, az);
+    const u1 = u + len / FENCE_TILE_M;
+    const vt = FENCE_H_M / FENCE_TILE_M;
+    tl.uv.push(u, 0, u1, 0, u1, vt, u, vt);
+    tl.idx.push(v0, v0 + 1, v0 + 2, v0, v0 + 2, v0 + 3);
+    u = u1 % 64;
+    postGap += len;
+    if (postGap >= FENCE_POST_M) {
+      postGap = 0;
+      posts.push(bx, by, bz);
+    }
+  }
+  for (const tl of tiles.values()) {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(tl.pos, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(tl.uv, 2));
+    g.setIndex(tl.idx);
+    g.computeVertexNormals();
+    g.computeBoundingSphere();
+    const mesh = new THREE.Mesh(g, mat);
+    mesh.name = 'fence';
+    mesh.renderOrder = 2;
+    const bs = g.boundingSphere as THREE.Sphere;
+    t.root.add(mesh);
+    t.chunks.push({ object: mesh, kind: 'scenery', center: bs.center.clone(), radius: bs.radius, range: RANGE.fence });
+  }
+  const post = painted(new THREE.BoxGeometry(0.09, FENCE_H_M + 0.1, 0.09).translate(0, (FENCE_H_M + 0.1) / 2, 0), [0.55, 0.6, 0.66]);
+  post.computeVertexNormals();
+  const postMat = lambert('fence_posts_cartoon', { flatShading: true });
+  for (const tile of tiled(post, postMat, posts.length / 3, (i, m, c) => {
+    m.makeTranslation(posts[i * 3], posts[i * 3 + 1], posts[i * 3 + 2]);
+    c.setRGB(1, 1, 1);
+    return [posts[i * 3], posts[i * 3 + 2]];
+  })) {
+    tile.mesh.name = 'fence_posts';
+    t.root.add(tile.mesh);
+    t.chunks.push({ object: tile.mesh, kind: 'scenery', center: tile.center, radius: tile.radius, range: RANGE.fence });
+  }
+}
 
 const CROWD: readonly (readonly number[])[] = [
   [0.85, 0.2, 0.18],

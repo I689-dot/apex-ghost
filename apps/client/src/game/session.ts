@@ -60,7 +60,7 @@ import { FUEL, PROXY_GROUPS, Vehicle, trackRubber } from '../physics/vehicle';
 import { CAMERA_MODES, saveSettings, settings } from '../settings';
 import { Hud } from '../ui/hud';
 import { fmtTime } from '../ui/dom';
-import { loadCarModel, loadCartoonData, loadTrackFile, type Progress } from './assets';
+import { loadCarModel, loadCartoonData, loadCartoonKit, loadTrackFile, type Progress } from './assets';
 import { buildCartoonTrack } from './cartoonTrack';
 import { AiDriver, BOT_ASSISTS, botPersona, hashSeed } from './ai';
 import { Cinematic, type Entrant } from './cinematic';
@@ -476,8 +476,8 @@ export class RaceSession {
     const remoteEntries = racers
       .filter((r) => r.id !== this.me && r.player?.carId && entries.has(r.player.carId))
       .map((r) => ({ id: r.id, entry: entries.get(r.player?.carId as string) as CarEntry }));
-    // the circuit downloads only its shape (0.3-0.55 MB; cartoonPlan.ts)
-    const trackBytes = 450_000;
+    // the circuit downloads only its shape (0.3-0.55 MB; cartoonPlan.ts) and the props' kit (0.45 MB)
+    const trackBytes = 900_000;
     const total = trackBytes + myEntry.bytes + remoteEntries.reduce((s, r) => s + r.entry.bytes * REMOTE_LIGHT_SHARE, 0);
     let loaded = 0;
     // downloads after the first step (the forest) keep that step's name on screen
@@ -492,7 +492,7 @@ export class RaceSession {
     const td = this.trackData;
     const [trackRes, myModel, myOutside, ...remoteModels] = await Promise.all([
       // (main-thread work, 0.5-3 s: after its shape file has arrived, while the cars download)
-      loadCartoonData(td, onBytes).then((shape) => buildCartoonTrack(td, shape)),
+      Promise.all([loadCartoonData(td, onBytes), loadCartoonKit(onBytes)]).then(([shape, kit]) => buildCartoonTrack(td, shape, kit)),
       loadCarModel(myEntry, onBytes, 1, this.gfx.quality.cockpitDetail),
       withCockpit ? loadCarModel(myEntry, onBytes, 1, false) : Promise.resolve(null),
       // other cars: their lightest level now (~0.5 MB each instead of ~2.3), the others after loading

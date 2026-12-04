@@ -24,8 +24,11 @@ export const GROUND_PLAN = {
   /** Patches sit this far under a road where they meet it (m: the road is the top surface) and rise from its edge at
    *  most this much per metre (no step up off a road: real sand a quarter of a metre over the smoothed road at the
    *  short GP's junction, a run-off over the lap at Zandvoort's pit entry, both threw the fastest bot off). */
-  UNDER_ROAD_M: 0.03,
+  UNDER_ROAD_M: 0.05,
   RISE_PER_M: 0.08,
+  /** ... and stay under it this far past its edge (m): a patch triangle reaching over the edge covered the white
+   *  line in dashes when its outer corner was allowed to rise. */
+  FLAT_M: 1.5,
   /** The island: cell size (m), how far it reaches past the roads (m, ± noise), its cliffs' depth (m). */
   ISLAND_CELL_M: 32,
   ISLAND_M: 330,
@@ -146,11 +149,12 @@ export class Ground {
       this.gh[v] = this.heightFor(x, z);
     }
 
+    this.patches = { asphalt: this.patchMesh('asphalt'), gravel: this.patchMesh('gravel'), sand: this.patchMesh('sand') };
+    for (const m of Object.values(this.patches)) this.sinkUnder(m);
     this.terrain = this.terrainMesh();
     const { island, cliffs } = this.islandMeshes();
     this.island = island;
     this.cliffs = cliffs;
-    this.patches = { asphalt: this.patchMesh('asphalt'), gravel: this.patchMesh('gravel'), sand: this.patchMesh('sand') };
     this.bounds = { minX: ix0, maxX: ix0 + inx * IC, minZ: iz0, maxZ: iz0 + inz * IC, minY: b.minY - G.CLIFF_M - 40, maxY: b.maxY + 260 };
   }
 
@@ -194,6 +198,31 @@ export class Ground {
     }
     // under every road near it (the lap and the lane each), rising gently away from their edges
     return Math.min(y, this.roads.capNear(x, z, G.DROP_M, 0.1));
+  }
+
+  /**
+   * Lowers the detailed grid's vertices just enough that none of its triangles comes up through a patch (a run-off,
+   * a gravel trap): its 5 m triangles cut across the patch's 2.5 m ones, and on a hollow they stood over it in green
+   * teeth. Each patch vertex lowers the three corners of the triangle under it by what it needs (the triangle then
+   * drops at least that much everywhere in it): no more, so the grass stays level with the patch's edge.
+   */
+  private sinkUnder(m: PlanMesh): void {
+    const CLEAR = 0.04;
+    const need = new Float32Array(this.gh.length);
+    const p = m.positions;
+    for (let k = 0; k < p.length; k += 3) {
+      const t = this.gridAt(p[k], p[k + 2]);
+      const excess = t - (p[k + 1] - CLEAR);
+      if (!(excess > 0)) continue;
+      const cx = Math.floor((p[k] - this.gx0) / this.cell);
+      const cz = Math.floor((p[k + 2] - this.gz0) / this.cell);
+      const u = (p[k] - this.gx0) / this.cell - cx;
+      const w = (p[k + 2] - this.gz0) / this.cell - cz;
+      const v = cz * this.gnx + cx;
+      // the triangle gridAt uses: a, d and b or c
+      for (const c of [v, v + this.gnx + 1, u >= w ? v + 1 : v + this.gnx]) need[c] = Math.max(need[c], excess);
+    }
+    for (let v = 0; v < need.length; v++) this.gh[v] -= need[v];
   }
 
   /** The detailed grid's height at (x, z): the same triangles as its mesh; NaN outside it. */
@@ -261,24 +290,17 @@ export class Ground {
 
   /* --------------------------------------------------------------------------------------------- meshes --- */
 
-  /** The detailed grid: mown stripes in the open, an even verge green by the roads, darker far out. */
+  /** The detailed grid: the verge green by the roads, darker far out (the mown stripes, parallel to the roads, are
+   *  the material's: cartoonTrack.ts). */
   private terrainMesh(): PlanMesh {
     const m = new MeshBuilder();
     const { gnx, gnz, gx0, gz0, cell, gh, gEdge, seed } = this;
     const vid = new Int32Array(gnx * gnz).fill(-1);
-    const dir = (noise2(seed % 97, 3, seed) - 0.5) * Math.PI;
-    const ux = Math.cos(dir);
-    const uz = Math.sin(dir);
     for (let v = 0; v < gh.length; v++) {
       if (Number.isNaN(gh[v])) continue;
       const x = gx0 + (v % gnx) * cell;
       const z = gz0 + Math.floor(v / gnx) * cell;
-      const e = gEdge[v];
-      // mown stripes five cells wide, soft: narrower ones aliased on the grid into a diagonal checkerboard
-      const band = (x * ux + z * uz) / (cell * 5);
-      const stripe = mix3(PALETTE.grassDark, PALETTE.grassLight, 0.25 + 0.5 * smoothstep(0.25, 0.75, Math.abs((band % 2) + (band < 0 ? 2 : 0) - 1)));
-      let c = e < 12 ? PALETTE.verge : mix3(PALETTE.verge, stripe, smoothstep(12, 22, e));
-      c = mix3(c, PALETTE.far, smoothstep(70, GROUND_PLAN.BAND_M, e));
+      const c = mix3(PALETTE.verge, PALETTE.far, smoothstep(70, GROUND_PLAN.BAND_M, gEdge[v]));
       vid[v] = m.v(x, gh[v], z, shade(c, 0.94 + 0.12 * noise2(x / 55, z / 55, seed + 1)));
     }
     for (let cz = 0; cz < gnz - 1; cz++)
@@ -415,8 +437,11 @@ export class Ground {
   }
 
   /**
-   * The measured cells of one kind as one surface with smooth outlines (marching squares between cell centres,
-   * vertices shared), at their measured heights; where they meet the lap or the lane, a hair under its road.
+   * The measured cells of one kind as one surface with smooth outlines, at their measured heights; where they meet
+   * the lap or the lane, a hair under its road. The cells' mask is blurred first ([1 2 1] twice: single stray cells
+   * gone, a strip two cells wide kept) and contoured at one half with the crossings interpolated along the cell
+   * edges (marching squares): the outline follows the shape, not the grid. Easing a midpoint outline afterwards
+   * pulled its vertices over the inner ones and folded triangles into the sawtooth seen from above.
    */
   private patchMesh(kind: PatchKind): PlanMesh {
     const m = new MeshBuilder();
@@ -424,44 +449,78 @@ export class Ground {
     const g: GroundGrid = this.data.fine;
     const types = g.type as Uint8Array;
     const want = (t: number) => (kind === 'asphalt' ? t === GROUND.asphalt || t === GROUND.curb : kind === 'gravel' ? t === GROUND.gravel : t === GROUND.sand);
-    const slotAt = (i: number, j: number) => (i < 0 || j < 0 || i >= g.nx || j >= g.nz ? -1 : g.slot[j * g.nx + i]);
-    const inside = (i: number, j: number) => {
-      const s = slotAt(i, j);
-      return s >= 0 && want(types[s]) && !Number.isNaN(g.h[s]);
+    const { nx, nz } = g;
+    const mask = new Float32Array(nx * nz);
+    for (let v = 0; v < mask.length; v++) {
+      const s = g.slot[v];
+      if (s >= 0 && want(types[s]) && !Number.isNaN(g.h[s])) mask[v] = 1;
+    }
+    const tmp = new Float32Array(nx * nz);
+    for (let pass = 0; pass < 2; pass++) {
+      for (let j = 0; j < nz; j++)
+        for (let i = 0; i < nx; i++) {
+          const v = j * nx + i;
+          tmp[v] = (2 * mask[v] + (i > 0 ? mask[v - 1] : 0) + (i < nx - 1 ? mask[v + 1] : 0)) / 4;
+        }
+      for (let j = 0; j < nz; j++)
+        for (let i = 0; i < nx; i++) {
+          const v = j * nx + i;
+          mask[v] = (2 * tmp[v] + (j > 0 ? tmp[v - nx] : 0) + (j < nz - 1 ? tmp[v + nx] : 0)) / 4;
+        }
+    }
+    const ISO = 0.5;
+    const field = (i: number, j: number) => (i < 0 || j < 0 || i >= nx || j >= nz ? 0 : mask[j * nx + i]);
+    /** A measured height near cell (i, j) (the cell's, or a measured neighbour's: the blur can reach past them). */
+    const hNear = (i: number, j: number): number => {
+      for (let r = 0; r <= 2; r++)
+        for (let dj = -r; dj <= r; dj++)
+          for (let di = -r; di <= r; di++) {
+            if (Math.max(Math.abs(di), Math.abs(dj)) !== r) continue;
+            const i2 = i + di;
+            const j2 = j + dj;
+            if (i2 < 0 || j2 < 0 || i2 >= nx || j2 >= nz) continue;
+            const s = g.slot[j2 * nx + i2];
+            if (s >= 0 && !Number.isNaN(g.h[s])) return g.h[s];
+          }
+      return NaN;
     };
+    const inside = (i: number, j: number) => field(i, j) >= ISO && !Number.isNaN(hNear(i, j));
     const colour = (x: number, z: number): readonly number[] => {
       const t = noise2(x / 9, z / 9, this.seed + (kind === 'asphalt' ? 91 : 93));
       if (kind === 'asphalt') return shade(PALETTE.apron, 0.95 + 0.08 * t);
       if (kind === 'gravel') return mix3(PALETTE.gravel, PALETTE.gravelDark, t * 0.6);
       return shade(PALETTE.sand, 0.96 + 0.06 * t);
     };
-    const heightAt = (x: number, z: number, y: number) => Math.min(y, this.roads.capNear(x, z, GROUND_PLAN.UNDER_ROAD_M, GROUND_PLAN.RISE_PER_M));
+    const heightAt = (x: number, z: number, y: number) =>
+      Math.min(y, this.roads.capNear(x, z, GROUND_PLAN.UNDER_ROAD_M, GROUND_PLAN.RISE_PER_M, GROUND_PLAN.FLAT_M));
     const corner = new Map<number, number>();
     const edgeV = new Map<number, number>();
     const cx = (i: number) => g.x0 + (i + 0.5) * g.cell;
     const cz = (j: number) => g.z0 + (j + 0.5) * g.cell;
-    const hOf = (i: number, j: number) => g.h[slotAt(i, j)];
     const cornerV = (i: number, j: number) => {
-      const key = j * g.nx + i;
+      const key = j * nx + i;
       let id = corner.get(key);
       if (id === undefined) {
         const x = cx(i);
         const z = cz(j);
-        id = m.v(x, heightAt(x, z, hOf(i, j)), z, colour(x, z));
+        id = m.v(x, heightAt(x, z, hNear(i, j)), z, colour(x, z));
         corner.set(key, id);
       }
       return id;
     };
-    /** The point half way between an inside cell (i, j) and its neighbour (i2, j2). */
+    /** Where the field crosses one half between an inside cell (i, j) and its outside neighbour (i2, j2). */
     const midV = (i: number, j: number, i2: number, j2: number) => {
-      const key = (Math.min(j, j2) * g.nx + Math.min(i, i2)) * 2 + (j === j2 ? 0 : 1);
+      const key = (Math.min(j, j2) * nx + Math.min(i, i2)) * 2 + (j === j2 ? 0 : 1);
       let id = edgeV.get(key);
       if (id === undefined) {
-        const x = (cx(i) + cx(i2)) / 2;
-        const z = (cz(j) + cz(j2)) / 2;
-        const s2 = slotAt(i2, j2);
-        const y2 = s2 >= 0 && !Number.isNaN(g.h[s2]) ? g.h[s2] : hOf(i, j);
-        id = m.v(x, heightAt(x, z, (hOf(i, j) + y2) / 2), z, colour(x, z));
+        const fa = field(i, j);
+        const fb = field(i2, j2);
+        const t = Math.min(1, Math.max(0, fa - fb > 1e-6 ? (fa - ISO) / (fa - fb) : 0.5));
+        const x = cx(i) + (cx(i2) - cx(i)) * t;
+        const z = cz(j) + (cz(j2) - cz(j)) * t;
+        const y1 = hNear(i, j);
+        const y2 = hNear(i2, j2);
+        id = m.v(x, heightAt(x, z, Number.isNaN(y2) ? y1 : y1 + (y2 - y1) * t), z, colour(x, z));
         edgeV.set(key, id);
       }
       return id;
@@ -509,8 +568,6 @@ export class Ground {
         if (d !== a) ring.push(DA());
         fan(ring);
       }
-    // the grid's staircase eased out of the outlines (8 passes: 4 left a sawtooth on long diagonal edges)
-    m.relaxOutline(8, 0.5);
     return m.mesh();
   }
 }

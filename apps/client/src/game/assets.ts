@@ -6,6 +6,7 @@ import type { CarEntry, CarsFile, Surface, TrackData } from '@apex/shared';
 import { ASSET_BASE } from '../config';
 import { assetFetch } from '../mobile/assetCache';
 import { decodeCartoonData, type CartoonData, type CartoonDataFile } from './cartoonData';
+import type { CartoonKit } from './cartoonTrack';
 
 export type Progress = (loaded: number, total: number, label: string) => void;
 
@@ -152,6 +153,70 @@ export function loadCartoonData(track: TrackData, onBytes: (n: number) => void =
       () => null,
     ),
   );
+}
+
+/**
+ * A float copy of a quantised geometry (KHR_mesh_quantization: 16-bit normalised positions, the node's scale
+ * restoring the size): moved to metres in place, the normalised integers clamped at ±1 m and a 13 m stand shrank to
+ * a 1 m blob.
+ */
+function unquantised(g: THREE.BufferGeometry): THREE.BufferGeometry {
+  const out = new THREE.BufferGeometry();
+  for (const [name, a] of Object.entries(g.attributes)) {
+    const f = new Float32Array(a.count * a.itemSize);
+    for (let i = 0; i < a.count; i++) for (let c = 0; c < a.itemSize; c++) f[i * a.itemSize + c] = a.getComponent(i, c);
+    out.setAttribute(name, new THREE.BufferAttribute(f, a.itemSize));
+  }
+  if (g.index) out.setIndex(g.index.clone());
+  return out;
+}
+
+let kitLoad: Promise<CartoonKit | null> | null = null;
+/**
+ * The cartoon circuits' props (assets/cartoon/kit.glb: grandstands, braking boards...; 0.4 MB) and the fences'
+ * chain-link (fence.webp), once per visit; null if they can't be had (the circuit is then built without them).
+ */
+export function loadCartoonKit(onBytes: (n: number) => void = () => {}): Promise<CartoonKit | null> {
+  kitLoad ??= Promise.all([
+    fetchWithProgress('assets/cartoon/kit.glb', onBytes).then(parseGltf),
+    fetchWithProgress('assets/cartoon/fence.webp', onBytes).then((buf) => createImageBitmap(new Blob([buf], { type: 'image/webp' }))),
+  ]).then(
+    ([gltf, bitmap]) => {
+      const props: CartoonKit['props'] = new Map();
+      // the kit's materials as the rest of the cartoon circuit's: plain Lambert over its texture (the exported PBR
+      // ones came out metallic, black without an environment to reflect)
+      const lambert = new Map<THREE.Material, THREE.Material>();
+      const flat = (m: THREE.Material) => {
+        let l = lambert.get(m);
+        if (!l) {
+          const std = m as THREE.MeshStandardMaterial;
+          l = new THREE.MeshLambertMaterial({ name: `${m.name}_kit`, map: std.map ?? null, color: std.color ?? 0xffffff, side: THREE.DoubleSide });
+          lambert.set(m, l);
+        }
+        return l;
+      };
+      gltf.scene.updateMatrixWorld(true);
+      gltf.scene.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (!m.isMesh) return;
+        // (the loader drops the dot of a name such as paddock.001)
+        const name = m.name.replace(/[.]?0\d\d$/, '');
+        props.set(name, { geometry: unquantised(m.geometry).applyMatrix4(m.matrixWorld), material: flat(m.material as THREE.Material) });
+      });
+      const fence = new THREE.Texture(bitmap);
+      fence.wrapS = fence.wrapT = THREE.RepeatWrapping;
+      fence.colorSpace = THREE.SRGBColorSpace;
+      fence.anisotropy = 4;
+      fence.needsUpdate = true;
+      return { props, fence };
+    },
+    (e: unknown) => {
+      console.warn('cartoon kit not loaded', e);
+      kitLoad = null;
+      return null;
+    },
+  );
+  return kitLoad;
 }
 
 /* ------------------------------------------------------------- cars --- */

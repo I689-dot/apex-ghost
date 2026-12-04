@@ -58,6 +58,12 @@ await page.waitForTimeout(1500);
 await page.addStyleTag({ content: '.race-ui, .perf, .cinematic { display: none !important; }' });
 const L = await page.evaluate(() => window.__apex.session.trackData.length);
 const id = await page.evaluate(() => window.__apex.session.trackData.id);
+// the session culls the scenery by its own camera (the parked car's) every frame: cull by the tour's instead
+await page.evaluate(() => {
+  const t = window.__apex.session.track;
+  const cull = t.updateVisibility.bind(t);
+  t.updateVisibility = (p, q) => cull(window.__tourCam?.position ?? p, q);
+});
 /** Camera at lap distance s: `h` metres up, `back` metres behind, looking `ahead` metres along the line. */
 const place = (s, h, back, ahead, fov) =>
   page.evaluate(
@@ -72,7 +78,7 @@ const place = (s, h, back, ahead, fov) =>
       cam.position.set(a.x, a.y + h, a.z);
       cam.lookAt(b.x, b.y + (h > 50 ? 0 : 1), b.z);
       gfx.setCamera(cam);
-      t.updateVisibility(cam.position, session.gfx.quality);
+      window.__tourCam = cam;
     },
     [s, h, back, ahead, fov],
   );
@@ -90,7 +96,7 @@ if (TOP > 0) {
         cam.up.set(Math.sin(a.yaw), 0, Math.cos(a.yaw));
         cam.lookAt(a.x, a.y, a.z);
         gfx.setCamera(cam);
-        session.track.updateVisibility(cam.position, session.gfx.quality);
+        window.__tourCam = cam;
       },
       [s, TOP],
     );

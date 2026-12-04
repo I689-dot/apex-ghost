@@ -17,7 +17,7 @@ import { hashSeed, mulberry32, type Surface, type TrackData } from '@apex/shared
 import { GROUND, type CartoonBox, type CartoonData } from './cartoonData';
 import { Ground } from './cartoonGround';
 import { LAP, LapModel } from './cartoonLap';
-import { MeshBuilder, PALETTE, cleanRuns, hash2, mix3, noise2, shade, type PlanMesh } from './cartoonMesh';
+import { MeshBuilder, PALETTE, cleanRuns, hash2, mix3, noise2, shade, styleOf, type CircuitStyle, type PlanMesh } from './cartoonMesh';
 import { PIT, PitModel, RoadIndex } from './cartoonRoads';
 
 /* ------------------------------------------------------------------------------------------------ tunables --- */
@@ -53,6 +53,12 @@ export const CARTOON = {
   TREE_STEP_FAR_M: 15,
   /** A structure over a road must clear it by this much (m), or it is left out. */
   OVERHEAD_CLEAR_M: 4.5,
+  /** Braking boards (3, 2, 1) this far before a corner (m), on its outside, beside the asphalt edge (m): before a
+   *  corner tighter than BRAKE_RADIUS_M (m) that ends a straight at least BRAKE_STRAIGHT_M long. */
+  BRAKE_BOARDS_M: [150, 100, 50],
+  BRAKE_BOARD_OFF_M: 3,
+  BRAKE_RADIUS_M: 140,
+  BRAKE_STRAIGHT_M: 300,
 } as const;
 
 /* ---------------------------------------------------------------------------------------------- the plan --- */
@@ -103,6 +109,10 @@ export interface CartoonPlan {
   boards: Float32Array;
   /** Lamp posts along the pit lane: x, y, z, yaw. */
   lamps: Float32Array;
+  /** The catch fence over the barriers: per barrier piece, its top's two ends (ax, ay, az, bx, by, bz). */
+  fences: Float32Array;
+  /** Braking boards: x, y, z, yaw (facing the cars coming), number (3, 2, 1). */
+  brakeBoards: Float32Array;
   stands: StandPlan[];
   /** The start gantry: the two post feet and the beam height (m). */
   gantry: { ax: number; ay: number; az: number; bx: number; by: number; bz: number; h: number } | null;
@@ -113,6 +123,8 @@ export interface CartoonPlan {
   bounds: { minX: number; maxX: number; minZ: number; maxZ: number; minY: number; maxY: number };
   /** The ground's height anywhere on the island. */
   groundAt: (x: number, z: number) => number;
+  /** How far (x, z) is from the nearest road's asphalt edge (m; large far from any road): the mown stripes. */
+  edgeAt: (x: number, z: number) => number;
 }
 
 interface Rect {
@@ -125,6 +137,7 @@ interface Rect {
 /** The cartoon circuit of a layout; `data`: its realistic map's shape, when it has one. */
 export function planCartoon(td: TrackData, data: CartoonData | null = null): CartoonPlan {
   const seed = hashSeed(td.id);
+  const style = styleOf(td.id);
   const lap = new LapModel(td, data);
   const roads = new RoadIndex(lap);
   const pit = new PitModel(td, lap, (x, z) => roads.nearestLap(x, z));
@@ -135,8 +148,9 @@ export function planCartoon(td: TrackData, data: CartoonData | null = null): Car
 
   const barrier = [barrierLine(lap, roads, 1), barrierLine(lap, roads, -1)];
   buildRoad(lap, b);
-  for (const side of [1, -1]) buildSides(lap, roads, ground, barrier[side > 0 ? 0 : 1], side, b, !data, seed);
-  const { tyres, boards } = buildBarriers(lap, ground, barrier, b, seed);
+  for (const side of [1, -1]) buildSides(lap, roads, ground, barrier[side > 0 ? 0 : 1], side, b, !data, seed, style);
+  const { tyres, boards, fences } = buildBarriers(lap, ground, barrier, b, seed);
+  const brakeBoards = placeBrakeBoards(lap, roads, ground, barrier);
   const pitParts = pit.n > 1 ? buildPit(pit, roads, b, keepOut) : { lamps: [] };
   const gantry = buildMarks(td, lap, roads, ground, b);
   if (data) buildBuildings(data.boxes, roads, b, keepOut);
@@ -182,12 +196,15 @@ export function planCartoon(td: TrackData, data: CartoonData | null = null): Car
     tyres: Float32Array.from(tyres),
     boards: Float32Array.from(boards),
     lamps: Float32Array.from(pitParts.lamps),
+    fences: Float32Array.from(fences),
+    brakeBoards: Float32Array.from(brakeBoards),
     stands,
     gantry,
     mountains: Float32Array.from(mountains),
     balloons: Float32Array.from(balloons),
     bounds: ground.bounds,
     groundAt: (x, z) => ground.heightAt(x, z),
+    edgeAt: (x, z) => Math.min(1e4, roads.surfaceNear(x, z).fromEdge),
   };
 }
 
@@ -211,36 +228,42 @@ class Builders {
 
 /* ----------------------------------------------------------------------------------------------- the lap --- */
 
-/** The lap's asphalt: right edge, centre, left edge, each edge on its cross slope (camber, banking). */
+/** The lap's asphalt: right edge, centre, left edge, each edge on its cross slope (camber, banking); drawn dark to
+ *  the road's edge and light grey on past it (the run-off band the cars may use: LAP.RUNOFF_*), one surface. */
 function buildRoad(lap: LapModel, b: Builders): void {
-  const { n, X, Z, NX, NZ, eL, eR } = lap;
+  const { n, X, Z, NX, NZ, eL, eR, dL, dR } = lap;
   const first = b.road.count;
   const firstC = b.roadC.count;
   for (let i = 0; i < n; i++) {
     const tint = 0.97 + 0.06 * noise2(lap.S[i] / 40, 0, 0);
     const edgeC = shade(PALETTE.asphalt, tint);
     const midC = shade(PALETTE.asphaltLight, tint);
+    const bandC = shade(PALETTE.runoff, tint);
     const yR = lap.heightAt(i, -1, eR[i]);
     const yL = lap.heightAt(i, 1, eL[i]);
-    b.road.v(X[i] - NX[i] * eR[i], yR, Z[i] - NZ[i] * eR[i], edgeC);
+    // drawn: band, dark edge, centre, dark edge, band (the band's two vertices at a dark edge keep its colour sharp)
+    const at = (o: number, side: number, c: readonly number[]) => b.road.v(X[i] + NX[i] * side * o, lap.heightAt(i, side, o), Z[i] + NZ[i] * side * o, c);
+    at(eR[i], -1, bandC);
+    at(dR[i], -1, bandC);
+    at(dR[i], -1, edgeC);
     b.road.v(X[i], lap.Y[i], Z[i], midC);
-    b.road.v(X[i] + NX[i] * eL[i], yL, Z[i] + NZ[i] * eL[i], edgeC);
+    at(dL[i], 1, edgeC);
+    at(dL[i], 1, bandC);
+    at(eL[i], 1, bandC);
     b.roadC.v(X[i] - NX[i] * eR[i], yR, Z[i] - NZ[i] * eR[i]);
     b.roadC.v(X[i], lap.Y[i], Z[i]);
     b.roadC.v(X[i] + NX[i] * eL[i], yL, Z[i] + NZ[i] * eL[i]);
   }
   for (let i = 0; i < n; i++) {
     const j = (i + 1) % n;
-    for (const [m, f] of [
-      [b.road, first],
-      [b.roadC, firstC],
-    ] as const) {
-      const a = f + i * 3;
-      const c = f + j * 3;
-      // seen from above, counter-clockwise: right edge → centre → left edge
-      m.quad(a, c, c + 1, a + 1);
-      m.quad(a + 1, c + 1, c + 2, a + 2);
-    }
+    // seen from above, counter-clockwise: right edge → centre → left edge
+    const a = first + i * 7;
+    const c = first + j * 7;
+    for (const k of [0, 2, 3, 5]) b.road.quad(a + k, c + k, c + k + 1, a + k + 1);
+    const ac = firstC + i * 3;
+    const cc = firstC + j * 3;
+    b.roadC.quad(ac, cc, cc + 1, ac + 1);
+    b.roadC.quad(ac + 1, cc + 1, cc + 2, ac + 2);
   }
 }
 
@@ -289,7 +312,17 @@ function sideStrip(
 }
 
 /** One side of the lap: verge and slope, kerbs, (synthetic) apron and gravel, the painted line. */
-function buildSides(lap: LapModel, roads: RoadIndex, ground: Ground, barrier: Float64Array, side: number, b: Builders, synthetic: boolean, seed: number): void {
+function buildSides(
+  lap: LapModel,
+  roads: RoadIndex,
+  ground: Ground,
+  barrier: Float64Array,
+  side: number,
+  b: Builders,
+  synthetic: boolean,
+  seed: number,
+  style: CircuitStyle,
+): void {
   const C = CARTOON;
   const { n, X, Z, NX, NZ } = lap;
   const s = side > 0 ? 0 : 1;
@@ -333,7 +366,7 @@ function buildSides(lap: LapModel, roads: RoadIndex, ground: Ground, barrier: Fl
   const measured = lap.kerbs?.[s] ?? null;
   const corner = new Uint8Array(n).map((_, i) => (lap.radius(i) < LAP.KERB_RADIUS_M ? 1 : 0));
   const synth = measured ? null : cleanRuns(corner, 4 * LAP.UP, 2 * LAP.UP);
-  const kFrom = (i: number) => (measured ? measured.from[i] : lap.limit(i, side));
+  const kFrom = (i: number) => (measured ? measured.from[i] : lap.limit(i, side) - LAP.KERB_UNDER_LINE_M);
   const kTo = (i: number) => (measured ? measured.to[i] : lap.limit(i, side) + LAP.KERB_W_M);
   const kOn = (i: number) => {
     if (!(measured ? measured.on[i] : (synth as Uint8Array)[i])) return false;
@@ -351,7 +384,7 @@ function buildSides(lap: LapModel, roads: RoadIndex, ground: Ground, barrier: Fl
     kTo,
     0.006,
     C.KERB_H_M,
-    () => (stripe++ % 2 === 0 ? PALETTE.kerbRed : PALETTE.kerbWhite),
+    () => style.kerb[stripe++ % 2],
     Math.max(1, Math.round(5 / LAP.UP / C.KERB_STRIPE_M)),
   );
 
@@ -473,11 +506,18 @@ function barrierLine(lap: LapModel, roads: RoadIndex, side: number): Float64Arra
 }
 
 /** The barriers: grey and white concrete blocks with their face in the collision; tyre stacks; boards. */
-function buildBarriers(lap: LapModel, ground: Ground, barrier: Float64Array[], b: Builders, seed: number): { tyres: number[]; boards: number[] } {
+function buildBarriers(
+  lap: LapModel,
+  ground: Ground,
+  barrier: Float64Array[],
+  b: Builders,
+  seed: number,
+): { tyres: number[]; boards: number[]; fences: number[] } {
   const C = CARTOON;
   const { n, X, Y, Z, NX, NZ } = lap;
   const tyres: number[] = [];
   const boards: number[] = [];
+  const fences: number[] = [];
   const t = C.BARRIER_T_M / 2;
   for (const side of [1, -1]) {
     const line = barrier[side > 0 ? 0 : 1];
@@ -509,6 +549,7 @@ function buildBarriers(lap: LapModel, ground: Ground, barrier: Float64Array[], b
       b.barrier.face([P(ax, topA, az, -t), P(bx, topB, bz, -t), P(bx, topB, bz, t), P(ax, topA, az, t)], PALETTE.barrierTop, side < 0);
       b.barrier.face([P(ax, botA, az, t), P(bx, botB, bz, t), P(bx, topB, bz, t), P(ax, topA, az, t)], col, side > 0);
       b.wallC.face([P(ax, botA, az, 0), P(bx, botB, bz, 0), P(bx, topB, bz, 0), P(ax, topA, az, 0)], [1, 1, 1]);
+      fences.push(ax, topA, az, bx, topB, bz);
       // tyre stacks in front of the wall on the outside of tight corners
       if (lap.K[i] * side < 0 && lap.radius(i) < 110) {
         const m = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az) / 0.85));
@@ -528,7 +569,47 @@ function buildBarriers(lap: LapModel, ground: Ground, barrier: Float64Array[], b
       }
     }
   }
-  return { tyres, boards };
+  return { tyres, boards, fences };
+}
+
+/**
+ * The 3, 2, 1 boards before the corners that end a straight, on the corner's outside (where the cars line up for
+ * it), a few metres off the asphalt: never on another road, never past the barrier.
+ */
+function placeBrakeBoards(lap: LapModel, roads: RoadIndex, ground: Ground, barrier: Float64Array[]): number[] {
+  const C = CARTOON;
+  const { n, S, X, Z, NX, NZ, TX, TZ } = lap;
+  const out: number[] = [];
+  // the points are evenly spaced (cartoonLap.ts resamples the lap)
+  const step = S[n - 1] / (n - 1);
+  const straight = Math.round(C.BRAKE_STRAIGHT_M / step);
+  // a corner's entry: tight here, and no tight point over the straight before it
+  let sinceTight = 0;
+  // start the count from the lap's end, so a corner just after the line sees the straight before it
+  for (let i = n - 1; i >= 0 && lap.radius(i) >= C.BRAKE_RADIUS_M; i--) sinceTight++;
+  for (let i = 0; i < n; i++) {
+    if (lap.radius(i) >= C.BRAKE_RADIUS_M) {
+      sinceTight++;
+      continue;
+    }
+    const entry = sinceTight >= straight;
+    sinceTight = 0;
+    if (!entry) continue;
+    const side = lap.K[i] > 0 ? -1 : 1;
+    const wall = barrier[side > 0 ? 0 : 1];
+    for (let k = 0; k < C.BRAKE_BOARDS_M.length; k++) {
+      const j = (i - Math.round(C.BRAKE_BOARDS_M[k] / step) + n) % n;
+      let o = lap.edge(j, side) + C.BRAKE_BOARD_OFF_M;
+      if (!Number.isNaN(wall[j])) o = Math.min(o, wall[j] - 1);
+      if (o < lap.edge(j, side) + 1) continue;
+      const x = X[j] + NX[j] * side * o;
+      const z = Z[j] + NZ[j] * side * o;
+      if (roads.onRoad(x, z, 0.5)) continue;
+      // facing the cars coming: its front looks back down the lap
+      out.push(x, Math.max(ground.heightAt(x, z), lap.heightAt(j, side, o) - 0.1), z, Math.atan2(-TX[j], -TZ[j]), 3 - k);
+    }
+  }
+  return out;
 }
 
 /* ---------------------------------------------------------------------------------------------- pit lane --- */
@@ -583,10 +664,10 @@ function buildPit(pit: PitModel, roads: RoadIndex, b: Builders, keepOut: Rect[])
       b.grassC.face(quad, [1, 1, 1], flip);
     }
   }
-  // the line on the circuit side
+  // the line on the circuit side, never on the circuit's asphalt (where the lane merges it crossed the track)
   for (let k = 0; k < n - 1; k++) {
-    if (pit.trackDist[k] < 2) continue;
     const q = [pit.at(k, -pit.inner() + 0.15), pit.at(k + 1, -pit.inner() + 0.15), pit.at(k + 1, -pit.inner() + 0.45), pit.at(k, -pit.inner() + 0.45)];
+    if (q.some(([x, z]) => roads.onRoad(x, z, 0.3, true))) continue;
     const ys = [Y[k], Y[k + 1], Y[k + 1], Y[k]];
     b.lines.face(
       q.map(([x, z], i) => [x, ys[i] + 0.004, z]),

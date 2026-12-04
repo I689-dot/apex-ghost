@@ -248,12 +248,13 @@ export class RoadIndex {
   }
 
   /**
-   * The highest a surface beside the roads may be at (x, z) so that no road has a step up at its edge: a hair under
-   * each road on it, then rising at most `rise` per metre away from its edge (Infinity: no road near).
+   * The highest a surface beside the roads may be at (x, z) so that no road has a step up at its edge: `under` each
+   * road on it and for `flat` m past its edge, then rising at most `rise` per metre (Infinity: no road near).
    */
-  capNear(x: number, z: number, under: number, rise: number): number {
+  capNear(x: number, z: number, under: number, rise: number, flat = 0): number {
     let cap = Infinity;
-    for (const r of [this.lapSurface(x, z), this.pitSurface(x, z)]) if (!Number.isNaN(r.y)) cap = Math.min(cap, r.y - under + rise * Math.max(0, r.fromEdge));
+    for (const r of [this.lapSurface(x, z), this.pitSurface(x, z)])
+      if (!Number.isNaN(r.y)) cap = Math.min(cap, r.y - under + rise * Math.max(0, r.fromEdge - flat));
     return cap;
   }
 
