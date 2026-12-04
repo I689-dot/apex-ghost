@@ -34,6 +34,9 @@ const BOX_CELL_M = 2;
 const BOX_MIN_H_M = 2.5;
 const BOX_MIN_CELLS = 5;
 const BOX_MIN_W_M = 2.5;
+/** The fine grid's reach (m) where a layout needs more than GROUND_GRID's: the oval's infield road course lies up to
+ *  140 m inside its lap. */
+const FINE_REACH_M: Record<string, number> = { oval: 150 };
 
 const CODE: Record<Surface, number> = {
   asphalt: GROUND.asphalt,
@@ -140,7 +143,8 @@ for (const id of ids) {
 
   /* ----------------------------------------------------------------------------------- the ground grids --- */
   const yNear = nearestHeight(track);
-  const fineG = groundGrid(track, GROUND_GRID.fine.cell, GROUND_GRID.fine.reach);
+  const fineReach = FINE_REACH_M[id];
+  const fineG = groundGrid(track, GROUND_GRID.fine.cell, fineReach ?? GROUND_GRID.fine.reach);
   const fineType = new Uint8Array(fineG.cells.length);
   const fineH = new Float64Array(fineG.cells.length).fill(NaN);
   fineG.cells.forEach((v, k) => {
@@ -177,7 +181,7 @@ for (const id of ids) {
     id: track.id,
     n,
     lap: { ...lap, kerbL, kerbR, wallL, wallR },
-    fine: { base: fineBase, type: toBase64(fineType), h: encodeHeights(fineH, fineBase) },
+    fine: { base: fineBase, type: toBase64(fineType), h: encodeHeights(fineH, fineBase), ...(fineReach ? { reach: fineReach } : {}) },
     coarse: { base: coarseBase, h: encodeHeights(coarseH, coarseBase) },
     boxes,
   };

@@ -1914,3 +1914,45 @@ assumes the old peak; retune AI_GRIP if needed).
   Six never-used exports, unused members and two duplicated helpers went too (`fmtLap` → `ui/dom.ts fmtTime`; the
   controller's and touch controls' key presses → `input/actionKeys.ts`). `tools/e2e/tour.mjs --top <m>` shoots the
   circuit straight down, segment by segment (how the line and colour issues were found).
+
+## Website: Spa after the cartoon reference, the oval's props, the oval as a circuit (2026-12-04)
+
+- **Why.** The user's review of the cartoon circuits: wrongly traced track, odd lines, kerbs off the lines, too little
+  detail; then Spa first, looking like the cartoon Spa they pointed to (Sketchfab "Cartoon Race Track Spa", visual
+  reference only: not bought, nothing taken from it), with the oval model's props, and the oval in the game.
+- **Lines, kerbs, road.** The painted line runs straight across openings (where the layout's line lies past the real
+  asphalt: a junction, a run-off), the kerbs run along it (from 15 cm inside, 0.9-2.5 m wide), the dark road ends
+  0.1-0.6 m past the line, and the asphalt goes on as a light grey band to 1.0-1.6 m past it, as before: the shipped
+  racing lines use it (with the asphalt stopping at the dark edge the fastest bot ran onto the grass at the short GP's
+  2400 m and reset).
+- **Patches.** The run-offs, paddocks and gravel traps are contoured from their cells' mask blurred ([1 2 1] twice)
+  at one half, the crossings interpolated: the old midpoint outline eased afterwards folded its triangles into a
+  sawtooth from above. The ground grid's 5 m triangles stood through the 2.5 m patches on hollows in green teeth:
+  its vertices are lowered just enough under each patch (`Ground.sinkUnder`). The ground's far darkening applies
+  only where nothing was measured.
+- **Look** (every circuit; Spa's own: red and yellow kerbs, `styleOf`): mown stripes parallel to the roads (a shader
+  on the grass by each vertex's distance from the asphalt edge, soft-edged, faded out 55-85 m off); light grey
+  run-offs and other roads; a grey pit lane (it was purple); tall four-tier firs; a chain-link catch fence on the
+  barriers (the oval's fence texture, blended so it fades to a haze far off) on posts every 4 m.
+- **The oval's props** (`assets/cartoon/kit.glb`, 0.39 MB, + `fence.webp` 56 KB; from RESOURCES/WEBSITE-ONLY,
+  exported with Blender in metres, webp textures, meshopt; no branded parts: no podium, tents, banners or balloon
+  logo): its grandstands replace the box stands (16 m each, side by side along a stand), its 3/2/1 boards stand 150,
+  100 and 50 m before every corner tighter than 140 m that ends a 300 m straight, on the outside. Loaded with the
+  shape (`loadCartoonKit`); without it the circuit is built as before. Its positions are quantised (16-bit, the
+  node's scale restoring metres): converted to floats before being moved, or a 13 m stand clamped to 1 m.
+- **The oval** (`tools/asset-pipeline/oval/`: `dump.py` reads the FBX in Blender, `build.mjs` makes the layout):
+  "Oval Speedway", 1431 m, raced anticlockwise from the painted grid (12 of its 40 boxes) through the line at x 8.6;
+  the lap is the oval's own tarmac (its middle on rays from the centre, smoothed, every 5 m; widths scanned across),
+  the pit lane the purple lane under the main straight (60 km/h), the infield road course a run-off. Its collision
+  (`assets/maps/oval/`) is a build input for `cartoon_extract.ts` and git-ignored (the purchased model's geometry;
+  the repository is public). Its shape file measures the ground 150 m from the roads (`fine.reach`), the whole
+  infield; the other layouts keep 45 m. In the server's `tracks-race.json` (an online room needs it: the live server
+  has it after its next deploy). No country in the lobby for it.
+- **Bots** (0.88 / 0.97): Spa 2:28.6 / 2:26.9, GP 2:20.8 / 2:16.8, short 1:45.6 / 1:43.8 (before: 6 wall contacts),
+  Zandvoort 1:51.4 / 1:48.7, all 0 resets and 0 wall contacts; the oval 0:35.5 / 0:34.0, clean (`minLapMs` 21.5 s);
+  the 24h as before: the bot leaves the road at 16.85 km and is reset there (1-2 times). Parked cars: at most 3 cm in
+  8 s on every layout; on the oval's banking a car set down by the tool slides up to 9 cm before all four wheels
+  touch, then holds.
+- **Tools.** `tour.mjs` culls the scenery by its own camera (the session culled by the parked car's every frame: far
+  shots had no trees or fences).
+

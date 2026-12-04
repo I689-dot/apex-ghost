@@ -67,7 +67,8 @@ type LobbyStep = 'circuit' | 'conditions' | 'session' | 'rules' | 'car';
 
 /** Maps with their own menu photos (photo_<shot>_<map>.webp, tools/e2e/photos.mjs) and their countries. */
 const MAP_PHOTOS = new Set(['zandvoort', 'spa']);
-const MAP_COUNTRY: Record<string, string> = { zandvoort: 'NL', spa: 'BE' };
+/** (the oval is no real place: no country shown) */
+const MAP_COUNTRY: Record<string, string> = { zandvoort: 'NL', spa: 'BE', nurburgring: 'DE', nordschleife: 'DE' };
 /** A circuit and its layouts: the Nordschleife's 24 h layout is the Nürburgring's, as its GP and short ones. */
 const CIRCUIT_NAME: Record<string, string> = { nurburgring: 'Nürburgring', zandvoort: 'Circuit Zandvoort', spa: 'Circuit de Spa-Francorchamps' };
 function circuitOf(tr: { id: string; map?: string }): string {
@@ -1315,7 +1316,9 @@ export class App {
               {},
               h('span', {}, h('b', { text: `${(track.length / 1000).toFixed(2)} km` }), h('small', { text: t('Lap length') })),
               track.turns ? h('span', {}, h('b', { text: String(track.turns) }), h('small', { text: t('Turns') })) : null,
-              h('span', {}, h('b', { text: MAP_COUNTRY[track.map ?? ''] ?? 'DE' }), h('small', { text: t('Country') })),
+              MAP_COUNTRY[track.map ?? 'nurburgring']
+                ? h('span', {}, h('b', { text: MAP_COUNTRY[track.map ?? 'nurburgring'] }), h('small', { text: t('Country') }))
+                : null,
             ),
             // the circuit's layouts (the Nürburgring: GP, GP short, the 24 h Gesamtstrecke)
             (() => {

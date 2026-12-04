@@ -19,6 +19,9 @@ CARS-MODELS/
 # server secrets for wrangler dev (the database URL): never committed
 .dev.vars
 
+# the cartoon oval's collision (tools/asset-pipeline/oval/build.mjs): the purchased model's geometry, a build input
+apps/client/public/assets/maps/oval/
+
 # the user's source models (third-party licences): converted into apps/client/public/assets by the pipeline
 MODELS/
 3DMODELS/

@@ -300,7 +300,10 @@ export class Ground {
       if (Number.isNaN(gh[v])) continue;
       const x = gx0 + (v % gnx) * cell;
       const z = gz0 + Math.floor(v / gnx) * cell;
-      const c = mix3(PALETTE.verge, PALETTE.far, smoothstep(70, GROUND_PLAN.BAND_M, gEdge[v]));
+      // darker far from the roads, where nothing was measured (measured ground is the circuit's own: the oval's
+      // infield, 140 m from its lap, stays the verge's green)
+      const measured = this.data !== null && gridType(this.data.fine, x, z) !== GROUND.none;
+      const c = measured ? PALETTE.verge : mix3(PALETTE.verge, PALETTE.far, smoothstep(70, GROUND_PLAN.BAND_M, gEdge[v]));
       vid[v] = m.v(x, gh[v], z, shade(c, 0.94 + 0.12 * noise2(x / 55, z / 55, seed + 1)));
     }
     for (let cz = 0; cz < gnz - 1; cz++)

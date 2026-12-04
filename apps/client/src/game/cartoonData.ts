@@ -59,8 +59,9 @@ export interface CartoonDataFile {
     wallL: number[];
     wallR: number[];
   };
-  /** Fine grid: GROUND codes (base64 bytes) and heights (base64 little-endian uint16, cm above `base`). */
-  fine: { base: number; type: string; h: string };
+  /** Fine grid: GROUND codes (base64 bytes) and heights (base64 little-endian uint16, cm above `base`); how far from
+   *  the roads it reaches (m), when not GROUND_GRID's (the oval's whole infield, its road course in it). */
+  fine: { base: number; type: string; h: string; reach?: number };
   /** Coarse grid: heights only. */
   coarse: { base: number; h: string };
   /** Boxes: x, z, yaw, len, wid, y0, y1, overhead (0/1), each rounded to 0.1 m (yaw to 0.01). */
@@ -191,7 +192,7 @@ export function decodeCartoonData(td: TrackData, f: CartoonDataFile): CartoonDat
   const n = td.centerline.length / 3;
   if (!f || f.v !== CARTOON_DATA_VERSION || f.n !== n || f.lap.y.length !== n) return null;
   const m = (a: number[]) => Float64Array.from(a, (v) => v / 100);
-  const fineGrid = groundGrid(td, GROUND_GRID.fine.cell, GROUND_GRID.fine.reach);
+  const fineGrid = groundGrid(td, GROUND_GRID.fine.cell, f.fine.reach ?? GROUND_GRID.fine.reach);
   const coarseGrid = groundGrid(td, GROUND_GRID.coarse.cell, GROUND_GRID.coarse.reach);
   const fineType = fromBase64(f.fine.type);
   if (fineType.length !== fineGrid.cells.length) return null;
