@@ -12,9 +12,14 @@ const WIDTH := 0.26
 const LIFE_S := 45.0
 const FADE_S := 10.0
 const MAX_SEGS := 1600
-## Sliding speed (m/s) from which a wheel marks, and at which the mark is darkest.
-const MARK_START := 4.0
-const MARK_FULL := 12.0
+## A wheel marks the road when it slides well past its tyre's grip peak (the user, 2026-12-05: "you always leave a mark
+## on the road when braking, that is not realistic, just on some cases"): a tyre braking or cornering at its peak, as
+## ABS holds it, grips and leaves next to nothing; a locked wheel, wheelspin or a car sliding sideways lays rubber.
+## Measured as the combined slip over the peak (slip ratio over kappa_peak, slip angle over alpha_peak, 1 at the peak):
+## marks from SLIP_START, darkest at SLIP_FULL, and only above MIN_SPEED (m/s) of sliding across the road.
+const SLIP_START := 1.8
+const SLIP_FULL := 4.0
+const MIN_SPEED := 3.0
 const LIFT := 0.018
 const DARK := 0.55
 
@@ -55,13 +60,18 @@ func _init() -> void:
 ## A car's sliding wheels this frame (call for each car near the camera).
 func mark(v: Vehicle) -> void:
 	var den := maxf(float(v.telemetry.speed), 2.5)
+	var kp := maxf(1e-3, v.tire.p.kappa_peak)
+	var ap := tan(maxf(1e-3, v.tire.p.alpha_peak))
 	var vid := v.get_instance_id() << 3
 	for wi in v.wheels.size():
 		var w: Wheel = v.wheels[wi]
 		var key := vid | wi
 		var ok := w.contact and (w.surface == "asphalt" or w.surface == "curb")
-		var slide := den * sqrt(w.slip_ratio * w.slip_ratio + pow(tan(clampf(w.slip_angle, -1.3, 1.3)), 2.0)) if ok else 0.0
-		if slide < MARK_START:
+		var ta := tan(clampf(w.slip_angle, -1.3, 1.3))
+		# past the peak, and sliding fast enough across the road to scrub rubber off
+		var over := sqrt(pow(w.slip_ratio / kp, 2.0) + pow(ta / ap, 2.0)) if ok else 0.0
+		var slide := den * sqrt(w.slip_ratio * w.slip_ratio + ta * ta) if ok else 0.0
+		if over < SLIP_START or slide < MIN_SPEED:
 			_last.erase(key)
 			continue
 		var p := w.cp + w.n * LIFT
@@ -71,7 +81,7 @@ func mark(v: Vehicle) -> void:
 		var a: Vector3 = _last[key]
 		if a.distance_squared_to(p) < SEG_M * SEG_M:
 			continue
-		lay(a, p, w.n, clampf((slide - MARK_START) / (MARK_FULL - MARK_START), 0.25, 1.0))
+		lay(a, p, w.n, clampf((over - SLIP_START) / (SLIP_FULL - SLIP_START), 0.25, 1.0))
 		_last[key] = p
 
 ## One segment of mark from a to b on a surface of normal n, as dark as k (0..1); tests lay them directly.
