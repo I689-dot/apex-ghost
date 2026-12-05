@@ -390,6 +390,30 @@ func touch_assists(a: Dictionary) -> Dictionary:
 		a.stability = true
 	return a
 
+## A phone's cabin from the seat (the Compatibility renderer has none of the PC's indirect light: the dash at 6 / 255
+## against 16, the roof 25 against 69, 2026-12-05, the user's "cockpit ... looks dark"): a soft light at the driver's
+## eye, no shadow, reaching the cabin only, lit while the cockpit view is on.
+const CABIN_FILL_ENERGY := 0.9
+const CABIN_FILL_RANGE_M := 2.0
+var _cabin_light: OmniLight3D = null
+
+func _cabin_fill(inside: bool) -> void:
+	if _cabin_light == null:
+		if not inside or RenderingServer.get_current_rendering_method() != "gl_compatibility":
+			return
+		_cabin_light = OmniLight3D.new()
+		_cabin_light.name = "cabin_fill"
+		_cabin_light.light_energy = CABIN_FILL_ENERGY
+		_cabin_light.omni_range = CABIN_FILL_RANGE_M
+		_cabin_light.omni_attenuation = 1.4
+		_cabin_light.light_color = Color(1.0, 0.97, 0.92)
+		_cabin_light.shadow_enabled = false
+		_cabin_light.light_specular = 0.2
+		cockpit.camera.add_child(_cabin_light)
+		_cabin_light.position = Vector3(0, 0.1, 0.15)
+	if _cabin_light.visible != inside:
+		_cabin_light.visible = inside
+
 ## My car fallen through a hole in the map (the user, 2026-12-05: "places in all the maps where you can fall below"):
 ## more than AiDriver.FALL_M under the road's nearest centreline point and in the air for AiDriver.FALL_AIR_S, put back
 ## with no penalty.
@@ -907,6 +931,7 @@ func _process_inner(dt: float) -> void:
 			cockpit.hidden = true
 	view_cam.current = true
 	var in_cockpit := view_cam == cockpit.camera
+	_cabin_fill(in_cockpit)
 	CarVisual.cockpit_glass = 1.0 if in_cockpit else 0.0
 	my_visual.update_cockpit_glass(CarVisual.cockpit_glass)
 	my_visual.set_inside(in_cockpit)

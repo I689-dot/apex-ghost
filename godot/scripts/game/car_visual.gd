@@ -755,12 +755,17 @@ func set_lights(brake: bool, headlights_on: bool, night: float) -> void:
 		_pool.visible = headlights_on
 		(_pool.material_override as StandardMaterial3D).albedo_color = Color(1, 1, 1, 0.55 * minf(1.0, night + 0.3) if headlights_on else 0.0)
 
-## Glass seen from inside the cockpit is dark (sun strips and lettering are printed on the outside of the texture).
+## Glass seen from inside the cockpit is dark (sun strips and lettering are printed on the outside of the texture), and
+## clear: at most COCKPIT_GLASS_A opaque from the seat (a windscreen lets 85-90 % through; some models' glass is half
+## opaque, and darkened so it took the road outside from 141 to 76 / 255 on the phone, the user's "when driving on the
+## cockpit camera it looks dark (the outside)", 2026-12-05).
+const COCKPIT_GLASS_A := 0.12
+
 func update_cockpit_glass(v: float) -> void:
 	for gm: Array in _glass_mats:
 		var m: StandardMaterial3D = gm[0]
 		var base: Color = gm[1]
-		m.albedo_color = Color(lerpf(base.r, base.r * 0.12 + 0.01, v), lerpf(base.g, base.g * 0.12 + 0.01, v), lerpf(base.b, base.b * 0.12 + 0.01, v), base.a)
+		m.albedo_color = Color(lerpf(base.r, base.r * 0.12 + 0.01, v), lerpf(base.g, base.g * 0.12 + 0.01, v), lerpf(base.b, base.b * 0.12 + 0.01, v), lerpf(base.a, minf(base.a, COCKPIT_GLASS_A), v))
 	for sm: Array in _strip_mats:
 		var m2: StandardMaterial3D = sm[0]
 		var base2: Color = sm[1]
