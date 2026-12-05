@@ -590,7 +590,17 @@ static func rate_prompt_answered(rated: bool) -> void:
 
 # --------------------------------------------------------------- credits ---
 
+## Testing on a phone (the user, 2026-12-05: "give me infinite coins on my phone for testing"): the hidden setting
+## devInfinite, honoured only by a debug build (never a release), shows endless credits and coins and spends none.
+## The saved balances stay as they are underneath.
+static func dev_infinite() -> bool:
+	return OS.is_debug_build() and bool(Settings.data.get("devInfinite", false))
+
+const DEV_CREDITS := 999999999
+
 static func add_credits(n: int) -> void:
+	if n < 0 and dev_infinite():
+		return
 	if dry:
 		_data.dryCredits = int(_data.get("dryCredits", 0)) + n
 		return
@@ -599,6 +609,8 @@ static func add_credits(n: int) -> void:
 	CareerData.save_career(c)
 
 static func credits() -> int:
+	if dev_infinite():
+		return DEV_CREDITS
 	return int(CareerData.load_career().coins)
 
 static func grant(rw: Array) -> void:

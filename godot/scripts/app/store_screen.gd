@@ -73,7 +73,12 @@ static func online_licence() -> Dictionary:
 
 ## The balance shown: the server's when signed in, the preview's otherwise.
 static func coins() -> int:
+	if Progression.dev_infinite():
+		return DEV_COINS
 	return int(_live.coins) if signed_in() and _live.has("coins") else preview_coins
+
+## A debug build's endless coins (Progression.dev_infinite).
+const DEV_COINS := 999999
 
 ## Fetches the wallet and the invite (at most every 20 s unless forced) and redraws.
 static func refresh(rerender: Callable, force: bool = false) -> void:
@@ -373,6 +378,8 @@ static func _spend(app: App, it: Dictionary, rerender: Callable) -> void:
 		ok_row.add_child(UIKit.button(I18n.t("OK"), close, true))
 		body.add_child(ok_row)
 		return
+	if Progression.dev_infinite():
+		preview_coins = maxi(preview_coins, DEV_COINS)
 	var after: int = preview_coins - int(it.price)
 	var rows := UIW.vbox(4)
 	for r: Array in [[I18n.t("Your coins"), fmt(preview_coins)], [I18n.t("Price"), "−" + fmt(it.price)], [I18n.t("Left after"), fmt(after)]]:
