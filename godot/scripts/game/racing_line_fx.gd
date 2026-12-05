@@ -1,7 +1,7 @@
 class_name RacingLineFx
 extends Node3D
-## Racing-line assist after the F1 games' dynamic line (port of game/racingLineFx.ts): a ribbon of soft chevrons
-## pointing the way, coloured from what *your* car needs now. Ahead of the car the colour comes from the deceleration
+## Racing-line assist after the F1 games' dynamic line (port of game/racingLineFx.ts): a ribbon of flat plates (chevrons
+## before 2026-12-05), coloured from what *your* car needs now. Ahead of the car the colour comes from the deceleration
 ## needed to get from the current speed down to the line's target speed there (green: keep going, amber: lift / light
 ## braking, red: brake hard now); further away it shows the line's own plan. "corners" shows only braking zones and
 ## corners; "full" the whole lap.
