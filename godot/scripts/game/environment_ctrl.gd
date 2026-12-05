@@ -401,11 +401,13 @@ func _apply_shadows(q: Dictionary) -> void:
 	sun.directional_shadow_blend_splits = not compat
 	# the edges: the preset's soft shadows (High, Ultra) filter with the most samples (Spa at 1080p, High: 153 -> 128 fps
 	# with the short cascade, 148 with the medium filter, which left a visible grain); the others a light filter, not hard
-	# texels. The Compatibility renderer (phones) blurs far more for the same setting: its light filter smeared the car's
-	# shadow away on the Pixel 10a; the lightest one keeps its shape with soft edges
+	# texels. The Compatibility renderer (phones) takes the light filter too: with the 1024 map of 2026-11-23 it smeared
+	# the car's shadow away on the Pixel 10a and the lightest one was kept, but that drew every diagonal edge in
+	# stair-steps (the user, 2026-12-05: "instead of a diagonal line you see stair-stepped lines"); at 2048-4096 with the
+	# 11 m first cascade the light filter keeps the car's shadow and smooths the steps (the cockpit's pillar on the dash)
 	var filter := RenderingServer.SHADOW_QUALITY_SOFT_HIGH if bool(q.softShadows) else RenderingServer.SHADOW_QUALITY_SOFT_LOW
 	if compat:
-		filter = RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW
+		filter = RenderingServer.SHADOW_QUALITY_SOFT_LOW
 	RenderingServer.directional_soft_shadow_filter_set_quality(filter)
 
 ## Whether the sun casts shadows. Always on the Compatibility renderer (phones): there a sun without shadows lights the
