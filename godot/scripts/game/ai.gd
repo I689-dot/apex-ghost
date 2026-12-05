@@ -3,6 +3,11 @@ extends RefCounted
 ## Racing AI (port of game/ai.ts): pure-pursuit steering along a racing line (plus its own small offset) and a
 ## quasi-steady-state speed profile. Also the racing line builder and the speed profile (statics).
 
+## A car this far under the road's nearest centreline point has fallen through the map (m): put back on it.
+const FALL_M := 12.0
+const FALL_AIR_S := 1.0
+## (m from the centreline: as far as "off the circuit" begins)
+const FALL_NEAR_M := 22.0
 const G := 9.81
 const RHO := 1.225
 ## Fastest throttle application (per second): 0 -> full in 0.25 s.
@@ -627,7 +632,12 @@ func update(dt: float, race_started: bool, weather_grip: float, checkpoint_s: fl
 	_stuck = _stuck + dt if race_started and speed < 2.0 and not in_pit_lane else 0.0
 	_off_track = _off_track + dt if lateral > 22.0 and not in_pit_lane else 0.0
 	_wrong_way = _wrong_way + dt if race_started and fx * tx + fz * tz < -0.2 and speed < 12.0 else 0.0
-	if _stuck > 4.0 or _off_track > 3.0 or _wrong_way > 3.0:
+	# fallen through a hole in the map (the user, 2026-12-05: "places in all the maps where you can fall below"): well
+	# under the road beside it, it would never count as off the circuit. In the air for over a second, and near the road
+	# (FALL_NEAR_M): a car that flies off an edge far out is off the circuit, the recovery below (ailap on the
+	# Nordschleife: 29 m out and 12 m down after leaving the track)
+	var fallen := p.y < float(cl[i * 3 + 1]) - FALL_M and float(vehicle.telemetry.airborne) > FALL_AIR_S and lateral < FALL_NEAR_M
+	if fallen or _stuck > 4.0 or _off_track > 3.0 or _wrong_way > 3.0:
 		var k := index_at(t, checkpoint_s + 2.0 if checkpoint_s >= 0.0 else s - 10.0)
 		var k2b := (k + 1) % n
 		var yaw := atan2(cl[k2b * 3] - cl[k * 3], cl[k2b * 3 + 2] - cl[k * 3 + 2])

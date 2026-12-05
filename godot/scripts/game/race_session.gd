@@ -338,6 +338,12 @@ func request_reset() -> void:
 	if now - last_reset_at < 4000.0:
 		flash(I18n.t("Reset available again in a moment"))
 		return
+	_place_back(true)
+
+## My car back on the track a little before the last gate it passed (the grid before the first): `penalised` for the
+## player's own reset (an incident, the reset flag the race control may penalise); not for a fall through the map.
+func _place_back(penalised: bool) -> void:
+	var now := conn.server_now()
 	var tr: RaceTracker.PlayerRaceState = local_tracker.players.get(me)
 	var gates: Array = track_data.gates
 	var n := gates.size()
@@ -365,13 +371,32 @@ func request_reset() -> void:
 	last_reset_at = now
 	freeze_until = now + Const.RESET_FREEZE_MS
 	vehicle.frozen = true
-	reset_flag_samples = 2 # make sure at least one packet carries the reset flag
-	incident(4)
 	track.reset_hint()
 	limits.reset()
+	if not penalised:
+		flash(I18n.t("Back on the track"))
+		return
+	reset_flag_samples = 2 # make sure at least one packet carries the reset flag
+	incident(4)
 	# the time penalty (if any) is announced by the lap logic's penalty event
 	if my_laps == 0:
 		flash(I18n.t("Reset to the track"))
+
+## My car fallen through a hole in the map (the user, 2026-12-05: "places in all the maps where you can fall below"):
+## more than AiDriver.FALL_M under the road's nearest centreline point and in the air for AiDriver.FALL_AIR_S, put back
+## with no penalty.
+var _fall_hint := 0
+
+func _rescue_fallen() -> void:
+	if start_at == null or conn.server_now() < start_at or vehicle.frozen:
+		return
+	var p := vehicle.global_position
+	_fall_hint = TrackMath.nearest_centerline_index(track_data, p.x, p.y, p.z, _fall_hint, 30)
+	var cl: Array = track_data.centerline
+	var k := _fall_hint * 3
+	var near := Vector2(p.x - float(cl[k]), p.z - float(cl[k + 2])).length() < AiDriver.FALL_NEAR_M
+	if near and p.y < float(cl[k + 1]) - AiDriver.FALL_M and float(vehicle.telemetry.airborne) > AiDriver.FALL_AIR_S:
+		_place_back(false)
 
 # ----------------------------------------------------- optional modules ---
 
@@ -668,6 +693,7 @@ func _physics_inner(dt: float) -> void:
 		after_contacts()
 	if step_count % RESCUE_STEPS == 0:
 		rescue_cars()
+		_rescue_fallen()
 	drain_contacts()
 	step_count += 1
 	# stamp each sample with the time of its own physics step
