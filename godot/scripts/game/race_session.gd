@@ -97,7 +97,7 @@ func load_session(progress: Callable) -> void:
 		tuned = Garage.apply_upgrades(tuned)
 	vehicle = Vehicle.new()
 	vehicle.auto_step = true
-	vehicle.setup_car(tuned, track.ground_query, Settings.data.assists.duplicate(), damage)
+	vehicle.setup_car(tuned, track.ground_query, touch_assists(Settings.data.assists.duplicate()), damage)
 	vehicle.apply_setup(CarSetup.vehicle_setup(Settings.data.carSetup))
 	add_child(vehicle)
 	if contact:
@@ -315,7 +315,7 @@ func toggle_pause(open: Variant = null) -> void:
 func apply_settings() -> void:
 	var s: Dictionary = Settings.data
 	kb.set_bindings(s.bindings)
-	vehicle.assists = s.assists.duplicate()
+	vehicle.assists = touch_assists(s.assists.duplicate())
 	vehicle.drivetrain.manual = bool(s.manualGearbox)
 	cockpit.set_fov(float(s.fov))
 	cockpit.apply_seat()
@@ -381,6 +381,14 @@ func _place_back(penalised: bool) -> void:
 	# the time penalty (if any) is announced by the lap logic's penalty event
 	if my_laps == 0:
 		flash(I18n.t("Reset to the track"))
+
+## A touch screen's driving: stability control on whatever the setting (the user, 2026-12-05: "on phone, when pressing
+## the brake and steering you drift and is impossible to drive"; a touch brake is all or nothing and the rear stepped
+## out with nothing to catch it). Keys, pads and wheels keep the player's assists.
+func touch_assists(a: Dictionary) -> Dictionary:
+	if UIKit.touch():
+		a.stability = true
+	return a
 
 ## My car fallen through a hole in the map (the user, 2026-12-05: "places in all the maps where you can fall below"):
 ## more than AiDriver.FALL_M under the road's nearest centreline point and in the air for AiDriver.FALL_AIR_S, put back

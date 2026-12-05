@@ -16,6 +16,9 @@ func _init() -> void:
 const TOUCH_HS_KEEP := 0.55
 const TOUCH_HS_V0 := 60.0 / 3.6
 const TOUCH_HS_V := 200.0 / 3.6
+## A touch brake eases off with the steering lock, as a driver trail-brakes (the AI brakes so too): up to this share
+## less at full lock (the user, 2026-12-05: braking and steering on a phone "you drift and is impossible to drive").
+const TOUCH_TRAIL := 0.45
 
 func update(_dt: float, kb: KeyboardInput, speed_ms: float, reverse: bool) -> Controls:
 	var s: Dictionary = Settings.data
@@ -36,6 +39,8 @@ func update(_dt: float, kb: KeyboardInput, speed_ms: float, reverse: bool) -> Co
 			continue
 		var thr := clampf(src.throttle, 0.0, 1.0)
 		var brk := clampf(src.brake, 0.0, 1.0)
+		if src == InputState.touch:
+			brk *= 1.0 - TOUCH_TRAIL * clampf(absf(float(src.steer)), 0.0, 1.0)
 		out.throttle = maxf(out.throttle, brk if reverse else thr)
 		out.brake = maxf(out.brake, thr if reverse else brk)
 		out.handbrake = maxf(out.handbrake, clampf(src.handbrake, 0.0, 1.0))
