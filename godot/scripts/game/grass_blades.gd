@@ -18,8 +18,16 @@ class BladeChunk:
 	var x: float
 	var z: float
 	var r: float
+	var on := false
 
 var chunks: Array = []
+## The chunks by the CHUNK_M grid square their centre is in, and the largest chunk's reach: each frame looks only at the
+## squares round the camera and the chunks shown (every chunk of the circuit was tested every frame).
+var _by_key: Dictionary = {}
+var _max_r := 0.0
+var _shown: Array[BladeChunk] = []
+## set_frame's uniform, kept (a new array every frame before).
+var _u_cars: Array = []
 var _mat := ShaderMaterial.new()
 var _time := 0.0
 
@@ -205,6 +213,11 @@ func _flush(bufs: Array, tufts: Array) -> void:
 		c.z = (lo.z + hi.z) / 2.0
 		c.r = Vector2(hi.x - lo.x, hi.z - lo.z).length() / 2.0 + 1.0
 		chunks.append(c)
+		var ck := int(floorf(c.x / CHUNK_M)) * 65536 + int(floorf(c.z / CHUNK_M))
+		if not _by_key.has(ck):
+			_by_key[ck] = []
+		(_by_key[ck] as Array).append(c)
+		_max_r = maxf(_max_r, c.r)
 		bufs[kind] = PackedFloat32Array()
 
 ## Show the chunks within radius m of the camera (0: hidden).
@@ -216,14 +229,34 @@ func update_blades(cam: Vector3, radius: float) -> void:
 	_mat.set_shader_parameter("u_cam", cam)
 	_mat.set_shader_parameter("u_radius", radius)
 	_mat.set_shader_parameter("u_time", _time)
-	for c: BladeChunk in chunks:
-		c.node.visible = (c.x - cam.x) * (c.x - cam.x) + (c.z - cam.z) * (c.z - cam.z) < (radius + c.r) * (radius + c.r)
+	# the chunks shown that are now out of reach go, in place
+	var j := 0
+	for c: BladeChunk in _shown:
+		if (c.x - cam.x) * (c.x - cam.x) + (c.z - cam.z) * (c.z - cam.z) < (radius + c.r) * (radius + c.r):
+			_shown[j] = c
+			j += 1
+		else:
+			c.on = false
+			c.node.visible = false
+	_shown.resize(j)
+	# the chunks round the camera that came in reach (a centre within radius + its r lies in one of these squares)
+	var reach := radius + _max_r
+	for kx in range(int(floorf((cam.x - reach) / CHUNK_M)), int(floorf((cam.x + reach) / CHUNK_M)) + 1):
+		for kz in range(int(floorf((cam.z - reach) / CHUNK_M)), int(floorf((cam.z + reach) / CHUNK_M)) + 1):
+			var list: Variant = _by_key.get(kx * 65536 + kz)
+			if list == null:
+				continue
+			for c: BladeChunk in list:
+				if not c.on and (c.x - cam.x) * (c.x - cam.x) + (c.z - cam.z) * (c.z - cam.z) < (radius + c.r) * (radius + c.r):
+					c.on = true
+					c.node.visible = true
+					_shown.append(c)
 
 ## Wind (m/s over the ground), wetness and the cars brushing the grass (x, z, push 0..1), once a frame.
 func set_frame(wind: Vector2, wet: float, cars: Array) -> void:
 	_mat.set_shader_parameter("u_wind", wind)
 	_mat.set_shader_parameter("u_wet", wet)
-	var arr: Array = []
+	_u_cars.resize(GRASS_CARS)
 	for i in GRASS_CARS:
-		arr.append(Vector4(cars[i].x, cars[i].y, cars[i].z, 0.0) if i < cars.size() else Vector4(1e9, 1e9, 0, 0))
-	_mat.set_shader_parameter("u_cars", arr)
+		_u_cars[i] = Vector4(cars[i].x, cars[i].y, cars[i].z, 0.0) if i < cars.size() else Vector4(1e9, 1e9, 0, 0)
+	_mat.set_shader_parameter("u_cars", _u_cars)

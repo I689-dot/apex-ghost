@@ -15,8 +15,14 @@ class ShellCell:
 	var node: MultiMeshInstance3D
 	var x: float
 	var z: float
+	var on := false
 
 var cells: Array = []
+## The cells by the grid square their centre is in (_key): the update looks only at the squares round the camera, not
+## at every cell of the circuit (1,500-2,000; that loop, every few metres driven, was 2-3 ms of a phone's frame).
+var _by_key: Dictionary = {}
+## The cells shown now.
+var _shown: Array[ShellCell] = []
 var _mat := ShaderMaterial.new()
 var _last := Vector3(INF, 0, 0)
 var _last_q: Dictionary = {}
@@ -113,6 +119,10 @@ static func build(track_root: Node3D, lawn: Array, track: Dictionary, mask: Gras
 		sc.x = (lo.x + hi.x) / 2.0
 		sc.z = (lo.z + hi.z) / 2.0
 		out.cells.append(sc)
+		var ck := _key(sc.x, sc.z)
+		if not out._by_key.has(ck):
+			out._by_key[ck] = []
+		(out._by_key[ck] as Array).append(sc)
 	return out
 
 static func _key(x: float, z: float) -> int:
@@ -138,7 +148,37 @@ func update_shells(cam: Vector3, q: Dictionary, hide: bool = false) -> void:
 	visible = true
 	if cam.distance_squared_to(_last) < 9.0:
 		return
+	var full := _last.x == INF
 	_last = cam
-	var reach := pow(float(q.grassShellRadius) + CELL * 0.75, 2.0)
-	for c: ShellCell in cells:
-		c.node.visible = (c.x - cam.x) * (c.x - cam.x) + (c.z - cam.z) * (c.z - cam.z) < reach
+	var r := float(q.grassShellRadius) + CELL * 0.75
+	var reach := pow(r, 2.0)
+	if full:
+		# a new preset: every cell once
+		_shown.clear()
+		for c: ShellCell in cells:
+			c.on = (c.x - cam.x) * (c.x - cam.x) + (c.z - cam.z) * (c.z - cam.z) < reach
+			c.node.visible = c.on
+			if c.on:
+				_shown.append(c)
+		return
+	# the cells shown that are now out of reach go, in place
+	var j := 0
+	for c: ShellCell in _shown:
+		if (c.x - cam.x) * (c.x - cam.x) + (c.z - cam.z) * (c.z - cam.z) < reach:
+			_shown[j] = c
+			j += 1
+		else:
+			c.on = false
+			c.node.visible = false
+	_shown.resize(j)
+	# the cells round the camera that came in reach (a centre within r lies in one of these squares)
+	for kx in range(int(floorf((cam.x - r) / CELL)), int(floorf((cam.x + r) / CELL)) + 1):
+		for kz in range(int(floorf((cam.z - r) / CELL)), int(floorf((cam.z + r) / CELL)) + 1):
+			var list: Variant = _by_key.get(kx * 65536 + kz)
+			if list == null:
+				continue
+			for c: ShellCell in list:
+				if not c.on and (c.x - cam.x) * (c.x - cam.x) + (c.z - cam.z) * (c.z - cam.z) < reach:
+					c.on = true
+					c.node.visible = true
+					_shown.append(c)

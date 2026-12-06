@@ -12,6 +12,8 @@ const UI_HZ := 30.0
 const UI_HZ_TOUCH := 15.0
 ## A phone's share of the preset's car detail distance for the other cars (see load_session).
 const PHONE_CAR_LOD := 0.4
+## The cars brushing the grass this frame (GrassBlades.set_frame), kept: no array a frame.
+var _grass_cars: Array = []
 
 # ------------------------------------------------------------ loading ---
 
@@ -730,6 +732,7 @@ func _physics_inner(dt: float) -> void:
 	Prof.b("bots")
 	step_bots(race_t)
 	Prof.e("bots")
+	Prof.b("contact")
 	if contact:
 		pit_lane_contact()
 		move_kinematics(dt)
@@ -738,12 +741,15 @@ func _physics_inner(dt: float) -> void:
 		rescue_cars()
 		_rescue_fallen()
 	drain_contacts()
+	Prof.e("contact")
 	step_count += 1
 	# stamp each sample with the time of its own physics step
+	Prof.b("samples")
 	if step_count % STEPS_PER_SAMPLE == 0:
 		if not spectator:
 			sample_state(server_now)
 		sample_bots(server_now)
+	Prof.e("samples")
 
 func sample_state(server_now: float) -> void:
 	var v := vehicle
@@ -980,29 +986,40 @@ func _process_inner(dt: float) -> void:
 		Prof.b("track.vis")
 		track.update_visibility(cam_pos, q)
 		Prof.e("track.vis")
+	Prof.b("spray_smoke")
 	_update_spray(dt, cam_pos)
 	_update_tyre_smoke(dt, cam_pos)
+	Prof.e("spray_smoke")
+	Prof.b("windshield")
 	if windshield != null and not spectator:
 		windshield.update_fx(dt, weather.rain, v.telemetry.speed, get_viewport().get_visible_rect().size.aspect(), 1.0 - env.night * 0.8, cockpit.looking_forward and not outside and not pit_cam_on and not tv_on)
 		windshield.set_crack(damage.zones[0], cockpit.looking_forward and not outside and not pit_cam_on and not tv_on)
+	Prof.e("windshield")
+	Prof.b("grass")
 	if shells != null:
 		shells.update_shells(cam_pos, q, cinematic != null and cinematic.aerial)
 	if blades != null:
 		blades.update_blades(cam_pos, 0.0 if cinematic != null and cinematic.aerial else float(q.grassBladeRadius))
-		var gcars: Array = [Vector3(vehicle.global_position.x, vehicle.global_position.z, minf(1.0, vehicle.telemetry.speed / 40.0))]
-		for rr: Remote in remotes.values():
+		var gcars := _grass_cars
+		gcars.clear()
+		gcars.append(Vector3(vehicle.global_position.x, vehicle.global_position.z, minf(1.0, vehicle.telemetry.speed / 40.0)))
+		for slot: Variant in remotes:
+			var rr: Remote = remotes[slot]
 			if gcars.size() >= GrassBlades.GRASS_CARS:
 				break
 			if rr.visual.visible:
 				gcars.append(Vector3(rr.visual.global_position.x, rr.visual.global_position.z, minf(1.0, rr.vel.length() / 40.0)))
 		blades.set_frame(Vector2(1.2, 0.5) * (0.6 + 0.8 * weather.rain), weather.wetness, gcars)
+	Prof.e("grass")
 	Prof.b("audio")
 	Prof.mark("p.track_shells")
 	update_audio(dt, view_cam)
 	Prof.e("audio")
 	Prof.mark("p.audio")
+	Prof.b("wake_ghost")
 	update_wake()
 	update_ghost(server_now)
+	Prof.e("wake_ghost")
 
 	# the HUD's numbers and tables at 30 Hz, a touch screen's at 15: the eye cannot tell, the phone's CPU can (on the
 	# Pixel 10a the HUD was 1.55 ms of a 30-40 ms race frame at 30 Hz, every frame there, 2026-12-06)
