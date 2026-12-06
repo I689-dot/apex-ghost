@@ -412,7 +412,7 @@ func step_gather() -> bool:
 	var dmg := damage
 	for i in 4:
 		var w := wheels[i]
-		_g_hits[i] = _cast(p + l * w.hx + u * w.hy + f * w.hz, -u, w.rest_len + w.radius + dmg.ride_drop(w.key))
+		_g_hits[i] = _cast(p + l * w.hx + u * w.hy + f * w.hz, -u, w.rest_len + w.radius + dmg.ride_drop(i))
 	return true
 
 ## The last part, on the main thread: what compute left, in the single step's order.
@@ -588,7 +588,7 @@ func step_compute(dt: float, c: Controls) -> void:
 		var vel := (w.compression - w.prev_compression) / dt
 		var avel := absf(vel)
 		var dvv: float = avel * CH.damperLow if avel <= CH.damperKnee else CH.damperKnee * CH.damperLow + (avel - CH.damperKnee) * CH.damperHigh
-		var damp: float = (w.c_bump if vel > 0.0 else w.c_rebound) * signf(vel) * dvv * dmg.damper_scale(w.key)
+		var damp: float = (w.c_bump if vel > 0.0 else w.c_rebound) * signf(vel) * dvv * dmg.damper_scale(i)
 		var fs: float = w.k * w.compression + damp
 		var other := wheels[i ^ 1]
 		fs += (arb_f if w.front else arb_r) * (w.compression - other.compression)
@@ -665,6 +665,32 @@ func step_compute(dt: float, c: Controls) -> void:
 	var roll_r := rad_to_deg(atan2(wheels[2].compression - wheels[3].compression, float(car.trackRear) if car.trackRear else 1.6))
 	var TP := C.TYRE_PRESSURE
 	var TT := C.TYRE_TEMP
+	# the tables' values and the car's, read once a step rather than once a wheel (the same numbers: a table lookup is
+	# a hashed string, ~40 a wheel cost 10-15 % of this section)
+	var tp_atm: float = TP.atmPsi
+	var tp_target: float = TP.targetPsi
+	var tp_stiff_exp: float = TP.stiffExp
+	var tp_flex_exp: float = TP.flexExp
+	var camber_roll: float = CH.camberRoll
+	var camber_roll_ref: float = CH.camberRollRef
+	var camber_grip_k: float = CH.camberGrip
+	var relax_min: float = CH.relaxMin
+	var relax_max: float = CH.relaxMax
+	var relax_m: float = CH.relaxM
+	var opt_c: float = compound.optimumC
+	var wet_tyre: bool = compound.get("id", "") == "wet"
+	var heat_cap: float = compound.heatCap
+	var heat_size: float = s.tyreHeatScale if s.has("tyreHeatScale") and s.tyreHeatScale != null else 1.0
+	var tt_scrub: float = TT.frontScrub
+	var tt_window: float = TT.windowC
+	var tt_fade: float = TT.hotFadeC
+	var tt_rolling: float = TT.rolling
+	var tt_flex: float = TT.flex
+	var tt_cool_base: float = TT.coolBase
+	var tt_cool_per_ms: float = TT.coolPerMs
+	var tt_wet_cool: float = TT.wetCool
+	var tt_road: float = TT.road
+	var tt_heat_capacity: float = TT.heatCapacity
 	for wi in 4:
 		var w := wheels[wi]
 		_a_wheel[wi] = 0
@@ -695,26 +721,26 @@ func step_compute(dt: float, c: Controls) -> void:
 		var vy := cv.dot(wl)
 		var surf: Dictionary = C.SURFACE_PROPS[w.surface]
 		# hot pressure from the cold setting (gas law)
-		w.pressure = (w.cold_psi + TP.atmPsi) * ((w.temp + 273.15) / (w.set_c + 273.15)) - TP.atmPsi
-		var pr := maxf(0.5, w.pressure / TP.targetPsi)
-		var stiff := pow(pr, TP.stiffExp)
-		var flex_k := minf(1.8, pow(pr, -TP.flexExp))
+		w.pressure = (w.cold_psi + tp_atm) * ((w.temp + 273.15) / (w.set_c + 273.15)) - tp_atm
+		var pr := maxf(0.5, w.pressure / tp_target)
+		var stiff := pow(pr, tp_stiff_exp)
+		var flex_k := minf(1.8, pow(pr, -tp_flex_exp))
 		# camber in roll
 		var body_roll := roll_f if w.front else roll_r
-		var lean: float = CH.camberRoll * (body_roll if w.left else -body_roll)
+		var lean: float = camber_roll * (body_roll if w.left else -body_roll)
 		# the static camber against the alignment the tyre was designed round (-3.0 front, -2.5 rear): more negative
 		# keeps the loaded outer tyre flatter in a corner, too much stands it on its inner shoulder
-		var off: float = lean - CH.camberRoll * CH.camberRollRef + (float(_camber[0 if w.front else 1]) - (-3.0 if w.front else -2.5))
-		var camber_grip: float = 1.0 - minf(0.08, CH.camberGrip * off * off)
-		var mu: float = (mu_base * surf.grip * dmg.grip_scale(w.key) * C.tyre_temp_grip(w.temp, compound.optimumC)
+		var off: float = lean - camber_roll * camber_roll_ref + (float(_camber[0 if w.front else 1]) - (-3.0 if w.front else -2.5))
+		var camber_grip: float = 1.0 - minf(0.08, camber_grip_k * off * off)
+		var mu: float = (mu_base * surf.grip * dmg.grip_scale(wi) * C.tyre_temp_grip(w.temp, opt_c)
 			* Tyres.wear_grip(w.wear) * C.pressure_grip(w.pressure) * camber_grip * (1.0 - 0.06 * w.flat_spot)
-			* WetFx.aquaplane_grip(w.water, absf(vx), compound.get("id", "") == "wet"))
+			* WetFx.aquaplane_grip(w.water, absf(vx), wet_tyre))
 		var fz := w.fz
 		var R := w.radius
 		var den := maxf(absf(vx), 2.5)
 		# lateral slip through the tyre's relaxation length, longer under load
 		var alpha := atan2(-vy, maxf(absf(vx), 2.5))
-		var relax: float = maxf(CH.relaxMin, minf(CH.relaxMax, CH.relaxM * sqrt(maxf(0.0, fz) / w.fz0)))
+		var relax: float = maxf(relax_min, minf(relax_max, relax_m * sqrt(maxf(0.0, fz) / w.fz0)))
 		w.alpha_relax += (alpha - w.alpha_relax) * minf(1.0, ((absf(vx) + 2.0) * dt) / relax)
 		w.slip_angle = w.alpha_relax
 		# initial slope of the longitudinal curve (N per unit slip ratio)
@@ -753,16 +779,16 @@ func step_compute(dt: float, c: Controls) -> void:
 		w.fy = fy_t
 		w.angle += w.omega * dt
 		# tyre temperature
-		var slip_power: float = absf((fx_sum / SUB) * (w.omega * R - vx)) + absf(fy_t * vy) * (TT.frontScrub if w.front else 1.0)
-		var past := maxf(0.0, w.temp - compound.optimumC - TT.windowC)
-		var heat: float = (slip_power + (TT.rolling * fz + TT.flex * flex_k * (absf(fx_t) + absf(fy_t))) * absf(vx)) / (1.0 + past / TT.hotFadeC)
-		var size: float = s.tyreHeatScale if s.has("tyreHeatScale") and s.tyreHeatScale != null else 1.0
-		var cool: float = ((TT.coolBase + TT.coolPerMs * absf(vx)) * (1.0 + TT.wetCool * wetness) * (1.0 + 0.15 * (_ducts - 1.0)) * (w.temp - ambient_c)
-			+ (TT.road if w.contact else 0.0) * (w.temp - track_c)) * size
-		w.temp += ((heat - cool) / (TT.heatCapacity * compound.heatCap * size)) * dt
+		var slip_power: float = absf((fx_sum / SUB) * (w.omega * R - vx)) + absf(fy_t * vy) * (tt_scrub if w.front else 1.0)
+		var past := maxf(0.0, w.temp - opt_c - tt_window)
+		var heat: float = (slip_power + (tt_rolling * fz + tt_flex * flex_k * (absf(fx_t) + absf(fy_t))) * absf(vx)) / (1.0 + past / tt_fade)
+		var size := heat_size
+		var cool: float = ((tt_cool_base + tt_cool_per_ms * absf(vx)) * (1.0 + tt_wet_cool * wetness) * (1.0 + 0.15 * (_ducts - 1.0)) * (w.temp - ambient_c)
+			+ (tt_road if w.contact else 0.0) * (w.temp - track_c)) * size
+		w.temp += ((heat - cool) / (tt_heat_capacity * heat_cap * size)) * dt
 		# tread wear from sliding energy, faster when overheated
-		var over_t := maxf(0.0, w.temp - compound.optimumC - 15.0) / 30.0
-		w.wear = minf(1.0, w.wear + slip_power * dt * Tyres.WEAR_PER_J * Tyres.wear_rate(compound, wetness) * (1.0 + over_t) * dmg.wear_scale(w.key) * (1.0 + w.flat_spot))
+		var over_t := maxf(0.0, w.temp - opt_c - 15.0) / 30.0
+		w.wear = minf(1.0, w.wear + slip_power * dt * Tyres.WEAR_PER_J * Tyres.wear_rate(compound, wetness) * (1.0 + over_t) * dmg.wear_scale(wi) * (1.0 + w.flat_spot))
 		# locked under braking at speed: the tread scrubs flat where it touches
 		if w.contact and brake_in > 0.25 and absf(v_f) > 12.0 and w.slip_ratio < -0.75:
 			w.flat_spot = minf(1.0, w.flat_spot + dt * 0.11 * minf(2.0, absf(v_f) / 40.0))

@@ -5,6 +5,7 @@ extends RefCounted
 
 var _world: World3D
 var _query := PhysicsRayQueryParameters3D.new()
+var _space: PhysicsDirectSpaceState3D = null
 ## The game's smoothed pit lane and rough stretches (RoadPatches), or null.
 var patches: RoadPatches = null
 
@@ -17,7 +18,10 @@ func _init(world: World3D, road_patches: RoadPatches = null) -> void:
 
 ## Cast a ray; returns {} when nothing is hit within max_dist, else {dist, pos, normal, surface}.
 func cast(origin: Vector3, dir: Vector3, max_dist: float) -> Dictionary:
-	var space := _world.direct_space_state
+	# the world's space state, fetched once (the same object each time; fetching it was 1.5 us a ray)
+	if _space == null:
+		_space = _world.direct_space_state
+	var space := _space
 	_query.from = origin
 	_query.to = origin + dir * max_dist
 	var hit := space.intersect_ray(_query)

@@ -99,11 +99,13 @@ func tyres_changed() -> void:
 		version += 1
 	punctured = [false, false, false, false]
 
-func _corner_of(key: String) -> float:
-	return corners[CORNER_KEYS.find(key)]
+# By corner index, 0-3 in CORNER_KEYS' order (the vehicle's wheels): a string key's lookup cost 4-6 us a wheel ray on
+# the phone, in every car's step.
+func _corner_of(i: int) -> float:
+	return corners[i]
 
-func _flat(key: String) -> bool:
-	return punctured[CORNER_KEYS.find(key)]
+func _flat(i: int) -> bool:
+	return punctured[i]
 
 func power_scale() -> float:
 	return 1.0 - CAP_POWER * zones[4]
@@ -113,21 +115,22 @@ func alignment() -> float:
 	var d := corners[0] - corners[1] + (0.5 if punctured[0] else 0.0) - (0.5 if punctured[1] else 0.0)
 	return CAP_ALIGNMENT_RAD * clampf(d * 1.4 + signf(d) * zones[0] * 0.3, -1.0, 1.0)
 
-func _side_of(key: String) -> float:
-	return zones[2] if key[1] == "L" else zones[3]
+## The left wheels (FL, RL) take the left side's damage, the right ones the right side's.
+func _side_of(i: int) -> float:
+	return zones[2] if i % 2 == 0 else zones[3]
 
-func grip_scale(key: String) -> float:
-	var g := 1.0 - CAP_GRIP * minf(1.0, _corner_of(key) * 0.8 + _side_of(key) * 0.4)
-	return g * 0.35 if _flat(key) else g
+func grip_scale(i: int) -> float:
+	var g := 1.0 - CAP_GRIP * minf(1.0, _corner_of(i) * 0.8 + _side_of(i) * 0.4)
+	return g * 0.35 if _flat(i) else g
 
-func damper_scale(key: String) -> float:
-	return 1.0 - 0.35 * minf(1.0, _corner_of(key) * 0.7 + _side_of(key) * 0.4)
+func damper_scale(i: int) -> float:
+	return 1.0 - 0.35 * minf(1.0, _corner_of(i) * 0.7 + _side_of(i) * 0.4)
 
-func ride_drop(key: String) -> float:
-	return CAP_RIDE * minf(1.0, _side_of(key) * 0.5 + _corner_of(key) * 0.6) + (0.06 if _flat(key) else 0.0)
+func ride_drop(i: int) -> float:
+	return CAP_RIDE * minf(1.0, _side_of(i) * 0.5 + _corner_of(i) * 0.6) + (0.06 if _flat(i) else 0.0)
 
-func wear_scale(key: String) -> float:
-	return (1.0 + 2.5 * _corner_of(key)) * (6.0 if _flat(key) else 1.0)
+func wear_scale(i: int) -> float:
+	return (1.0 + 2.5 * _corner_of(i)) * (6.0 if _flat(i) else 1.0)
 
 func drag_scale() -> float:
 	return 1.0 + CAP_DRAG * minf(1.0, (zones[0] + zones[1] + zones[2] + zones[3]) / 2.2)
