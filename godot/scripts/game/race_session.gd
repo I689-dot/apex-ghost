@@ -247,6 +247,11 @@ func load_session(progress: Callable) -> void:
 		add_child(PerfProbe.new(self))
 		# it measures the whole scene at the chosen quality: no step-down
 		_step = STEP_GROUPS.size()
+	# dev: the AI drives your car (a phone's whole weekend measured without anyone at the wheel; a hidden setting, set
+	# over adb, debug builds only, as AUTODRIVE in DevTours)
+	if OS.is_debug_build() and bool(Settings.data.get("devAutodrive", false)) and not spectator:
+		autodrive = AiDriver.new(track_data, vehicle, 0.95, 0.0)
+		autodrive.human = false
 	# network
 	conn.message.connect(_on_message)
 	conn.binary.connect(_on_binary)
