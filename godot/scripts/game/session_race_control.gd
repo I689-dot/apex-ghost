@@ -164,7 +164,8 @@ func session_text(server_now: float) -> String:
 			var sa: float = start_at if start_at != null else 0.0
 			var left := sa + ms - maxf(server_now, sa if start_at != null else server_now)
 			return I18n.t("TIME UP · LEADER ON THE LAST LAP") if start_at != null and left <= 0.0 else I18n.t("TIME LEFT {clock}", {"clock": fmt_clock(left)})
-		return I18n.t("LAP {n}/{max}", {"n": mini(my_laps + 1, race.laps), "max": race.laps})
+		# (race.laps comes through the room's JSON: a float, shown "3.0")
+		return I18n.t("LAP {n}/{max}", {"n": mini(my_laps + 1, int(race.laps)), "max": int(race.laps)})
 	if finished_ms != null:
 		return I18n.t("SESSION COMPLETE")
 	if start_at == null:

@@ -612,7 +612,7 @@ func _chip_row(id: String) -> HBoxContainer:
 	if d != null and d.num:
 		var plate := PanelContainer.new()
 		plate.add_theme_stylebox_override("panel", UIKit.box(Color("f2f2f2"), Color(0, 0, 0, 0), 0, 3, Vector2(3, 0)))
-		plate.add_child(UIKit.label(str(d.num), 11, Color("111111"), false, 700))
+		plate.add_child(UIKit.label(str(int(d.num)), 11, Color("111111"), false, 700))
 		row.add_child(plate)
 	if d != null and d.country:
 		var flag := FlagIcon.make(d.country, 16)
@@ -671,7 +671,7 @@ func set_board(list: Array, me: String, names: Dictionary) -> void:
 			text = fmt_time(r.bestLapMs)
 		else:
 			text = "+%.3f" % ((r.gapMs if r.gapMs != null else 0.0) / 1000.0)
-		_board.add_child(_board_row("–" if r.bestLapMs == null else str(r.position), r.id, names.get(r.id, "?"), [_pit_tag()] if r.inPit else [], text, r.id == me, r.position == 1 and r.bestLapMs != null))
+		_board.add_child(_board_row("–" if r.bestLapMs == null else str(int(r.position)), r.id, names.get(r.id, "?"), [_pit_tag()] if r.inPit else [], text, r.id == me, r.position == 1 and r.bestLapMs != null))
 
 func _set_race_board(list: Array, me: String, names: Dictionary) -> void:
 	var rows := _tower_rows(list, me)
@@ -711,4 +711,5 @@ func _set_race_board(list: Array, me: String, names: Dictionary) -> void:
 			extra.append(UIKit.label("%s%d" % ["+" if moved > 0 else "−", absi(moved)], 11, UIKit.GOOD if moved > 0 else UIKit.BAD, false, 500))
 		if r.inPit:
 			extra.append(_pit_tag())
-		_board.add_child(_board_row(str(r.position), r.id, names.get(r.id, "?"), extra, text_of.call(r), r.id == me, r.position == 1))
+		# (the standings come through the room's JSON: floats, shown "1.0")
+		_board.add_child(_board_row(str(int(r.position)), r.id, names.get(r.id, "?"), extra, text_of.call(r), r.id == me, r.position == 1))
