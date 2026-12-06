@@ -444,6 +444,9 @@ static func _join_dialog(app: App) -> void:
 
 static func _quick(app: App, cards: HBoxContainer) -> void:
 	cards.add_child(_mode_card(I18n.t("Quick race"), "res://assets/ui/photo_hero_spa.webp", I18n.t("Any circuit, your settings, the AI"), func() -> void:
+		# a quick race is no cup's: a career race left unfinished stays recorded as the event until then (seen on the
+		# phone, 2026-12-06: a quick race showed the Rookie Cup's fixed rules, and its result would have scored there)
+		Progression.clear_event()
 		app.set_ui(Control.new())
 		var err := await app.join(LocalRoom.create(), MobileHome.nick())
 		if err != "":
@@ -451,6 +454,7 @@ static func _quick(app: App, cards: HBoxContainer) -> void:
 	for t: Dictionary in app.track_index:
 		var id: String = t.id
 		cards.add_child(_mode_card(I18n.t(str(t.name)), MobileUI.photo(str(t.get("map", "")), "aerial"), I18n.t("{km} km · 3 laps", {"km": "%.1f" % (float(t.length) / 1000.0)}), func() -> void:
+			Progression.clear_event()
 			if not Packs.ready_for(id):
 				offer_download(app, id, func() -> void: _solo(app, id, 3, 9, 2))
 				return
