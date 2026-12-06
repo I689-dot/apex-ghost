@@ -504,6 +504,13 @@ func render_watch() -> void:
 func render_briefing() -> void:
 	if room.is_empty() or conn == null:
 		return
+	# a phone's qualifying rewards still open over its results: the race waits until they are closed (it used to load
+	# and start behind them), up to the briefing's own limit (start_loading then closes them)
+	if MobileRaceSetup.wanted(self) and top_modal() != null:
+		var open := top_modal()
+		if not open.tree_exited.is_connected(_briefing_after_modal):
+			open.tree_exited.connect(_briefing_after_modal, CONNECT_ONE_SHOT)
+		return
 	screen = "briefing"
 	var mine := my_info()
 	if not mine.is_empty() and mine.get("tyre") != Settings.data.carSetup.tyre:
@@ -516,6 +523,10 @@ func render_briefing() -> void:
 			send({"t": "briefed"})
 		return
 	set_ui(BriefingScreen.build_briefing(self))
+
+func _briefing_after_modal() -> void:
+	if not room.is_empty() and room.get("phase") == "briefing":
+		render_briefing.call_deferred()
 
 ## Menus and modals are enlarged on a touch screen; the race (HUD, touch pads) keeps the base scale.
 func _apply_ui_scale() -> void:
@@ -583,6 +594,12 @@ func start_loading(race: Dictionary, start_at: Variant) -> void:
 		return
 	if screen == "loading" and pending_race.get("raceId") == race.raceId:
 		return
+	# a phone's modal left from the last session (its rewards, when the briefing's time ran out first): not over the race
+	# (freed, not closed: closing the rewards can show an ad; they are paid already)
+	if MobileRaceSetup.wanted(self):
+		for c in overlay_layer.get_children():
+			if c.has_meta("modal"):
+				c.queue_free()
 	screen = "loading"
 	pending_race = race
 	pending_start_at = start_at
