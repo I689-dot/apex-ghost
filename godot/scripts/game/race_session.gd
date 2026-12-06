@@ -245,6 +245,8 @@ func load_session(progress: Callable) -> void:
 	# dev: the phone's frame broken down by part of the scene (PerfProbe; a hidden setting, set over adb)
 	if bool(Settings.data.get("perfProbe", false)):
 		add_child(PerfProbe.new(self))
+		# it measures the whole scene at the chosen quality: no step-down
+		_step = STEP_GROUPS.size()
 	# network
 	conn.message.connect(_on_message)
 	conn.binary.connect(_on_binary)
