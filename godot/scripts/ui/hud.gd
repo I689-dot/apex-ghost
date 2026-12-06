@@ -44,6 +44,11 @@ var overlays := RaceOverlays.new()
 var timing := TimingScreen.new()
 var _last_pen_key := ""
 var _board_key := ""
+## The race board's rows as built (who, where, in the pits) and their right-hand labels: when only the times change
+## (most updates in a race) the labels take the new text and the rows stay (rebuilding ~60 nodes 15 times a second was
+## most of the HUD's 5 ms an update on a phone).
+var _board_skey := ""
+var _board_em: Array[Label] = []
 var _hud_key := ""
 var _flag_kind := ""
 var _flag_blink := 0.0
@@ -655,6 +660,7 @@ func set_board(list: Array, me: String, names: Dictionary) -> void:
 	if key == _board_key:
 		return
 	_board_key = key
+	_board_skey = ""
 	for c in _board.get_children():
 		c.queue_free()
 	for r: Variant in rows:
@@ -694,6 +700,16 @@ func _set_race_board(list: Array, me: String, names: Dictionary) -> void:
 	if key == _board_key:
 		return
 	_board_key = key
+	var skey := "|".join(rows.map(func(r: Variant) -> String: return "-" if r == null else "%s%s%s" % [r.id, r.position, r.inPit]))
+	if skey == _board_skey:
+		var i := 0
+		for r: Variant in rows:
+			if r != null:
+				_board_em[i].text = text_of.call(r)
+				i += 1
+		return
+	_board_skey = skey
+	_board_em.clear()
 	for c in _board.get_children():
 		c.queue_free()
 	for r: Variant in rows:
@@ -712,4 +728,6 @@ func _set_race_board(list: Array, me: String, names: Dictionary) -> void:
 		if r.inPit:
 			extra.append(_pit_tag())
 		# (the standings come through the room's JSON: floats, shown "1.0")
-		_board.add_child(_board_row(str(int(r.position)), r.id, names.get(r.id, "?"), extra, text_of.call(r), r.id == me, r.position == 1))
+		var brow := _board_row(str(int(r.position)), r.id, names.get(r.id, "?"), extra, text_of.call(r), r.id == me, r.position == 1)
+		_board.add_child(brow)
+		_board_em.append(brow.get_child(0).get_child(-1) as Label)
