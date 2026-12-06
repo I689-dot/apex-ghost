@@ -815,7 +815,11 @@ func apply_dents() -> void:
 	for mi: MeshInstance3D in _body_meshes:
 		if mi.mesh == null:
 			continue
-		var inv := mi.global_transform.affine_inverse() * global_transform
+		# car space -> the mesh's; before the car is in the scene (CarPaint.apply on the intro's car) from the nodes between
+		# them: global_transform there is an engine error and the identity
+		var inv := Transform3D.IDENTITY
+		if not dents.is_empty():
+			inv = mi.global_transform.affine_inverse() * global_transform if is_inside_tree() else DashDisplays._rel(mi, self).affine_inverse()
 		var pts := PackedVector4Array()
 		var dirs := PackedVector4Array()
 		for i in MAX_DENTS:
