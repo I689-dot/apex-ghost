@@ -16,6 +16,10 @@ func _init(session: RaceSession) -> void:
 	name = "perf_probe"
 
 func _ready() -> void:
+	# the profiler's every section in the log too ("PROF" lines every 3 s, ms a frame)
+	Prof.active = true
+	Prof.on = true
+	Prof.full = true
 	_run.call_deferred()
 
 func _run() -> void:

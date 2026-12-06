@@ -7,6 +7,9 @@ extends SessionWorld
 ## The H-pattern lever's last gear (DeviceBindings), -99 none.
 var _h_gear := -99
 var _ui_acc := 0.0
+## The HUD's updates a second (_process_inner), and a touch screen's.
+const UI_HZ := 30.0
+const UI_HZ_TOUCH := 15.0
 ## A phone's share of the preset's car detail distance for the other cars (see load_session).
 const PHONE_CAR_LOD := 0.4
 
@@ -992,9 +995,10 @@ func _process_inner(dt: float) -> void:
 	update_wake()
 	update_ghost(server_now)
 
-	# the HUD's numbers and tables at 30 Hz: the eye cannot tell, the phone's CPU can
+	# the HUD's numbers and tables at 30 Hz, a touch screen's at 15: the eye cannot tell, the phone's CPU can (on the
+	# Pixel 10a the HUD was 1.55 ms of a 30-40 ms race frame at 30 Hz, every frame there, 2026-12-06)
 	_ui_acc += dt
-	if _ui_acc >= 1.0 / 30.0 - 0.002:
+	if _ui_acc >= 1.0 / (UI_HZ_TOUCH if UIKit.touch() else UI_HZ) - 0.002:
 		Prof.b("ui")
 		update_race_ui(server_now, race_t, _ui_acc)
 		Prof.e("ui")

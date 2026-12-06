@@ -16,6 +16,8 @@ static var _acc := {}
 static var _frames := 0
 static var _last := 0
 static var top := ""
+## Print every section, not the top seven (PerfProbe on a phone: the whole breakdown in the log).
+static var full := false
 
 static func b(label: String) -> void:
 	if not active:
@@ -75,6 +77,9 @@ static func frame() -> void:
 	for i in mini(7, items.size()):
 		top += "%s %.2f ms\n" % [items[i][0], items[i][1] / 1000.0]
 	if on:
-		print("PROF ", top.replace("\n", " | "))
+		if full:
+			print("PROF ", " | ".join(items.map(func(it: Array) -> String: return "%s %.2f" % [it[0], it[1] / 1000.0])))
+		else:
+			print("PROF ", top.replace("\n", " | "))
 	_acc.clear()
 	_frames = 0
