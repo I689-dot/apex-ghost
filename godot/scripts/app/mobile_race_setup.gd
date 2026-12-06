@@ -19,6 +19,10 @@ const WEATHERS := [["Clear", "clear"], ["Cloudy", "cloudy"], ["Rain", "light_rai
 const TIMES := [["Morning", "morning"], ["Midday", "midday"], ["Evening", "evening"], ["Night", "night"]]
 const QUALI_MIN := [2, 5, 10]
 const TYRES := [["Soft", "soft"], ["Medium", "medium"], ["Hard", "hard"], ["Wet", "wet"]]
+## A row's height and the gap between rows (units): the seven rows and the bar fit a phone's height at its menu scale
+## (54 and 10 ran past the Pixel 10a's screen, the laps cut off, 2026-12-06).
+const ROW_H := 42
+const ROW_GAP := 5
 
 ## Shown for a race alone with the AI on a phone (App.render_lobby).
 static func wanted(app: App) -> bool:
@@ -41,7 +45,7 @@ static func build(app: App) -> Control:
 	var row := UIW.hbox(18)
 	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	row.add_child(_left(app, room, mine, t, track_id))
-	var right := UIW.vbox(10)
+	var right := UIW.vbox(ROW_GAP)
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	right.alignment = BoxContainer.ALIGNMENT_CENTER
 	if fixed:
@@ -55,7 +59,7 @@ static func build(app: App) -> Control:
 			app.send({"t": "setTyre", "tyre": TYRES[i][1]})
 			app.render_lobby()))
 	row.add_child(right)
-	var scr := UIW.screen(top, UIW.margins(row, 22, 12, 22, 16))
+	var scr := UIW.screen(top, UIW.margins(row, 22, 8, 22, 10))
 	UIKit.full(scr)
 	holder.add_child(scr)
 	return holder
@@ -97,10 +101,10 @@ static func _fixed_rules(room: Dictionary, ev: Dictionary) -> Control:
 
 ## The circuit's picture and length, your car (tap to change), START.
 static func _left(app: App, room: Dictionary, mine: Dictionary, t: Dictionary, track_id: String) -> Control:
-	var col := UIW.vbox(10)
+	var col := UIW.vbox(8)
 	col.custom_minimum_size = Vector2(330, 0)
 	var card := MobileUI.card("", MobileUI.photo(str(t.get("map", "")), "aerial"), 0.95)
-	card.custom_minimum_size = Vector2(330, 150)
+	card.custom_minimum_size = Vector2(330, 112)
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var info := UIW.vbox(2)
 	info.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -111,7 +115,7 @@ static func _left(app: App, room: Dictionary, mine: Dictionary, t: Dictionary, t
 	var car := CarStudio.my_car()
 	var cb := Button.new()
 	cb.focus_mode = Control.FOCUS_ALL
-	cb.custom_minimum_size = Vector2(330, 64)
+	cb.custom_minimum_size = Vector2(330, 58)
 	cb.add_theme_stylebox_override("normal", UIKit.box(MobileUI.GLASS, Color(1, 1, 1, 0.14), 1, 6, Vector2(12, 8)))
 	cb.add_theme_stylebox_override("hover", UIKit.box(MobileUI.GLASS, Color(1, 1, 1, 0.3), 1, 6, Vector2(12, 8)))
 	cb.add_theme_stylebox_override("pressed", UIKit.box(MobileUI.GLASS, Color(1, 1, 1, 0.4), 1, 6, Vector2(12, 8)))
@@ -140,7 +144,7 @@ static func _left(app: App, room: Dictionary, mine: Dictionary, t: Dictionary, t
 		if not mine.get("ready", false):
 			app.send({"t": "ready", "ready": true})
 		app.send({"t": "start"}))
-	go.custom_minimum_size = Vector2(330, 64)
+	go.custom_minimum_size = Vector2(330, 58)
 	go.disabled = car.is_empty() or room.phase != "lobby"
 	col.add_child(go)
 	go.grab_focus.call_deferred()
@@ -158,7 +162,7 @@ static func _chip_row(label: String, names: Array, on: int, pick: Callable) -> C
 		b.text = str(names[i]).to_upper()
 		b.focus_mode = Control.FOCUS_ALL
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.custom_minimum_size = Vector2(0, 54)
+		b.custom_minimum_size = Vector2(0, ROW_H)
 		var lit := i == on
 		var fill := MobileUI.MAIN if lit else Color(1, 1, 1, 0.07)
 		for st: String in ["normal", "hover", "pressed", "focus"]:
@@ -169,7 +173,7 @@ static func _chip_row(label: String, names: Array, on: int, pick: Callable) -> C
 				c = fill.darkened(0.12) if lit else Color(1, 1, 1, 0.2)
 			b.add_theme_stylebox_override(st, UIKit.box(c, Color(1, 1, 1, 0.0 if lit else 0.12), 1, 8, Vector2(10, 4)))
 		b.add_theme_font_override("font", UIKit.font(true, 700))
-		b.add_theme_font_size_override("font_size", 20)
+		b.add_theme_font_size_override("font_size", 18)
 		for k2: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 			b.add_theme_color_override(k2, UIKit.INK if lit else UIKit.TEXT)
 		var k := i
