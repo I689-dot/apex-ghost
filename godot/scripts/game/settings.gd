@@ -32,6 +32,10 @@ var data: Dictionary = {}
 var _quality_file: Dictionary = {}
 var _cached_key := ""
 var _cached_q: Dictionary = {}
+## Graphics groups a phone's race lowered for itself (RaceSession's step-down): group -> preset, this race only, never
+## saved. Over the player's own choice only where it is lower.
+var _step_down: Dictionary = {}
+var _step_rev := 0
 var _sessions := {}
 
 func _ready() -> void:
@@ -172,6 +176,7 @@ func set_session(room_code: String, token: Variant) -> void:
 
 ## Detail groups of this app beside the exported ones (data/quality.json "groups", from the web game's settings.ts):
 ## each takes these keys from the preset it names.
+const QUALITY_ORDER: Array[String] = ["low", "medium", "high", "ultra"]
 const EXTRA_GROUPS := {"mirrors": ["mirrorEvery"], "cockpit": ["cockpitDetail"], "carDetail": ["carLodScale"]}
 
 ## Settings only this app has (the web game's presets do not carry them), by preset: a reflection probe that follows
@@ -198,7 +203,7 @@ func presets() -> Dictionary:
 
 ## The graphics in effect: the preset with the individual settings over it. The same object while nothing changes.
 func quality_config() -> Dictionary:
-	var key := "%s|%s" % [data.quality, JSON.stringify(data.graphics)]
+	var key := "%s|%s|%d" % [data.quality, JSON.stringify(data.graphics), _step_rev]
 	if key == _cached_key:
 		return _cached_q
 	var q: Dictionary = presets()[data.quality].duplicate()
@@ -208,6 +213,8 @@ func quality_config() -> Dictionary:
 	var groups: Dictionary = _quality().groups
 	for g: String in groups:
 		var from: Variant = o.get(g)
+		if _step_down.has(g) and _rank(_step_down[g]) < _rank(from if from != null else data.quality):
+			from = _step_down[g]
 		if from == null or not presets().has(from):
 			continue
 		for k: String in groups[g]:
@@ -229,6 +236,21 @@ func quality_config() -> Dictionary:
 	_cached_key = key
 	_cached_q = q
 	return q
+
+## A preset's place from Low (0) to Ultra (3); -1 for anything else.
+func _rank(preset: Variant) -> int:
+	return QUALITY_ORDER.find(preset)
+
+## This race's graphics: these groups at most `preset` until clear_step_down (RaceSession, a phone below 30 fps).
+func step_down(group_names: Array, preset: String) -> void:
+	for g: String in group_names:
+		_step_down[g] = preset
+	_step_rev += 1
+
+func clear_step_down() -> void:
+	if not _step_down.is_empty():
+		_step_down.clear()
+		_step_rev += 1
 
 ## First-launch guess from the GPU name.
 func detect_quality() -> String:

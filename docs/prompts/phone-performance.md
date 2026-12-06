@@ -68,6 +68,16 @@ The race on High in the rain is below 30: candidates 4 and 6 first among the rac
    renderer, then on the phone: shadows' cascades, grass, crowd, tyre smoke, the mirror, reflection probes, the AI's
    update rate for cars far away.
 
+## The race's automatic step-down (2026-12-06)
+
+The user: "build the automatic step-down". A phone's race (SessionWorld._quality_step) waits 6 s, then averages the
+frame rate over 4 s: under 29 fps the grass and trees go to Medium, still under 27 the scenery's distances too. This
+race only (Settings.step_down, never saved; the next race starts at the player's choice). The crowd is left out (built
+at load, Medium's is High's) and so are the effects (off on the phone's renderer either way).
+
+Pixel 10a, Nürburgring GP, 10 cars, High, qualifying from the pits: 23.8 fps in the first window (step 1), 26.4 in the
+next (step 2), then 30.4 (SurfaceFlinger, 40 s; vsync's 30 the most below 60), thermal status 0.
+
 ## Tried and dropped: the bots' physics side by side (2026-12-02)
 
 The user chose "parallel car physics" for the race's CPU. Vehicle.step was split into gather (main thread: state,

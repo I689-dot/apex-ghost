@@ -1,7 +1,8 @@
 class_name SessionWorld
 extends SessionHudFeed
 ## RaceSession's world layer: the weather as the cars feel it (grip, rubber, water, air), spray and splashes on a
-## wet track, and the reflection probes over the track and the cars (the layers: SessionBase, session_base.gd).
+## wet track, the reflection probes over the track and the cars, and a phone's graphics stepping down when its race runs
+## below 30 fps (the layers: SessionBase, session_base.gd).
 
 var _in_water := false
 ## Tyre smoke and dust from every car with physics here (TyreSmoke).
@@ -191,3 +192,45 @@ func _add_car_probe(v: CarVisual) -> void:
 	# night the capture is nearly black (the cockpit and the road near you went black on High and Ultra)
 	p.ambient_mode = ReflectionProbe.AMBIENT_DISABLED
 	v.add_child(p)
+
+# ------------------------------------------------------------ a phone's graphics step-down ---
+
+## A phone's race under 30 fps lowers its own graphics, for this race only (Settings.step_down: never saved, the next
+## race starts at the player's choice again; battery and speed saving automatic, the user's decision 2026-12-02). On the
+## Pixel 10a a race ran at 25-28 fps on High and 33 on Medium (2026-12-05; docs/prompts/phone-performance.md). Only
+## groups that change while the race runs: the crowd is built at load (and the same on Medium as High), the effects
+## (bloom, grade) are off on the phone's renderer either way.
+const STEP_SETTLE_S := 6.0
+## Each step's window (s) and the frame rate under which it is taken: the grass (no blades, fewer and nearer shells)
+## and the trees first, then the scenery's distances if the race is still slow.
+const STEP_WINDOW_S := 4.0
+const STEP_FPS: Array[float] = [29.0, 27.0]
+const STEP_GROUPS: Array[Array] = [["grass", "trees"], ["viewDistance"]]
+const STEP_TO := "medium"
+var _step := 0
+var _step_wait := STEP_SETTLE_S
+var _step_t := 0.0
+var _step_frames := 0
+
+## Called once a frame with the frame's time; does nothing on a computer, or after the last step.
+func _quality_step(dt: float) -> void:
+	if _step >= STEP_GROUPS.size() or not OS.has_feature("mobile"):
+		return
+	if _step_wait > 0.0:
+		_step_wait -= dt
+		return
+	_step_t += dt
+	_step_frames += 1
+	if _step_t < STEP_WINDOW_S:
+		return
+	var fps := _step_frames / _step_t
+	_step_t = 0.0
+	_step_frames = 0
+	if fps >= STEP_FPS[_step]:
+		return
+	Settings.step_down(STEP_GROUPS[_step], STEP_TO)
+	print("[quality] %.1f fps: %s down to %s for this race" % [fps, ", ".join(STEP_GROUPS[_step]), STEP_TO])
+	_step += 1
+	# the next window after the change settles (the forest refills a few cells a frame)
+	_step_wait = STEP_WINDOW_S
+	track.apply_quality(Settings.quality_config())

@@ -18,6 +18,7 @@ const PHONE_CAR_LOD := 0.4
 ## progress: Callable(loaded: float, total: float, label: String). Async: await it.
 func load_session(progress: Callable) -> void:
 	progress.call(0.0, 1.0, I18n.t("Starting physics"))
+	Settings.clear_step_down()
 	CarVisual.car_lod_scale = float(Settings.quality_config().carLodScale)
 	# a phone: other cars' near model (300-400k triangles) only up to 0.4 of the distance (High 42 -> 17 m), their 80k one
 	# beyond; on the Pixel 10a hiding the other cars took 8.5 ms off a 34 ms frame, most of it their triangles on its
@@ -961,6 +962,7 @@ func _process_inner(dt: float) -> void:
 	Prof.e("env")
 	if crash_fx != null:
 		crash_fx.update(dt)
+	_quality_step(dt)
 	# aerial shots see the whole circuit: distance culling (meant for the cockpit) would leave holes
 	var q := Settings.quality_config()
 	if cinematic != null and cinematic.aerial:
@@ -1163,6 +1165,7 @@ func update_audio(dt: float, view_cam: Camera3D) -> void:
 
 func dispose() -> void:
 	running = false
+	Settings.clear_step_down()
 	if conn != null:
 		if conn.message.is_connected(_on_message):
 			conn.message.disconnect(_on_message)
