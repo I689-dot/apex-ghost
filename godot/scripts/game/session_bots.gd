@@ -10,6 +10,11 @@ var boss_name := ""
 var rival_id := ""
 ## How much faster the rival is than the field's best (its share of the AI difficulty).
 const BOSS_SKILL := 1.03
+## The bots this session drives, in slot order (made once with them: step_bots filtered and sorted the remotes every
+## physics step, two arrays and a lambda call a car each time).
+var _bot_order: Array[Remote] = []
+## Every other car (remotes.values(), made once: follow_cap asked for a new copy for each bot each step).
+var _remote_list: Array = []
 
 ## The host simulates every bot: a Vehicle + AiDriver in this physics world.
 func _create_local_bots(entries: Dictionary) -> void:
@@ -65,13 +70,18 @@ func _create_local_bots(entries: Dictionary) -> void:
 			var ab: Array = b.pit.boxes()[b.pit.box_of(r.slot)]
 			b.ai.pit_box = roundi((ab[0] + ab[1]) / 2.0)
 			b.ai.pit_box_shift = b.pit.shift_at(b.ai.pit_box)
+	_remote_list = remotes.values()
+	_bot_order.clear()
+	for r: Remote in remotes.values():
+		if r.bot != null:
+			_bot_order.append(r)
+	_bot_order.sort_custom(func(a: Remote, b: Remote) -> bool: return a.slot < b.slot)
 
 ## AI cars, simulated on the host. As in a real qualifying session they leave one at a time (BOT_RELEASE_MS apart, in
 ## grid order) instead of all launching side by side onto the same line, and they keep their distance behind a car
 ## directly ahead.
 func step_bots(race_t: float) -> void:
-	var bots: Array = remotes.values().filter(func(r: Remote) -> bool: return r.bot != null)
-	bots.sort_custom(func(a: Remote, b: Remote) -> bool: return a.slot < b.slot)
+	var bots := _bot_order
 	for order in bots.size():
 		var r: Remote = bots[order]
 		var b := r.bot
@@ -112,7 +122,7 @@ func follow_cap(r: Remote, dt: float) -> float:
 	var beside := false
 	var lane_w := 1.6 if b.ai.pass_target != 0.0 else 2.2
 	var n := remotes.size() + (0 if spectator else 1)
-	var others := remotes.values()
+	var others := _remote_list
 	for k in n:
 		var op: Vector3
 		var speed: float
