@@ -18,7 +18,7 @@ Godot app only. Status: todo / done <commit>.
 
 ## Phone UI
 - [x] 7 (59ddb5e) "The map should be a little bit bigger in phone."
-- [ ] 8 "The way of showing the settings for the race when clicking start race is not that intuitive in phone ... so
+- [x] 8 (MobileRaceSetup: one screen, pills, no briefing) "The way of showing the settings for the race when clicking start race is not that intuitive in phone ... so
   much information that you have to scroll; look for better ways, best practices."
 
 ## Testing

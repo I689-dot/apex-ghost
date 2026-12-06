@@ -491,6 +491,10 @@ func render_lobby() -> void:
 		_tyre_sent_for = room.code
 		send({"t": "setTyre", "tyre": Settings.data.carSetup.tyre})
 	LobbyScreen.ensure_car(self)
+	# a phone's race alone with the AI: one screen of choices, not the PC lobby's tabs (MobileRaceSetup)
+	if MobileRaceSetup.wanted(self):
+		set_ui(MobileRaceSetup.build(self))
+		return
 	set_ui(LobbyScreen.build(self))
 
 func render_watch() -> void:
@@ -505,6 +509,12 @@ func render_briefing() -> void:
 	if not mine.is_empty() and mine.get("tyre") != Settings.data.carSetup.tyre:
 		send({"t": "setTyre", "tyre": Settings.data.carSetup.tyre})
 	set_backdrop("aerial", room.conditions.trackId)
+	# the phone's setup chose the tyres: straight on to the race (the PC briefing's setup pages are not a phone's)
+	if MobileRaceSetup.wanted(self):
+		set_ui(Control.new())
+		if not mine.get("briefed", false):
+			send({"t": "briefed"})
+		return
 	set_ui(BriefingScreen.build_briefing(self))
 
 ## Menus and modals are enlarged on a touch screen; the race (HUD, touch pads) keeps the base scale.
