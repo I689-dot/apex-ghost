@@ -109,7 +109,7 @@ static func build(app: App, m: Dictionary, gain: Variant) -> Control:
 		var me: bool = r.id == app.me
 		var cells: Array = []
 		var colours: Array = []
-		cells.append(str(r.position) if cl else "—")
+		cells.append(str(int(r.position)) if cl else "—")
 		colours.append(UIKit.TEXT)
 		cells.append(r.nick)
 		colours.append(UIKit.TEXT)

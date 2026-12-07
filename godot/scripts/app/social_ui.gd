@@ -357,7 +357,7 @@ static func records_modal(app: App) -> void:
 			grid.add_child(UIKit.label(String(h).to_upper(), 14, UIKit.SOFT, true, 600))
 		for r: Dictionary in rows:
 			var col := UIKit.ACCENT_2 if r.get("me", false) else UIKit.TEXT
-			grid.add_child(UIKit.label(str(r.position), 15, col))
+			grid.add_child(UIKit.label(str(int(r.position)), 15, col))
 			grid.add_child(UIKit.label(r.nick, 15, col))
 			grid.add_child(UIKit.label(car_name.call(r.carId), 15, col))
 			grid.add_child(UIKit.label(UIKit.fmt_lap(r.lapMs), 15, col))

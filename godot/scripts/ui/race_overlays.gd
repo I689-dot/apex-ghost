@@ -162,7 +162,7 @@ func _rel_row(r: Dictionary) -> Control:
 	var bg := PanelContainer.new()
 	bg.add_theme_stylebox_override("panel", UIKit.box(Color(0, 0, 0, 0.55 if not r.me else 0.7), Color(0, 0, 0, 0), 0, 0, Vector2(6, 1)))
 	bg.add_child(row)
-	var pos := UIKit.label(str(r.position), 14, col, true, 700)
+	var pos := UIKit.label(str(int(r.position)), 14, col, true, 700)
 	pos.custom_minimum_size.x = 24
 	row.add_child(pos)
 	var chip := ColorRect.new()

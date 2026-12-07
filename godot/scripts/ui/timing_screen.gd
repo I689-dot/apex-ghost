@@ -64,7 +64,7 @@ func update_list(list: Array, me_id: String, info: Callable) -> void:
 			scol = UIKit.TEXT
 		var is_me: bool = r.id == me_id
 		var base := UIKit.ACCENT_2 if is_me else UIKit.TEXT
-		_grid.add_child(UIKit.label("–" if r.bestLapMs == null else str(r.position), 16, base, true, 700))
+		_grid.add_child(UIKit.label("–" if r.bestLapMs == null else str(int(r.position)), 16, base, true, 700))
 		_grid.add_child(UIKit.label(inf.nick + (" AI" if inf.bot else ""), 15, base, false, 600))
 		_grid.add_child(UIKit.label(inf.car, 14, UIKit.MUTED))
 		_grid.add_child(UIKit.label(I18n.t("no time") if r.bestLapMs == null else UIKit.fmt_lap(r.bestLapMs), 15, purple if r.position == 1 and r.bestLapMs != null else base, true, 700))

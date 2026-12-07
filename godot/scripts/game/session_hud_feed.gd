@@ -321,9 +321,9 @@ func update_relative(p: Vector3, fx: float, fz: float) -> void:
 		# its heading (the phone's map draws each car as an arrow)
 		var hf := rem.visual.global_transform.basis.z if rem != null else Vector3.ZERO
 		var num: Variant = car_number(r.id)
-		map_cars.append({"x": pos.x, "z": pos.z, "fx": hf.x, "fz": hf.z, "label": str(num) if num != null else (str(r.position) if r.position != 0 else ""), "me": false, "lap": r.lap, "inPit": r.inPit})
+		map_cars.append({"x": pos.x, "z": pos.z, "fx": hf.x, "fz": hf.z, "label": str(int(num)) if num != null else (str(int(r.position)) if r.position != 0 else ""), "me": false, "lap": r.lap, "inPit": r.inPit})
 	var my_num: Variant = car_number(me)
-	map_cars.append({"x": p.x, "z": p.z, "fx": fx, "fz": fz, "label": str(my_num) if my_num != null else (str(mine.position) if mine != null and mine.position != 0 else ""), "me": true, "lap": "same", "inPit": pit != null and pit.in_lane})
+	map_cars.append({"x": p.x, "z": p.z, "fx": fx, "fz": fz, "label": str(int(my_num)) if my_num != null else (str(int(mine.position)) if mine != null and mine.position != 0 else ""), "me": true, "lap": "same", "inPit": pit != null and pit.in_lane})
 	hud.set_map_cars(map_cars)
 
 func ensure_ghost_visual() -> void:
