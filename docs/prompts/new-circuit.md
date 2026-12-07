@@ -109,3 +109,6 @@ merged meshes (one surface per material per 200 m cell): their props are not cut
   planar UVs set on the ad faces. blender_build.py places them (geom.props) into the scenery chunks. Checked in the
   app: the towers along the straight. Downloaded but not used yet: the barrier / cone pack (26 MB of textures), the
   bleachers (orientation unclear).
+- 2026-12-07: on the phone (Medium): 43-57 fps with the AI driving. The grass shells' darker ring (no lawn_edge on a
+  circuit without a look) fixed in the shader for such circuits; the aprons and pit lane set to the road's shade
+  under its wear (they were a light band); the gravel at 1.5 m a tile. ailap 60 Hz 1:31.002 clean.

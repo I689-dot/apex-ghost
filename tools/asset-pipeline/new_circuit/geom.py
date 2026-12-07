@@ -227,7 +227,9 @@ def build_parts(layout, track):
                 if surf == "gravel":
                     a = a + up * 0.03
                     b = b + up * 0.03
-                pos, idx, uv = strip(a, b, 0.0, GRAVEL_W / 6.0, v[ia], closed=False)
+                # gravel at 1.5 m a tile (at 6 m its pebbles looked like cobbles); grass at 6 m (GroundDetail re-maps the lawn)
+                tile = 1.5 if surf == "gravel" else 6.0
+                pos, idx, uv = strip(a, b, 0.0, GRAVEL_W / tile, cum[ia] / tile, closed=False)
                 parts.append(Part(f"verge_{surf}_{side_name}_{r[0]}", "terrain", mat, surf, pos, idx, uv))
     # armco barriers past the verges (not across the pit lane's side of the main straight, nor its entry and exit)
     pit = track["pitLane"]

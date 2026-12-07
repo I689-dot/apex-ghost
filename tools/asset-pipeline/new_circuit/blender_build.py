@@ -37,8 +37,10 @@ MATERIALS = {
     # (RoadWear's multiply pass halves the road it covers on a circuit without a look of its own: 0.5 x 0.6 x 0.5
     # ~ 0.15 in the end; the aprons, not covered, a touch lighter)
     "asph_valle": ((0.5, 0.5, 0.52), 0.9, 0.0, "gen:asphalt"),
-    "asph_valle_apron": ((0.33, 0.33, 0.34), 0.9, 0.0, "gen:asphalt"),
-    "pits_asphalt": ((0.33, 0.33, 0.34), 0.9, 0.0, "gen:asphalt"),
+    # the aprons and the pit lane as the road looks under its wear (it halves the road only: at 0.33 the aprons were a
+    # light band beside a dark road, "the road mixes tones")
+    "asph_valle_apron": ((0.28, 0.28, 0.29), 0.9, 0.0, "gen:asphalt"),
+    "pits_asphalt": ((0.29, 0.29, 0.3), 0.9, 0.0, "gen:asphalt"),
     "lines_white": ((0.92, 0.92, 0.9), 0.6, 0.0, None),
     "curb_valle": ((1.0, 1.0, 1.0), 0.65, 0.0, "gen:kerb"),
     "grass_valle": ((0.42, 0.62, 0.3), 0.95, 0.0, "assets/vegetation/lawn.jpg"),
