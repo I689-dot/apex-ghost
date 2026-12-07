@@ -85,3 +85,20 @@ merged meshes (one surface per material per 200 m cell): their props are not cut
   Next: the crowd on the stands (check), start lights gantry, pit building detail and a control tower, signage,
   marshal posts, menu photos (tools/godot/menu-photos.sh), the grass mask (tests/bake_masks.gd), the phone's fps on it,
   the release upload (ask first).
+- 2026-12-07: the user's notes after trying it ("the road mixes different tones", "the grass changes colour as you go
+  by", "set correctly the fences", "more details ... use Sketchfab"). Found and fixed:
+  - the road's tones: RoadWear (the rubber / repair decal, 2.5 cm over the road, a multiply pass that halves what it
+    covers on a circuit without a look of its own) lost the depth test in the distance because my road had two
+    vertices across and the decal five: the banking's twist made them differ by centimetres. The road is now built
+    as the decal (five columns, the same diagonal), its colour set for the halving; an own fine-grain asphalt texture
+    (the detail photo's metre-wide blotches read as patches); u / v in metres / 4 (it was stretched 2:1).
+  - the grass: the whole terrain was "terrain_fill" = mown lawn for GroundDetail (mowing stripes that change with the
+    viewing direction, the grass shells' ring) to the horizon. Now top2_valle_meadow (ground, no stripes, no shells)
+    with the verges' own lawn photo and tint at the same 5.5 m scale; the mown look stays on the verges.
+  - the terrain sat 0.25 m under the road (1.2 m now; it never showed through, measured, but there is margin).
+  - barriers: the armco was a shiny strip mirroring the sky (a white band): now a dull galvanised W-beam rail at
+    0.45-0.78 m with its groove, posts every 4 m; catch fences (alpha-masked wire, 3.6 m) behind the slow corners'
+    gravel and in front of the stands.
+  ailap after them: 60 Hz 1:31.002, 120 Hz 1:30.846, no resets, never off.
+  Next: details (Sketchfab, per the user: memory has the token's path; CC licences, credits in godot/assets_credits.md),
+  the stands' crowd, start gantry, menu photos, the phone's look and fps.

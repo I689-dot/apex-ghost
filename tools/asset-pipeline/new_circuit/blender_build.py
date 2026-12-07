@@ -31,15 +31,25 @@ CELL_M = 200.0
 
 # material name -> (base colour, roughness, metallic, texture path or generated name, texture tint)
 MATERIALS = {
-    "asph_valle": ((0.16, 0.16, 0.17), 0.88, 0.0, "assets/textures/asphalt_detail.jpg"),
-    "asph_valle_apron": ((0.22, 0.22, 0.23), 0.9, 0.0, "assets/textures/asphalt_detail.jpg"),
-    "pits_asphalt": ((0.24, 0.24, 0.25), 0.9, 0.0, "assets/textures/asphalt_detail.jpg"),
+    # one asphalt made here (fine grain, even tone: the detail photo has metre-wide blotches that read as patches)
+    # (dark as real asphalt, ~0.16 albedo: lighter, the road-wear pass's rubber and repair patches stood out as
+    # different tones along the lap)
+    # (RoadWear's multiply pass halves the road it covers on a circuit without a look of its own: 0.5 x 0.6 x 0.5
+    # ~ 0.15 in the end; the aprons, not covered, a touch lighter)
+    "asph_valle": ((0.5, 0.5, 0.52), 0.9, 0.0, "gen:asphalt"),
+    "asph_valle_apron": ((0.33, 0.33, 0.34), 0.9, 0.0, "gen:asphalt"),
+    "pits_asphalt": ((0.33, 0.33, 0.34), 0.9, 0.0, "gen:asphalt"),
     "lines_white": ((0.92, 0.92, 0.9), 0.6, 0.0, None),
     "curb_valle": ((1.0, 1.0, 1.0), 0.65, 0.0, "gen:kerb"),
     "grass_valle": ((0.42, 0.62, 0.3), 0.95, 0.0, "assets/vegetation/lawn.jpg"),
-    "terrain_fill_valle": ((0.4, 0.56, 0.28), 0.97, 0.0, "assets/vegetation/lawn.jpg"),
+    # the verges' lawn (GroundDetail.use_spa_lawn: Spa's photo, LAWN_TINT) on the meadow too: no seam between them
+    "top2_valle_meadow": ((0.62, 1.0, 0.72), 0.97, 0.0, "assets/textures/lawn_spa.jpg"),
     "gravel_valle": ((0.78, 0.7, 0.56), 0.95, 0.0, "assets_static/ground/gravel_detail.png"),
-    "grail_armco": ((0.72, 0.74, 0.76), 0.35, 0.8, None),
+    # galvanised steel, dull (shinier, it mirrored the sky: a white band along the lap)
+    "grail_armco": ((0.42, 0.44, 0.46), 0.6, 0.2, None),
+    "grail_armco_dark": ((0.3, 0.31, 0.33), 0.6, 0.4, None),
+    "galvanized_posts": ((0.36, 0.37, 0.39), 0.65, 0.2, None),
+    "fence_valle": ((0.5, 0.52, 0.54), 0.6, 0.2, "gen:fence"),
     "walls_new_concrete": ((0.8, 0.8, 0.78), 0.85, 0.0, "assets/textures/concrete_detail.jpg"),
     "building_garages": ((1.0, 1.0, 1.0), 0.7, 0.0, "gen:garage"),
     "building_walls": ((0.82, 0.83, 0.85), 0.8, 0.0, None),
@@ -53,7 +63,7 @@ MATERIALS = {
 def gen_texture(name, path):
     """The small textures made here: kerb stripes (red / white along v), garage doors, stand seats."""
     w, h = 64, 128
-    img = bpy.data.images.new(name, w, h)
+    img = bpy.data.images.new(name, w, h, alpha=True)
     px = np.zeros((h, w, 4), dtype=np.float32)
     px[..., 3] = 1.0
     if name == "kerb":
@@ -66,6 +76,31 @@ def gen_texture(name, path):
         px[int(h * 0.05): int(h * 0.62), int(w * 0.12): int(w * 0.88), :3] = (0.3, 0.32, 0.35)
         for k in range(int(h * 0.05), int(h * 0.62), 6):
             px[k, int(w * 0.12): int(w * 0.88), :3] = (0.22, 0.23, 0.26)
+    elif name == "asphalt":
+        # tileable fine grain: white noise blurred twice (wrapped), a faint slower mottle; mean ~0.6
+        w = h = 256
+        img.scale(w, h)
+        rng = np.random.default_rng(7)
+        g = rng.random((h, w))
+        for sigma in (1, 1):
+            g = (g + np.roll(g, 1, 0) + np.roll(g, -1, 0) + np.roll(g, 1, 1) + np.roll(g, -1, 1)) / 5.0
+        m = rng.random((8, 8))
+        m = np.kron(m, np.ones((h // 8, w // 8)))
+        for _ in range(6):
+            m = (m + np.roll(m, 4, 0) + np.roll(m, -4, 0) + np.roll(m, 4, 1) + np.roll(m, -4, 1)) / 5.0
+        v = 0.6 + (g - g.mean()) * 0.35 + (m - m.mean()) * 0.03
+        px = np.zeros((h, w, 4), dtype=np.float32)
+        px[..., 0] = px[..., 1] = px[..., 2] = np.clip(v, 0, 1)
+        px[..., 3] = 1.0
+    elif name == "fence":
+        # a wire grid, 4 cells a metre (the tile is a metre), the rest clear
+        w = h = 128
+        img.scale(w, h)
+        px = np.zeros((h, w, 4), dtype=np.float32)
+        px[..., :3] = 0.7
+        for k in range(0, w, 32):
+            px[:, k:k + 2, 3] = 1.0
+            px[k:k + 2, :, 3] = 1.0
     elif name == "seats":
         px[..., :3] = (0.12, 0.32, 0.72)
         px[h // 2:, :, :3] = (0.6, 0.6, 0.62)
@@ -92,6 +127,10 @@ def make_material(name):
             img = bpy.data.images.load(os.path.join(GODOT, tex))
         node = m.node_tree.nodes.new("ShaderNodeTexImage")
         node.image = img
+        if name == "fence_valle":
+            # wire: alpha-masked (glTF MASK)
+            m.blend_method = "CLIP"
+            m.node_tree.links.new(node.outputs["Alpha"], bsdf.inputs["Alpha"])
         if col != (1.0, 1.0, 1.0):
             mix = m.node_tree.nodes.new("ShaderNodeMix")
             mix.data_type = "RGBA"

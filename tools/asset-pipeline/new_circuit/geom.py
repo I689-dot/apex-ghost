@@ -65,6 +65,30 @@ def strip(a, b, ua, ub, v, closed=True):
     return pos, np.array(idx), uv
 
 
+ROAD_ACROSS = [-1.0, -0.5, 0.0, 0.5, 1.0]   # RoadWear.ACROSS: right edge (-1) to left edge (+1)
+
+
+def road_grid(cl, left, half, bank, cum):
+    n = len(cl)
+    m = len(ROAD_ACROSS)
+    up = np.array([0.0, 1.0, 0.0])
+    pos = np.zeros((n * m, 3))
+    uv = np.zeros((n * m, 2))
+    for k, f in enumerate(ROAD_ACROSS):
+        w = half * f
+        pos[k::m] = cl + left * w[:, None] + up * (w * np.tan(bank))[:, None]
+        uv[k::m, 0] = w / 4.0
+        uv[k::m, 1] = cum / 4.0
+    idx = []
+    for i in range(n):
+        j = (i + 1) % n
+        for k in range(m - 1):
+            a = i * m + k
+            b = j * m + k
+            idx += [a, b, a + 1, a + 1, b, b + 1]
+    return pos, np.array(idx), uv
+
+
 def curvature(cl):
     xz = cl[:, [0, 2]]
     a = np.roll(xz, 1, axis=0)
@@ -112,14 +136,17 @@ def build_parts(layout, track):
     v = cum / 4.0
     parts = []
     # the road: one strip, u across in metres / 8 (the asphalt's detail texture)
-    pos, idx, uv = strip(road_l, road_r, 0.0, 1.0, v)
-    uv[:, 0] *= (2 * half.mean()) / 8.0
+    # the road as RoadWear builds its decal: five columns from the right edge to the left at every lap point, each quad
+    # split the same way, so the wear (sampled from this surface, 2.5 cm up) lies exactly over it. With two columns
+    # the banking's twist made the triangles differ by centimetres and the decal lost the depth test in the distance:
+    # lighter blocks across the road. u across and v along in metres / 4 (the texture's square).
+    pos, idx, uv = road_grid(cl, left, half, bank, cum)
     parts.append(Part("road", "track", "asph_valle", "asphalt", pos, idx, uv))
     # the aprons past each edge
     sh_l = road_l + left * SHOULDER_M
     sh_r = road_r + right * SHOULDER_M
     for nm, a, b in (("apron_l", sh_l, road_l), ("apron_r", road_r, sh_r)):
-        pos, idx, uv = strip(a, b, 0.0, SHOULDER_M / 8.0, v)
+        pos, idx, uv = strip(a, b, 0.0, SHOULDER_M / 4.0, v)
         parts.append(Part(nm, "track", "asph_valle_apron", "asphalt", pos, idx, uv))
     # the painted edge lines, a hair above the road
     for nm, edge, side in (("line_l", road_l, left), ("line_r", road_r, right)):
@@ -206,6 +233,7 @@ def build_parts(layout, track):
     pit = track["pitLane"]
     entry_s, exit_s = pit["entryS"], pit["exitS"]
     in_pit = np.array([((s - entry_s) % length) < ((exit_s - entry_s) % length) + 60.0 or ((entry_s - s) % length) < 60.0 for s in cum])
+    slow_out = {"l": gravel & (ks > 0), "r": gravel & (ks < 0)}
     for side_name, sh, side in (("l", sh_l, left), ("r", sh_r, right)):
         base = sh + side * VERGE_M
         mask = np.ones(n, dtype=bool) if side_name == "l" else ~in_pit
@@ -214,15 +242,14 @@ def build_parts(layout, track):
             if len(ids) < 2:
                 continue
             ia = np.array(ids)
-            lo = base[ia] + up * 0.35
-            hi = base[ia] + up * 1.05
-            pos, idx, uv = strip(lo, hi, 0.0, 1.0, cum[ia] / 4.0, closed=False) if side_name == "l" else strip(hi, lo, 0.0, 1.0, cum[ia] / 4.0, closed=False)
-            # both faces drawn (the material is double sided); collision walls are two-sided anyway
-            parts.append(Part(f"armco_{side_name}_{r[0]}", "scenery", "grail_armco", "wall", pos, idx, uv))
-            posts = base[ia][::2]
-            for k, p in enumerate(posts):
-                q = [p, p + up * 1.05, p + up * 1.05 + side[ia][::2][k] * 0.12, p + side[ia][::2][k] * 0.12]
-                parts.append(Part(f"post_{side_name}_{r[0]}_{k}", "scenery", "grail_armco", None, q, [0, 1, 2, 0, 2, 3, 0, 2, 1, 0, 3, 2], [(0, 0), (0, 1), (1, 1), (1, 0)]))
+            parts += armco(f"{side_name}_{r[0]}", base[ia], side[ia], cum[ia], side_name == "l")
+        # catch fences behind the armco where the cars arrive fastest at the barrier (the slow corners' gravel)
+        for r in runs(slow_out[side_name]):
+            ids = run_idx(r, n)
+            if len(ids) < 3:
+                continue
+            ia = np.array(ids)
+            parts += catch_fence(f"{side_name}_{r[0]}", base[ia] + side[ia] * 1.2, side[ia], cum[ia], side_name == "l")
     # the pit lane: asphalt, the pit wall between it and the track, the garages beyond
     pts = np.array(pit["points"], dtype=float)
     pt = np.gradient(pts, axis=0)
@@ -230,7 +257,7 @@ def build_parts(layout, track):
     pt /= np.linalg.norm(pt, axis=1)[:, None]
     pr = np.stack([-pt[:, 2], np.zeros(len(pts)), pt[:, 0]], axis=1)
     pv = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(pts, axis=0), axis=1))]) / 4.0
-    pos, idx, uv = strip(pts - pr * PIT_W / 2 + up * 0.02, pts + pr * PIT_W / 2 + up * 0.02, 0.0, PIT_W / 8.0, pv, closed=False)
+    pos, idx, uv = strip(pts - pr * PIT_W / 2 + up * 0.02, pts + pr * PIT_W / 2 + up * 0.02, 0.0, PIT_W / 4.0, pv, closed=False)
     parts.append(Part("pit_lane", "track", "pits_asphalt", "asphalt", pos, idx, uv))
     b0, b1 = pit["boxFrom"], pit["boxTo"]
     # the pit wall: along the lane's track side where the lane runs alongside (past the leave-in and leave-out curves)
@@ -260,12 +287,78 @@ def build_parts(layout, track):
     stands.append(stand_at(cl, left, tan, cum, length, cum[turns["7"]] - 20.0, 70.0, "l", sh_l, 34.0))
     for k, (pos, idx, uv, wall_pos, wall_idx) in enumerate(stands):
         parts.append(Part(f"stand_{k}", "scenery", "openstand_seats", None, pos, idx, uv))
+        front = pos[: len(pos) // 2] - np.array([0, 0, 0])
+        fl = np.gradient(front, axis=0)
+        fl[:, 1] = 0
+        fl /= np.maximum(np.linalg.norm(fl, axis=1)[:, None], 1e-6)
+        fside = np.stack([fl[:, 2], np.zeros(len(fl)), -fl[:, 0]], axis=1)
+        fcum = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(front, axis=0), axis=1))])
+        parts += catch_fence(f"stand_{k}", front - fside * 2.0, fside, fcum, True)
         parts.append(Part(f"stand_back_{k}", "scenery", "building_stand", "wall", wall_pos, wall_idx))
     # the terrain: the valley's slopes past the barriers (the road's height near the lap, hills further out)
     parts.append(terrain(cl, sh_l, sh_r, left))
     # trees: card trees (crossed fins round a shared axis) on the slopes, never within 60 m of the lap
     parts.append(trees(cl))
     return parts
+
+
+ARMCO_LO, ARMCO_HI = 0.45, 0.78     # the W-beam rail (m above the ground)
+ARMCO_POST_M = 4.0
+FENCE_H = 3.6
+
+
+def armco(tag, base, side, cum, flip):
+    """A galvanised W-beam rail on posts every ARMCO_POST_M (the rail a wall for the cars, the posts only for the eye)."""
+    up = np.array([0.0, 1.0, 0.0])
+    out = []
+    lo, hi = base + up * ARMCO_LO, base + up * ARMCO_HI
+    pos, idx, uv = strip(lo, hi, 0.0, 1.0, cum / 4.0, closed=False) if flip else strip(hi, lo, 0.0, 1.0, cum / 4.0, closed=False)
+    out.append(Part(f"armco_{tag}", "scenery", "grail_armco", "wall", pos, idx, uv))
+    # a second, darker strip behind the rail's middle: its W profile's shadow, seen from the track
+    mid = base + up * ((ARMCO_LO + ARMCO_HI) / 2) + side * 0.06
+    pos, idx, uv = strip(mid - up * 0.05, mid + up * 0.05, 0.0, 1.0, cum / 4.0, closed=False)
+    out.append(Part(f"armco_groove_{tag}", "scenery", "grail_armco_dark", None, pos, idx, uv))
+    pos, idx, uv = [], [], []
+    last = -1e9
+    for k in range(len(base)):
+        if cum[k] - last < ARMCO_POST_M:
+            continue
+        last = cum[k]
+        p = base[k] + side[k] * 0.18
+        t = np.cross(up, side[k])
+        q = [p - t * 0.06, p + t * 0.06, p + t * 0.06 + side[k] * 0.12, p - t * 0.06 + side[k] * 0.12]
+        b0 = len(pos)
+        pos += q + [x + up * (ARMCO_HI + 0.05) for x in q]
+        uv += [(0, 0)] * 8
+        for a_, b_ in ((0, 1), (1, 2), (2, 3), (3, 0)):
+            idx += [b0 + a_, b0 + b_, b0 + 4 + b_, b0 + a_, b0 + 4 + b_, b0 + 4 + a_]
+    if pos:
+        out.append(Part(f"armco_posts_{tag}", "scenery", "galvanized_posts", None, pos, idx, uv))
+    return out
+
+
+def catch_fence(tag, base, side, cum, flip):
+    """A tall wire catch fence (alpha-masked mesh texture, one tile a metre) on posts every 4 m."""
+    up = np.array([0.0, 1.0, 0.0])
+    top = base + up * FENCE_H
+    pos, idx, uv = strip(base, top, 0.0, FENCE_H, cum, closed=False)
+    out = [Part(f"fence_{tag}", "scenery", "fence_valle", None, pos, idx, uv)]
+    ppos, pidx = [], []
+    last = -1e9
+    for k in range(len(base)):
+        if cum[k] - last < 4.0:
+            continue
+        last = cum[k]
+        t = np.cross(up, side[k])
+        p = base[k]
+        q = [p - t * 0.05 - side[k] * 0.05, p + t * 0.05 - side[k] * 0.05, p + t * 0.05 + side[k] * 0.05, p - t * 0.05 + side[k] * 0.05]
+        b0 = len(ppos)
+        ppos += q + [x + up * (FENCE_H + 0.2) for x in q]
+        for a_, b_ in ((0, 1), (1, 2), (2, 3), (3, 0)):
+            pidx += [b0 + a_, b0 + b_, b0 + 4 + b_, b0 + a_, b0 + 4 + b_, b0 + 4 + a_]
+    if ppos:
+        out.append(Part(f"fence_posts_{tag}", "scenery", "galvanized_posts", None, ppos, pidx, np.zeros((len(ppos), 2))))
+    return out
 
 
 def stand_at(cl, left, tan, cum, length, s0, span, side_name, sh, gap):
@@ -313,8 +406,11 @@ def terrain(cl, sh_l, sh_r, left):
         for i in range(nx - 1):
             a = j * nx + i
             idx += [a, a + nx, a + 1, a + 1, a + nx, a + nx + 1]
-    uv = np.stack([P[:, 0] / 6.0, P[:, 1] / 6.0], axis=1)
-    return Part("terrain", "terrain", "terrain_fill_valle", "grass", pos, idx, uv)
+    # the lawn photo the verges wear (GroundDetail.use_spa_lawn: world space, 5.5 m a tile) at the same scale; named
+    # top2_* (GroundDetail: ground, no mowing stripes, no close detail; TrackScene: not a lawn for the grass shells):
+    # as terrain_fill it was mown lawn to the horizon, its stripes and shells shifting tone as the car went by
+    uv = np.stack([P[:, 0] / 5.5, P[:, 1] / 5.5], axis=1)
+    return Part("terrain", "terrain", "top2_valle_meadow", "grass", pos, idx, uv)
 
 
 def terrain_height(cl, P):
@@ -334,7 +430,11 @@ def terrain_height(cl, P):
             + 0.00004 * ((P[:, 0] - cx) ** 2 + (P[:, 1] - cz) ** 2))
     rise = np.clip((D - (BARRIER_M + 12.0)) / 160.0, 0.0, 1.0)
     rise = rise * rise * (3 - 2 * rise)
-    return H - 0.25 + rise * np.maximum(hill, -4.0)
+    # under the road, aprons and verges (their own meshes) well down: the 16 m grid's triangles blend heights from
+    # different lap points and poked through the banked road's low edge (grey teeth along the road from above); back up
+    # to just under the verge's outer edge behind the barrier
+    under = np.clip((D - (BARRIER_M - 1.0)) / 4.0, 0.0, 1.0)
+    return H - 1.2 + 1.15 * under + rise * np.maximum(hill, -4.0)
 
 
 def trees(cl):
