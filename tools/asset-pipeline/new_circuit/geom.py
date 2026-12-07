@@ -245,6 +245,14 @@ def build_parts(layout, track):
                 continue
             ia = np.array(ids)
             parts += armco(f"{side_name}_{r[0]}", base[ia], side[ia], cum[ia], side_name == "l")
+        # ad banners above the rail along the straights (a board every 20 m, the four in turn)
+        straight = np.abs(ks) < 1.0 / 1500.0
+        for r in runs(straight & mask):
+            ids = run_idx(r, n)
+            if len(ids) * 5.0 < 150.0:
+                continue
+            ia = np.array(ids)
+            parts += banners(f"{side_name}_{r[0]}", base[ia] + side[ia] * 0.25, cum[ia], side_name == "l")
         # tyre walls in front of the armco there (the armco stays behind them)
         for r in runs(slow_out[side_name]):
             ids = run_idx(r, n)
@@ -463,6 +471,31 @@ def footbridge(c, tan_i, left_i, half_i):
     return out
 
 
+BANNER_LO, BANNER_HI = 0.95, 1.85
+BANNER_ADS = ["ad_board_gridcorsa", "ad_board_valle", "ad_board_late_apex", "ad_board_grip"]
+
+
+def banners(tag, base, cum, flip):
+    """Ad boards on a band above the armco, 20 m each, the four boards in turn (2:1 boards: one tile per 1.8 m)."""
+    up = np.array([0.0, 1.0, 0.0])
+    out = []
+    seg = 4   # points a board: 4 x 5 m
+    for b in range(0, len(base) - 1, seg):
+        ia = slice(b, min(b + seg + 1, len(base)))
+        lo, hi = base[ia] + up * BANNER_LO, base[ia] + up * BANNER_HI
+        v = (cum[ia] - cum[b]) / ((BANNER_HI - BANNER_LO) * 2.0)
+        # read left to right from the track: the left side's boards face right (towards the road)
+        a_, b_ = (hi, lo) if flip else (lo, hi)
+        m = len(lo)
+        pos = np.vstack([a_, b_])
+        uv = np.vstack([np.stack([v, np.full(m, 0.0 if flip else 1.0)], 1), np.stack([v, np.full(m, 1.0 if flip else 0.0)], 1)])
+        idx = []
+        for i in range(m - 1):
+            idx += [i, m + i, i + 1, i + 1, m + i, m + i + 1]
+        out.append(Part(f"banner_{tag}_{b}", "scenery", BANNER_ADS[(b // seg) % 4], None, pos, idx, uv))
+    return out
+
+
 TYRE_R = 0.32
 TYRE_STACK_H = 0.78   # three tyres
 
@@ -612,7 +645,15 @@ def trees(cl):
     hi = cl.max(axis=0) + 380
     pts = cl[:, [0, 2]]
     pos, idx, uv = [], [], []
-    centres = rng.uniform([lo[0], lo[2]], [hi[0], hi[2]], size=(70, 2))
+    centres = rng.uniform([lo[0], lo[2]], [hi[0], hi[2]], size=(140, 2))
+    # a sparse treeline 80-140 m from the lap all round (the valley's edge), as single trees and pairs
+    tan_, left_, cum_, L_ = frames(cl)
+    for i in range(0, len(cl), 6):
+        for sgn in (1, -1):
+            if rng.random() < 0.55:
+                d_ = rng.uniform(80, 140)
+                q = cl[i, [0, 2]] + left_[i, [0, 2]] * sgn * d_
+                centres = np.vstack([centres, q])
     for c in centres:
         for _ in range(rng.integers(12, 40)):
             p = c + rng.normal(0, 38, 2)

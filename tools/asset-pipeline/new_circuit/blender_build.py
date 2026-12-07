@@ -65,12 +65,15 @@ MATERIALS = {
     "green_lights_valle": ((0.02, 0.2, 0.04), 0.3, 0.0, None),
     "ad_board_gridcorsa": ((1.0, 1.0, 1.0), 0.6, 0.0, "assets/maps/valle_serena/ads/ad_gridcorsa.png"),
     "ad_board_valle": ((1.0, 1.0, 1.0), 0.6, 0.0, "assets/maps/valle_serena/ads/ad_valle.png"),
+    "ad_board_late_apex": ((1.0, 1.0, 1.0), 0.6, 0.0, "assets/maps/valle_serena/ads/ad_late_apex.png"),
+    "ad_board_grip": ((1.0, 1.0, 1.0), 0.6, 0.0, "assets/maps/valle_serena/ads/ad_grip.png"),
     "building_glass_valle": ((0.08, 0.12, 0.16), 0.15, 0.6, None),
     "walls_new_concrete": ((0.8, 0.8, 0.78), 0.85, 0.0, "assets/textures/concrete_detail.jpg"),
     "building_garages": ((1.0, 1.0, 1.0), 0.7, 0.0, "gen:garage"),
     "building_walls": ((0.82, 0.83, 0.85), 0.8, 0.0, None),
     "building_stand": ((0.7, 0.71, 0.73), 0.85, 0.0, "assets/textures/concrete_detail.jpg"),
-    "paddock_roof_valle": ((0.55, 0.57, 0.6), 0.6, 0.3, None),
+    # a grey roof (lighter, it was a white slab from above under the look's sun)
+    "paddock_roof_valle": ((0.26, 0.27, 0.29), 0.7, 0.3, None),
     "openstand_seats": ((1.0, 1.0, 1.0), 0.75, 0.0, "gen:seats"),
     "pine_cards": ((0.16, 0.3, 0.14), 0.9, 0.0, None),
 }
