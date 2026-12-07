@@ -68,3 +68,7 @@ merged meshes (one surface per material per 200 m cell): their props are not cut
   quasi-steady lap 1:27.7. Next: the racing line file (tools/sim/raceline.ts with TRACK_FILE / TRACK_ROOT /
   RACELINE_OUT), then step 3.
   To rebuild: `python3 tools/asset-pipeline/new_circuit/layout.py <dir>` then `data.py <dir>/layout.json`.
+- 2026-12-07: the bots' laps clean at both rates after three fixes: the banking's sign (the corners were off-camber),
+  a 3 m asphalt apron past each edge (beyond the limit line; without it the bots at 60 Hz spun at T6 and T13), T6
+  opened to 75 m; the racing line from tools/sim/raceline.ts (1:15.7 quasi-steady). ailap skill 0.97: 60 Hz 1:30.124,
+  120 Hz 1:29.784, no resets, never off. minLapMs 58,500. build.sh runs layout, data and the racing line.

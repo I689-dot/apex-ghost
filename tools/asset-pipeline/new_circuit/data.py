@@ -50,11 +50,13 @@ PIT_LIMIT_KMH = 60
 # the garages' front wall, this far past the lane's centre (the boxes sit between it and the fast lane)
 GARAGE_WALL_M = 9.0
 VERGE_M = 30.0
+SHOULDER_M = 3.0
 
 
 def main():
     layout = json.load(open(sys.argv[1]))
-    min_lap_ms = int(sys.argv[2]) if len(sys.argv) > 2 else 60000
+    # the fastest plausible lap: ~0.65 of the bots' (ailap 1:30 at skill 0.97), as the other layouts
+    min_lap_ms = int(sys.argv[2]) if len(sys.argv) > 2 else 58500
     cl = np.array(layout["centerline"], dtype=float).reshape(-1, 3)
     width = np.array(layout["width"], dtype=float)
     bank = np.array(layout["bank"], dtype=float)
@@ -150,13 +152,24 @@ def main():
 
     # the first collision
     meshes = []
-    road_l = cl + left * half[:, None] + np.array([0, 1, 0]) * (half * np.tan(bank))[:, None] * -1
-    road_r = cl + right * half[:, None] + np.array([0, 1, 0]) * (half * np.tan(bank))[:, None]
+    # banked into the corner: bank > 0 in a right-hander raises the left (outer) edge (the first build had it the other
+    # way round: off-camber corners)
+    road_l = cl + left * half[:, None] + np.array([0, 1, 0]) * (half * np.tan(bank))[:, None]
+    road_r = cl + right * half[:, None] - np.array([0, 1, 0]) * (half * np.tan(bank))[:, None]
     meshes.append((0, ribbon(road_l, road_r)))
-    out_l = road_l + left * VERGE_M
-    out_r = road_r + right * VERGE_M
-    meshes.append((2, ribbon(out_l, road_l)))
-    meshes.append((2, ribbon(road_r, out_r)))
+    # an asphalt apron past each edge (beyond the painted limit line): a car a little wide keeps its grip, as on a modern
+    # circuit; then the grass. (Without it the bots at 60 Hz went off and spun at T6 and T13: ailap 2 resets.)
+    sh_l = road_l + left * SHOULDER_M
+    sh_r = road_r + right * SHOULDER_M
+    meshes.append((0, ribbon(sh_l, road_l)))
+    meshes.append((0, ribbon(road_r, sh_r)))
+    out_l = sh_l + left * VERGE_M
+    out_r = sh_r + right * VERGE_M
+    meshes.append((2, ribbon(out_l, sh_l)))
+    meshes.append((2, ribbon(sh_r, out_r)))
+    # the ground everywhere else (a car that runs wide lands on grass, not in the void): a coarse grid under the map at
+    # the nearest centreline point's height, 0.4 m down (the verges and the road sit on it)
+    meshes.append((2, ground_grid(cl, lo, hi)))
     # the pit lane's asphalt and the garages' wall beyond it
     pt = np.gradient(pts, axis=0)
     pt[:, 1] = 0
@@ -170,6 +183,27 @@ def main():
     write_apxc(os.path.join(ROOT, "godot", MAP_DIR, "collision.apxc"), meshes)
     print(f"[data] {ID}: {length:.0f} m, {len(gates)} gates, sectors at {sector_gates}, grid {len(grid)}, pit lane {plen:.0f} m "
           f"(entry s {entry_s:.0f}, exit s {exit_s:.0f}, boxes {box_from}-{box_to}), main straight {main_len:.0f} m")
+
+
+GROUND_CELL_M = 20.0
+
+
+def ground_grid(cl, lo, hi):
+    """A height grid over the map: each node at the nearest centreline point's height, 0.4 m down."""
+    xs = np.arange(lo[0], hi[0] + GROUND_CELL_M, GROUND_CELL_M)
+    zs = np.arange(lo[2], hi[2] + GROUND_CELL_M, GROUND_CELL_M)
+    pos = []
+    for z in zs:
+        for x in xs:
+            d = (cl[:, 0] - x) ** 2 + (cl[:, 2] - z) ** 2
+            pos.append((x, cl[int(np.argmin(d)), 1] - 0.4, z))
+    nx = len(xs)
+    idx = []
+    for j in range(len(zs) - 1):
+        for i in range(nx - 1):
+            a = j * nx + i
+            idx += [a, a + 1, a + nx, a + nx, a + 1, a + nx + 1]
+    return np.array(pos, dtype=np.float32), np.array(idx, dtype=np.int32)
 
 
 def main_straight(cl, layout):
