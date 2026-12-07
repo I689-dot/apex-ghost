@@ -285,6 +285,18 @@ def build_parts(layout, track):
     top = wall + up * PIT_WALL_H
     pos, idx, uv = strip(top, top - pr[k0:k1] * 0.5, 0.0, 1.0, pv[k0:k1], closed=False)
     parts.append(Part("pit_wall_top", "scenery", "walls_new_concrete", None, pos, idx, uv))
+    # the lane's markings: a solid line along its track side where it leaves and rejoins the track, the limiter lines
+    # across it
+    leave = int(90.0 / 2.5)
+    for nm, sl in (("pit_line_in", slice(0, leave)), ("pit_line_out", slice(len(pts) - leave, len(pts)))):
+        e = pts[sl] - pr[sl] * (PIT_W / 2 - 0.1) + up * 0.035
+        pos, idx, uv = strip(e, e + pr[sl] * 0.25, 0.0, 1.0, pv[sl], closed=False)
+        parts.append(Part(nm, "track", "lines_white", None, pos, idx, uv))
+    for nm, k in (("pit_limiter_in", leave + 4), ("pit_limiter_out", len(pts) - leave - 4)):
+        c = pts[k] + up * 0.035
+        f = np.array([pt[k, 0], 0.0, pt[k, 2]])
+        quad = [c - pr[k] * PIT_W / 2, c + pr[k] * PIT_W / 2, c + pr[k] * PIT_W / 2 + f * 0.4, c - pr[k] * PIT_W / 2 + f * 0.4]
+        parts.append(Part(nm, "track", "lines_white", None, quad, [0, 2, 1, 0, 3, 2], [(0, 0), (1, 0), (1, 1), (0, 1)]))
     # the garages: a long building with its front at GARAGE_WALL_M (the boxes find it), 20 bays
     g0, g1 = b0 - 8, b1 + 8
     front = pts[g0:g1] + pr[g0:g1] * GARAGE_WALL_M
@@ -354,6 +366,25 @@ def build_parts(layout, track):
         side_v, edge = (left, sh_l) if k % 2 == 0 or in_pit[i] else (right, sh_r)
         c = edge[i] + side_v[i] * (VERGE_M + 4.0)
         parts += marshal_post(f"marshal_{k}", c, tan[i], side_v[i])
+    # corner numbers outside each apex
+    for t in layout["turns"]:
+        apex = t["index"]
+        outer_left = ks[apex] >= 0
+        side_v, edge = (left, sh_l) if outer_left else (right, sh_r)
+        parts += sign_board(f"corner_{t['label']}", edge[apex] + side_v[apex] * 4.0, tan[apex], f"signs_corner_{t['label']}")
+    # spectator tents behind the T1 and hairpin stands, a spectator bank outside the esses (T5)
+    for lab, s0 in (("1", cum[turns["1"]] - 70.0), ("7", cum[turns["7"]] - 20.0)):
+        for k in range(6):
+            i = int(np.searchsorted(cum, (s0 + k * 13.0) % length, side="right") - 1) % n
+            parts += tent(f"tent_{lab}_{k}", sh_l[i] + left[i] * (VERGE_M + 34.0 + 22.0), tan[i], left[i])
+    apex5 = turns["5"]
+    bank_side, bank_edge = (left, sh_l) if ks[apex5] >= 0 else (right, sh_r)
+    ids = [(apex5 + k) % n for k in range(-8, 9)]
+    ia = np.array(ids)
+    near = bank_edge[ia] + bank_side[ia] * (VERGE_M + 8.0)
+    far = near + bank_side[ia] * 14.0 + up * 7.0
+    pos, idx, uv = strip(near, far, 0.0, 1.0, cum[ia] / 4.0, closed=False) if ks[apex5] >= 0 else strip(far, near, 0.0, 1.0, cum[ia] / 4.0, closed=False)
+    parts.append(Part("spectator_bank", "scenery", "openstand_bank", None, pos, idx, uv))
     # a footbridge over the back straight, its towers beyond the aprons, ads on both faces
     i = turns["10"] + int(0.45 * ((turns["11"] - turns["10"]) % n))
     parts += footbridge(cl[i % n], tan[i % n], left[i % n], float(half[i % n]))
@@ -437,8 +468,29 @@ def marshal_post(tag, c, tan_i, side_v):
     out.append(Part(f"{tag}_cabin", "scenery", "marshal_post_valle", None, pos, idx, uv))
     pos, idx, uv = box(c, fwd, right, 2.5, 2.5, 0.15, 2.4)
     out.append(Part(f"{tag}_roof", "scenery", "paddock_roof_valle", None, pos, idx, uv))
-    pos, idx, uv = box(c - side_v * 1.2 + fwd * 1.2, fwd, right, 0.06, 0.06, 4.5)
+    pole = c - side_v * 1.2 + fwd * 1.2
+    pos, idx, uv = box(pole, fwd, right, 0.06, 0.06, 4.5)
     out.append(Part(f"{tag}_pole", "scenery", "galvanized_posts", None, pos, idx, uv))
+    up = np.array([0.0, 1.0, 0.0])
+    q = pole + up * 3.8
+    flag = [q, q + fwd * 0.9, q + fwd * 0.9 + up * 0.6, q + up * 0.6]
+    out.append(Part(f"{tag}_flag", "scenery", "marshal_flag_green", None, flag, [0, 1, 2, 0, 2, 3], [(0, 0), (1, 0), (1, 1), (0, 1)]))
+    return out
+
+
+def tent(tag, c, tan_i, left_i):
+    """A white marquee: 4 x 4 m, 2.2 m walls, a pyramid roof to 4 m."""
+    fwd = np.array([tan_i[0], 0.0, tan_i[2]])
+    up = np.array([0.0, 1.0, 0.0])
+    pos, idx, uv = box(c, fwd, left_i, 4.0, 4.0, 2.2)
+    out = [Part(f"{tag}_walls", "scenery", "tent_valle", None, pos, idx, uv)]
+    corners = [c + left_i * sx * 2.1 + fwd * sz * 2.1 + up * 2.2 for sx, sz in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+    apex = c + up * 4.0
+    rpos = corners + [apex]
+    ridx = []
+    for a_ in range(4):
+        ridx += [a_, (a_ + 1) % 4, 4]
+    out.append(Part(f"{tag}_roof", "scenery", "tent_valle", None, rpos, ridx, [(0, 0), (1, 0), (1, 1), (0, 1), (0.5, 0.5)]))
     return out
 
 

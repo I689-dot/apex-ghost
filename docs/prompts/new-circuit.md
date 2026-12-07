@@ -130,3 +130,8 @@ merged meshes (one surface per material per 200 m cell): their props are not cut
   half-road darker band at Medium / High was the pit building's shadow (gone at Low quality), not a fault. The chunk
   grid is shifted 100 m off the axes (a cell edge ran down the main straight's centreline). Saved as a rule in the
   session memory (circuit-look-rules).
+- 2026-12-07: corner number boards (ads.py), pit lane markings (solid lines where it leaves and rejoins, limiter lines),
+  green flags on the marshal poles, white marquee tents behind the T1 and hairpin stands, a spectator bank outside T5
+  (openstand_bank, 27 degrees: the crowd's slope rule). RoadWear.set_strength and the profiles' "wear_strength"
+  (Valle Serena 0.6: the rubbered line read as a second tone through the corners from above). check.sh PASS; ailap
+  60 / 120 Hz unchanged, clean.

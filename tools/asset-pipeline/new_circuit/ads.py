@@ -58,12 +58,26 @@ def board(n):
     im.save(os.path.join(OUT, f"board_{n}.png"))
 
 
+def corner(n):
+    """A corner number: white on the circuit's green, as the turn boards are."""
+    im = Image.new("RGB", (256, 256), (16, 70, 40))
+    d = ImageDraw.Draw(im)
+    d.rectangle([0, 0, 255, 255], outline=(240, 246, 238), width=12)
+    font = ImageFont.truetype(FONT, 170)
+    t = str(n)
+    tw = d.textlength(t, font=font)
+    d.text(((256 - tw) / 2, 20), t, font=font, fill=(240, 246, 238))
+    im.save(os.path.join(OUT, f"corner_{n}.png"))
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     for a in ADS:
         draw(*a)
     for n in (100, 200, 300):
         board(n)
+    for n in range(1, 14):
+        corner(n)
     print(f"[ads] {len(ADS)} boards in {OUT}")
 
 

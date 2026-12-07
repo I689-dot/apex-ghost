@@ -60,6 +60,10 @@ MATERIALS = {
     "signs_board_200": ((1.0, 1.0, 1.0), 0.7, 0.0, "assets/maps/valle_serena/ads/board_200.png"),
     "signs_board_300": ((1.0, 1.0, 1.0), 0.7, 0.0, "assets/maps/valle_serena/ads/board_300.png"),
     "marshal_post_valle": ((1.0, 0.42, 0.08), 0.7, 0.0, None),
+    "marshal_flag_green": ((0.05, 0.55, 0.12), 0.8, 0.0, None),
+    "tent_valle": ((0.92, 0.92, 0.9), 0.8, 0.0, None),
+    # the spectator bank: grass where the crowd stands (openstand*: Crowd seats people on its slope)
+    "openstand_bank": ((0.2, 0.32, 0.12), 0.95, 0.0, None),
     "details_black_panel": ((0.03, 0.03, 0.035), 0.5, 0.2, None),
     "red_lights_valle": ((0.25, 0.02, 0.02), 0.3, 0.0, None),
     "green_lights_valle": ((0.02, 0.2, 0.04), 0.3, 0.0, None),
@@ -79,6 +83,11 @@ MATERIALS = {
     "openstand_seats": ((1.0, 1.0, 1.0), 0.75, 0.0, "gen:seats"),
     "pine_cards": ((0.16, 0.3, 0.14), 0.9, 0.0, None),
 }
+
+
+# the corner numbers' boards (ads.py)
+for _n in range(1, 14):
+    MATERIALS[f"signs_corner_{_n}"] = ((1.0, 1.0, 1.0), 0.7, 0.0, f"assets/maps/valle_serena/ads/corner_{_n}.png")
 
 
 def gen_texture(name, path):
