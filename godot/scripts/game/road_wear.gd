@@ -103,6 +103,10 @@ static func _smooth(a: PackedFloat32Array, rad: int, n: int) -> PackedFloat32Arr
 func set_neutral(on: bool) -> void:
 	_mat.set_shader_parameter("unit_gain", 2.0 if on else 1.0)
 
+## How strongly the rubber and patches show (1 = as measured on the real circuits; a profile's "wear_strength").
+func set_strength(k: float) -> void:
+	_mat.set_shader_parameter("strength", k)
+
 ## Rain washes the contrast out (the whole road darkens instead).
 func set_wetness(w: float) -> void:
 	_mat.set_shader_parameter("wet", w)

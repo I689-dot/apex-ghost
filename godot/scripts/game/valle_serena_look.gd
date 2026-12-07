@@ -46,6 +46,9 @@ const PROFILE := {
 		["^(galvanized|grail)", "metal", 1.0],
 	],
 	"own_wear": false,
+	# the rubbered line and the patches at 60 %: on its single even asphalt the full pass read from above as a dark
+	# second tone through every corner (the user's "different tones on the road")
+	"wear_strength": 0.6,
 	# no far terrain of its own (Spa's would be drawn round it)
 	"far_dir": "assets/maps/valle_serena",
 	"stand_re": "^openstand",

@@ -503,6 +503,7 @@ func _attach_line_extras(tuned: Dictionary) -> void:
 	if not SpaLook.own_wear(track_data):
 		road_wear = RoadWear.new(track_data, tuned.specs, track.ground_query, air.airDensity)
 		road_wear.set_neutral(SpaLook.use(track_data))
+		road_wear.set_strength(float(SpaLook._p("wear_strength", 1.0)))
 		add_child(road_wear)
 
 func _build_cinematic(entries: Dictionary) -> void:
