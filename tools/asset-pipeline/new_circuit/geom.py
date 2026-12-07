@@ -245,6 +245,13 @@ def build_parts(layout, track):
                 continue
             ia = np.array(ids)
             parts += armco(f"{side_name}_{r[0]}", base[ia], side[ia], cum[ia], side_name == "l")
+        # tyre walls in front of the armco there (the armco stays behind them)
+        for r in runs(slow_out[side_name]):
+            ids = run_idx(r, n)
+            if len(ids) < 3:
+                continue
+            ia = np.array(ids)
+            parts += tyre_wall(f"{side_name}_{r[0]}", base[ia] - side[ia] * 0.9, side[ia], cum[ia])
         # catch fences behind the armco where the cars arrive fastest at the barrier (the slow corners' gravel)
         for r in runs(slow_out[side_name]):
             ids = run_idx(r, n)
@@ -281,6 +288,18 @@ def build_parts(layout, track):
     parts.append(Part("garage_roof", "scenery", "paddock_roof_valle", None, pos, idx, uv))
     pos, idx, uv = strip(back + up * GARAGE_H, back, 0.0, 1.0, gv, closed=False)
     parts.append(Part("garage_back", "scenery", "building_walls", None, pos, idx, uv))
+    # the hospitality floor above the garages, set back 3 m, glazed towards the track; a roof lip over the doors
+    f2 = front + pr[g0:g1] * 3.0 + up * GARAGE_H
+    b2 = back + up * GARAGE_H
+    pos, idx, uv = strip(f2, f2 + up * 3.4, 0.0, 1.0, gv / 2.0, closed=False)
+    parts.append(Part("garage_glass", "scenery", "building_glass_valle", None, pos, idx, uv))
+    pos, idx, uv = strip(f2 + up * 3.4, b2 + up * 3.4, 0.0, 1.0, gv, closed=False)
+    parts.append(Part("garage_roof2", "scenery", "paddock_roof_valle", None, pos, idx, uv))
+    pos, idx, uv = strip(b2 + up * 3.4, b2, 0.0, 1.0, gv, closed=False)
+    parts.append(Part("garage_back2", "scenery", "building_walls", None, pos, idx, uv))
+    lip = front + up * (GARAGE_H - 0.1)
+    pos, idx, uv = strip(lip - pr[g0:g1] * 1.6, lip, 0.0, 1.0, gv, closed=False)
+    parts.append(Part("garage_lip", "scenery", "paddock_roof_valle", None, pos, idx, uv))
     # grandstands (the crowd sits on their stepped faces): opposite the pits, outside T1, outside the hairpin
     stands = []
     turns = {t["label"]: t["index"] for t in layout["turns"]}
@@ -336,6 +355,47 @@ def armco(tag, base, side, cum, flip):
             idx += [b0 + a_, b0 + b_, b0 + 4 + b_, b0 + a_, b0 + 4 + b_, b0 + 4 + a_]
     if pos:
         out.append(Part(f"armco_posts_{tag}", "scenery", "galvanized_posts", None, pos, idx, uv))
+    return out
+
+
+TYRE_R = 0.32
+TYRE_STACK_H = 0.78   # three tyres
+
+
+def tyre_wall(tag, base, side, cum):
+    """Stacks of three tyres side by side (six-sided prisms, the tyres in the texture), their front face a wall."""
+    up = np.array([0.0, 1.0, 0.0])
+    pos, idx, uv = [], [], []
+    last = -1e9
+    for k in range(len(base)):
+        # stacks every tyre's width along the polyline (the points are 5 m apart: fill between them)
+        k2 = min(k + 1, len(base) - 1)
+        seg = base[k2] - base[k]
+        L = float(np.linalg.norm(seg))
+        steps = max(1, int(L / (2 * TYRE_R)))
+        for q in range(steps):
+            c = base[k] + seg * (q / steps)
+            b0 = len(pos)
+            for a in range(6):
+                ang = a * math.pi / 3
+                d = np.array([math.cos(ang), 0, math.sin(ang)]) * TYRE_R
+                pos += [c + d, c + d + up * TYRE_STACK_H]
+                uv += [(a / 6.0, 0.0), (a / 6.0, 1.0)]
+            for a in range(6):
+                i0, i1 = b0 + 2 * a, b0 + 2 * ((a + 1) % 6)
+                idx += [i0, i1, i0 + 1, i1, i1 + 1, i0 + 1]
+            top = len(pos)
+            pos.append(c + up * TYRE_STACK_H)
+            uv.append((0.5, 0.95))
+            for a in range(6):
+                idx += [b0 + 2 * a + 1, b0 + 2 * ((a + 1) % 6) + 1, top]
+        if k2 == k:
+            break
+    out = [Part(f"tyres_{tag}", "scenery", "tyrewall_valle", None, pos, idx, uv)]
+    # the wall the cars meet: the stacks' front
+    front = base - side * TYRE_R
+    wpos, widx, wuv = strip(front, front + up * TYRE_STACK_H, 0.0, 1.0, cum / 4.0, closed=False)
+    out.append(Part(f"tyres_wall_{tag}", "scenery", "collision_only", "wall", wpos, widx, wuv))
     return out
 
 
@@ -480,6 +540,7 @@ PROP_MODELS = {
     "ad_tower": {"uid": "f5da73b8050a4e7d9fce53b6171ccbc7", "height": 9.0,
                  "ads": {"lambert2SG": "ad_valle", "lambert3SG": "ad_grip", "lambert4SG": "ad_gridcorsa"}},
     "floodlight": {"uid": "920292e13f6445db8c66cd62cdf13755", "height": 11.0, "ads": {}},
+    "control_tower": {"uid": "a9c07d507e504adc85cf5c5dbdbcf597", "height": 18.0, "ads": {}},
 }
 
 
@@ -511,6 +572,9 @@ def props(layout, track):
     pt[:, 1] = 0
     pt /= np.linalg.norm(pt, axis=1)[:, None]
     pr = np.stack([-pt[:, 2], np.zeros(len(pts)), pt[:, 0]], axis=1)
+    # race control at the garages' end nearer the line, behind them
+    kt = max(0, pit["boxFrom"] - 22)
+    out.append(("control_tower", pts[kt] + pr[kt] * (GARAGE_WALL_M + GARAGE_DEPTH * 0.5), -pr[kt, [0, 2]]))
     for k in range(pit["boxFrom"] - 8, pit["boxTo"] + 9, 24):
         out.append(("floodlight", pts[k] + pr[k] * (GARAGE_WALL_M + GARAGE_DEPTH + 4.0), -pr[k, [0, 2]]))
     for s_ in (length - 260, length - 20, 240):

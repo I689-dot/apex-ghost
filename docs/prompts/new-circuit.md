@@ -112,3 +112,8 @@ merged meshes (one surface per material per 200 m cell): their props are not cut
 - 2026-12-07: on the phone (Medium): 43-57 fps with the AI driving. The grass shells' darker ring (no lawn_edge on a
   circuit without a look) fixed in the shader for such circuits; the aprons and pit lane set to the road's shade
   under its wear (they were a light band); the gravel at 1.5 m a tile. ailap 60 Hz 1:31.002 clean.
+- 2026-12-07: tyre walls (generated six-sided stacks of three, their front a collision wall; parts named
+  collision_only are not drawn) before the armco on the slow corners' outsides; race control (Sketchfab, CC-BY, 18 m)
+  behind the garages; the garages' glazed upper floor and roof lip. The crowd now sits on the stands (seen in the grid
+  photo). Menu photos shot (TRACKS=valle_serena tools/godot/menu-photos.sh: photo_*_valle_serena.webp, git-ignored).
+  ailap 60 / 120 Hz 1:31.002 / 1:30.846 clean.

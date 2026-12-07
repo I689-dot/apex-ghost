@@ -52,6 +52,8 @@ MATERIALS = {
     "grail_armco_dark": ((0.3, 0.31, 0.33), 0.6, 0.4, None),
     "galvanized_posts": ((0.36, 0.37, 0.39), 0.65, 0.2, None),
     "fence_valle": ((0.5, 0.52, 0.54), 0.6, 0.2, "gen:fence"),
+    "tyrewall_valle": ((1.0, 1.0, 1.0), 0.9, 0.0, "gen:tyres"),
+    "building_glass_valle": ((0.08, 0.12, 0.16), 0.15, 0.6, None),
     "walls_new_concrete": ((0.8, 0.8, 0.78), 0.85, 0.0, "assets/textures/concrete_detail.jpg"),
     "building_garages": ((1.0, 1.0, 1.0), 0.7, 0.0, "gen:garage"),
     "building_walls": ((0.82, 0.83, 0.85), 0.8, 0.0, None),
@@ -103,6 +105,14 @@ def gen_texture(name, path):
         for k in range(0, w, 32):
             px[:, k:k + 2, 3] = 1.0
             px[k:k + 2, :, 3] = 1.0
+    elif name == "tyres":
+        # three tyres a stack: black rubber, the tread lighter at each tyre's middle, a white belt on the middle one
+        px[..., :3] = 0.06
+        for t in range(3):
+            y0 = int(h * t / 3)
+            band = px[y0 + int(h / 3 * 0.3): y0 + int(h / 3 * 0.7)]
+            band[..., :3] = 0.1
+        px[int(h * 0.44): int(h * 0.56), :, :3] = 0.85
     elif name == "seats":
         px[..., :3] = (0.12, 0.32, 0.72)
         px[h // 2:, :, :3] = (0.6, 0.6, 0.62)
@@ -261,6 +271,9 @@ def main():
     # (kind, i, j) -> lists of positions, uvs, triangles (as vertex triples), material per triangle
     cells = {}
     for p in parts:
+        # collision only (data.py's): not drawn
+        if p.material == "collision_only":
+            continue
         tri = p.idx.reshape(-1, 3)
         cent = p.pos[tri].mean(axis=1)
         ci = np.floor(cent[:, 0] / CELL_M).astype(int)

@@ -74,3 +74,4 @@ Sources in `RESOURCES/SKETCHFAB/<uid>/` (git-ignored). Their real brands' ads ar
 | Low-poly Billboard Pack | [Sketchfab](https://sketchfab.com/3d-models/low-poly-billboard-pack-f5da73b8050a4e7d9fce53b6171ccbc7) | staticcc | CC-BY 4.0 | the ad towers |
 | Low Poly Reflector | [Sketchfab](https://sketchfab.com/3d-models/low-poly-reflector-920292e13f6445db8c66cd62cdf13755) | AstorMilanese | CC-BY 4.0 | the floodlights |
 | Barlow Condensed (fonts) | the game's own (`godot/assets_static/fonts`) | Jeremy Tribby | OFL 1.1 | the ad boards' lettering |
+| Control Tower Low Poly | [Sketchfab](https://sketchfab.com/3d-models/control-tower-low-poly-a9c07d507e504adc85cf5c5dbdbcf597) | chricraft4100 | CC-BY 4.0 | race control behind the garages |
