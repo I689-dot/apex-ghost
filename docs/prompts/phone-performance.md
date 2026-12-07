@@ -97,6 +97,21 @@ Tried:
   (other car and AI level, a cooler phone: not a clean comparison). The bots' step builds no arrays (df59128).
 - After both, the qualifying run held 29.1 fps at High without a step-down (23.7-27.2 in the earlier runs).
 
+### The race itself, with the AI driving (2026-12-06/07; the hidden setting devAutodrive)
+
+The parked runs above measured qualifying from the pits, the bots frozen there: the real race is heavier. With the AI
+at the wheel (perfProbe on: High, no step-down), Nürburgring GP, 10 cars:
+
+| | race fps | cars' physics | session frame | session physics | grass + track block | HUD |
+|---|---|---|---|---|---|---|
+| before (cockpit view, thermal 1) | 17.7-20 | 12-13 ms | ~9 ms | ~8 ms | 2.9-4.6 ms | 1.8-2.4 ms |
+| after f2842b6, efd9871 (chase view, thermal 0) | 25-30 | 6.1 ms | 4.9 ms | 3.9 ms | 1.0 ms | 0.9 ms |
+
+The grass tested every cell of the circuit every few metres (f2842b6) and the race tower rebuilt ~60 Controls at each
+HUD update (efd9871). Shorter frames also broke the spiral: below 30 fps a 60 Hz physics needs three steps a frame,
+each making the next frame longer; now two. (The camera and the phone's heat differed between the runs: the CPU
+columns are the fair comparison.) Next in the list: the state samples (1.4-1.7 ms a frame: 10 cars at 20 Hz).
+
 The larger lever left: the car model (and the AI) in native code (a GDExtension), where the GDScript step costs
 ~0.3 ms a car on the phone. A port that keeps every number (check.sh) is a project of its own: the user's call.
 
