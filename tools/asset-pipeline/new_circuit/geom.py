@@ -316,6 +316,26 @@ def build_parts(layout, track):
         fcum = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(front, axis=0), axis=1))])
         parts += catch_fence(f"stand_{k}", front - fside * 2.0, fside, fcum, True)
         parts.append(Part(f"stand_back_{k}", "scenery", "building_stand", "wall", wall_pos, wall_idx))
+    # braking markers (300 / 200 / 100 m to the turn-in) before the heaviest stops, outside the turn
+    for lab in ("1", "7", "12"):
+        apex = turns[lab]
+        sign = np.sign(ks[apex])
+        side_v = left if sign > 0 else right      # the outside of a right-hander is the left
+        edge = sh_l if sign > 0 else sh_r
+        turn_in = cum[apex] - 45.0
+        for dist in (300, 200, 100):
+            i = int(np.searchsorted(cum, (turn_in - dist) % length, side="right") - 1) % n
+            c = edge[i] + side_v[i] * 5.0
+            parts += sign_board(f"board_{lab}_{dist}", c, tan[i], f"signs_board_{dist}")
+    # marshal posts every ~500 m, outside the barrier on the left (or the right where the pit lane is not)
+    for k, s_ in enumerate(np.arange(250.0, length, 500.0)):
+        i = int(np.searchsorted(cum, s_, side="right") - 1) % n
+        side_v, edge = (left, sh_l) if k % 2 == 0 or in_pit[i] else (right, sh_r)
+        c = edge[i] + side_v[i] * (VERGE_M + 4.0)
+        parts += marshal_post(f"marshal_{k}", c, tan[i], side_v[i])
+    # a footbridge over the back straight, its towers beyond the aprons, ads on both faces
+    i = turns["10"] + int(0.45 * ((turns["11"] - turns["10"]) % n))
+    parts += footbridge(cl[i % n], tan[i % n], left[i % n], float(half[i % n]))
     # the terrain: the valley's slopes past the barriers (the road's height near the lap, hills further out)
     parts.append(terrain(cl, sh_l, sh_r, left))
     # trees: card trees (crossed fins round a shared axis) on the slopes, never within 60 m of the lap
@@ -355,6 +375,78 @@ def armco(tag, base, side, cum, flip):
             idx += [b0 + a_, b0 + b_, b0 + 4 + b_, b0 + a_, b0 + 4 + b_, b0 + 4 + a_]
     if pos:
         out.append(Part(f"armco_posts_{tag}", "scenery", "galvanized_posts", None, pos, idx, uv))
+    return out
+
+
+def box(c, fwd, right, w, d, h, y0=0.0):
+    """An axis box on the ground at c: w across (right), d along (fwd), h tall."""
+    up = np.array([0.0, 1.0, 0.0])
+    o = c + up * y0
+    corners = [o + right * sx * w / 2 + fwd * sz * d / 2 for sx, sz in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+    pos = corners + [p + up * h for p in corners]
+    idx = []
+    for a, b in ((0, 1), (1, 2), (2, 3), (3, 0)):
+        idx += [a, b, 4 + b, a, 4 + b, 4 + a]
+    idx += [4, 5, 6, 4, 6, 7]
+    uv = [(0, 0), (1, 0), (1, 0), (0, 0), (0, 1), (1, 1), (1, 1), (0, 1)]
+    return pos, idx, uv
+
+
+def sign_board(tag, c, tan_i, material):
+    """A braking marker: a 1.4 m board on a post, facing the cars coming."""
+    up = np.array([0.0, 1.0, 0.0])
+    fwd = np.array([tan_i[0], 0.0, tan_i[2]])
+    right = np.array([-fwd[2], 0.0, fwd[0]])
+    out = []
+    pos, idx, uv = box(c, fwd, right, 0.1, 0.1, 1.4)
+    out.append(Part(f"{tag}_post", "scenery", "galvanized_posts", None, pos, idx, uv))
+    # the board's face towards the oncoming cars (-fwd), 1.4 m square from 1.3 m up
+    q = c - fwd * 0.06 + up * 1.3
+    face = [q - right * 0.7, q + right * 0.7, q + right * 0.7 + up * 1.4, q - right * 0.7 + up * 1.4]
+    out.append(Part(f"{tag}_face", "scenery", material, None, face, [0, 1, 2, 0, 2, 3], [(0, 0), (1, 0), (1, 1), (0, 1)]))
+    return out
+
+
+def marshal_post(tag, c, tan_i, side_v):
+    """A marshal's cabin (2 x 2 x 2.4 m, orange and white) with its roof and a flag pole."""
+    fwd = np.array([tan_i[0], 0.0, tan_i[2]])
+    right = np.array([-fwd[2], 0.0, fwd[0]])
+    out = []
+    pos, idx, uv = box(c, fwd, right, 2.0, 2.0, 2.4)
+    out.append(Part(f"{tag}_cabin", "scenery", "marshal_post_valle", None, pos, idx, uv))
+    pos, idx, uv = box(c, fwd, right, 2.5, 2.5, 0.15, 2.4)
+    out.append(Part(f"{tag}_roof", "scenery", "paddock_roof_valle", None, pos, idx, uv))
+    pos, idx, uv = box(c - side_v * 1.2 + fwd * 1.2, fwd, right, 0.06, 0.06, 4.5)
+    out.append(Part(f"{tag}_pole", "scenery", "galvanized_posts", None, pos, idx, uv))
+    return out
+
+
+def footbridge(c, tan_i, left_i, half_i):
+    """A footbridge across the track: two towers past the aprons (walls for the cars), a deck 7.5 m up with ad panels
+    on both faces."""
+    up = np.array([0.0, 1.0, 0.0])
+    fwd = np.array([tan_i[0], 0.0, tan_i[2]])
+    out = []
+    reach = half_i + SHOULDER_M + 8.0
+    for k, sgn in enumerate((1, -1)):
+        t = c + left_i * sgn * reach
+        pos, idx, uv = box(t, fwd, left_i, 3.0, 4.0, 10.0)
+        out.append(Part(f"bridge_tower_{k}", "scenery", "walls_new_concrete", "wall", pos, idx, uv))
+    span = 2 * reach
+    pos, idx, uv = box(c, fwd, left_i, span, 3.0, 1.4, 7.5)
+    out.append(Part("bridge_deck", "scenery", "building_walls", None, pos, idx, uv))
+    # ad panels on the deck's two long faces (towards the cars both ways)
+    for k, (sgn, ad) in enumerate(((-1, "ad_board_gridcorsa"), (1, "ad_board_valle"))):
+        q = c + fwd * sgn * 1.55 + up * 7.55
+        a = q - left_i * span / 2
+        b = q + left_i * span / 2
+        # read left to right from the side it faces (left_i is the viewer's left when facing -fwd: the cars coming)
+        face = [b, a, a + up * 1.3, b + up * 1.3] if sgn < 0 else [a, b, b + up * 1.3, a + up * 1.3]
+        tiles = span / 2.6   # the board is 2:1, 1.3 m tall
+        out.append(Part(f"bridge_ad_{k}", "scenery", ad, None, face, [0, 1, 2, 0, 2, 3], [(0, 0), (tiles, 0), (tiles, 1), (0, 1)]))
+    # a railing on top
+    pos, idx, uv = box(c + up * 8.9, fwd, left_i, span, 3.0, 1.0)
+    out.append(Part("bridge_rail", "scenery", "fence_valle", None, pos, idx, uv))
     return out
 
 

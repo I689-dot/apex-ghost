@@ -46,10 +46,24 @@ def draw(name, title, sub, top, bottom, fg, accent):
     im.save(os.path.join(OUT, f"ad_{name}.png"))
 
 
+def board(n):
+    """A braking marker: white, a red border, the metres to the corner in black."""
+    im = Image.new("RGB", (512, 512), (245, 245, 242))
+    d = ImageDraw.Draw(im)
+    d.rectangle([0, 0, 511, 511], outline=(200, 16, 32), width=36)
+    font = ImageFont.truetype(FONT, 300)
+    t = str(n)
+    tw = d.textlength(t, font=font)
+    d.text(((512 - tw) / 2, 60), t, font=font, fill=(16, 16, 18))
+    im.save(os.path.join(OUT, f"board_{n}.png"))
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     for a in ADS:
         draw(*a)
+    for n in (100, 200, 300):
+        board(n)
     print(f"[ads] {len(ADS)} boards in {OUT}")
 
 

@@ -117,3 +117,9 @@ merged meshes (one surface per material per 200 m cell): their props are not cut
   behind the garages; the garages' glazed upper floor and roof lip. The crowd now sits on the stands (seen in the grid
   photo). Menu photos shot (TRACKS=valle_serena tools/godot/menu-photos.sh: photo_*_valle_serena.webp, git-ignored).
   ailap 60 / 120 Hz 1:31.002 / 1:30.846 clean.
+- 2026-12-07: braking markers (300 / 200 / 100 m before T1, T7, T12, outside the turn; boards drawn by ads.py),
+  marshal posts every ~500 m (orange cabin, roof, flag pole), a footbridge over the back straight (concrete towers that
+  are walls, a deck 7.5 m up, ad panels both faces reading the right way, a railing). Seen in the app (the 200 board
+  before T12, the bridge in the mirror). ailap 60 / 120 Hz unchanged, clean.
+  Ideas left: corner number signs, a spectator bank with tents, flags on the poles, pit lane markings (box lines, the
+  speed-limit line), the start lights on the gantry (TrackScene's red_lights / green_lights materials).
