@@ -316,6 +316,19 @@ def build_parts(layout, track):
         fcum = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(front, axis=0), axis=1))])
         parts += catch_fence(f"stand_{k}", front - fside * 2.0, fside, fcum, True)
         parts.append(Part(f"stand_back_{k}", "scenery", "building_stand", "wall", wall_pos, wall_idx))
+    # the start lights under the gantry's banner (the gantry: props(), at the finish line facing the cars coming): a
+    # panel, five red lamps over five green (TrackScene.set_start_lights switches the red_lights / green_lights
+    # materials' emission)
+    f0 = np.array([tan[0, 0], 0.0, tan[0, 2]])
+    r0 = -left[0]
+    pc = cl[0] - f0 * 0.95 + up * 7.6
+    pos, idx, uv = box(pc, f0, r0, 4.2, 0.2, 1.3)
+    parts.append(Part("start_panel", "scenery", "details_black_panel", None, pos, idx, uv))
+    for row, mat in ((0, "green_lights_valle"), (1, "red_lights_valle")):
+        for k in range(5):
+            q = pc - f0 * 0.12 + r0 * ((k - 2) * 0.78) + up * (0.25 + row * 0.62)
+            quad = [q - r0 * 0.22, q + r0 * 0.22, q + r0 * 0.22 + up * 0.44, q - r0 * 0.22 + up * 0.44]
+            parts.append(Part(f"start_lamp_{row}_{k}", "scenery", mat, None, quad, [0, 1, 2, 0, 2, 3], [(0, 0), (1, 0), (1, 1), (0, 1)]))
     # braking markers (300 / 200 / 100 m to the turn-in) before the heaviest stops, outside the turn
     for lab in ("1", "7", "12"):
         apex = turns[lab]

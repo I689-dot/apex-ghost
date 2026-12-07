@@ -123,3 +123,10 @@ merged meshes (one surface per material per 200 m cell): their props are not cut
   before T12, the bridge in the mirror). ailap 60 / 120 Hz unchanged, clean.
   Ideas left: corner number signs, a spectator bank with tents, flags on the poles, pit lane markings (box lines, the
   speed-limit line), the start lights on the gantry (TrackScene's red_lights / green_lights materials).
+- 2026-12-07: the user again: "the road still have different tones", "washed colors". Cause: no look profile (every
+  other circuit has one): the default environment and the generator's colours. ValleSerenaLook (SpaLook profile:
+  agx, Spa's sun and haze, one scanned asphalt at ROAD_ALBEDO for road / aprons / pit lane, one lawn for verges and
+  meadow, the scanned gravel, far_dir its own folder). Found with top-down shots and pixel rows (not a race): a
+  half-road darker band at Medium / High was the pit building's shadow (gone at Low quality), not a fault. The chunk
+  grid is shifted 100 m off the axes (a cell edge ran down the main straight's centreline). Saved as a rule in the
+  session memory (circuit-look-rules).

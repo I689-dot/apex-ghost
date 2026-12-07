@@ -39,6 +39,9 @@ static func use(track_data: Dictionary) -> bool:
 	if map == "shanghai":
 		profile = ShanghaiLook.PROFILE
 		return true
+	if map == "valle_serena":
+		profile = ValleSerenaLook.PROFILE
+		return true
 	profile = {}
 	return false
 

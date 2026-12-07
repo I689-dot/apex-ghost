@@ -28,6 +28,9 @@ GODOT = os.path.join(ROOT, "godot")
 ID = "valle_serena"
 OUT = os.path.join(GODOT, "assets/maps", ID)
 CELL_M = 200.0
+# the cells' grid shifted off the layout's axes: the main straight runs along z = 0, and a cell edge there split the
+# road down its centreline into two chunks drawn in two tones (the user's "different tones on the road")
+CELL_OFF = 100.0
 
 # material name -> (base colour, roughness, metallic, texture path or generated name, texture tint)
 MATERIALS = {
@@ -57,6 +60,9 @@ MATERIALS = {
     "signs_board_200": ((1.0, 1.0, 1.0), 0.7, 0.0, "assets/maps/valle_serena/ads/board_200.png"),
     "signs_board_300": ((1.0, 1.0, 1.0), 0.7, 0.0, "assets/maps/valle_serena/ads/board_300.png"),
     "marshal_post_valle": ((1.0, 0.42, 0.08), 0.7, 0.0, None),
+    "details_black_panel": ((0.03, 0.03, 0.035), 0.5, 0.2, None),
+    "red_lights_valle": ((0.25, 0.02, 0.02), 0.3, 0.0, None),
+    "green_lights_valle": ((0.02, 0.2, 0.04), 0.3, 0.0, None),
     "ad_board_gridcorsa": ((1.0, 1.0, 1.0), 0.6, 0.0, "assets/maps/valle_serena/ads/ad_gridcorsa.png"),
     "ad_board_valle": ((1.0, 1.0, 1.0), 0.6, 0.0, "assets/maps/valle_serena/ads/ad_valle.png"),
     "building_glass_valle": ((0.08, 0.12, 0.16), 0.15, 0.6, None),
@@ -138,6 +144,10 @@ def make_material(name):
     bsdf.inputs["Base Color"].default_value = (*col, 1.0)
     bsdf.inputs["Roughness"].default_value = rough
     bsdf.inputs["Metallic"].default_value = metal
+    # the start lamps glow in their colour (the game sets the strength: TrackScene.set_start_lights)
+    if name.startswith("red_lights") or name.startswith("green_lights"):
+        bsdf.inputs["Emission Color"].default_value = (1.0, 0.05, 0.03, 1.0) if name.startswith("red") else (0.1, 1.0, 0.2, 1.0)
+        bsdf.inputs["Emission Strength"].default_value = 1.0
     if tex is not None:
         if tex.startswith("gen:"):
             img = gen_texture(tex[4:], os.path.join(OUT, f"tex_{tex[4:]}.png"))
@@ -257,7 +267,7 @@ def place_props(layout, track):
         o.matrix_world = mathutils.Matrix.Translation((float(pos[0]), float(-pos[2]), float(pos[1]))) @ mathutils.Matrix.Rotation(ang, 4, "Z")
         o.hide_render = False
         bpy.context.scene.collection.objects.link(o)
-        name = f"chunk_scenery_{cell_name(int(math.floor(pos[0] / CELL_M)))}_{cell_name(int(math.floor(pos[2] / CELL_M)))}"
+        name = f"chunk_scenery_{cell_name(int(math.floor((pos[0] + CELL_OFF) / CELL_M)))}_{cell_name(int(math.floor((pos[2] + CELL_OFF) / CELL_M)))}"
         placed.setdefault(name, []).append(o)
     return placed
 
@@ -282,8 +292,8 @@ def main():
             continue
         tri = p.idx.reshape(-1, 3)
         cent = p.pos[tri].mean(axis=1)
-        ci = np.floor(cent[:, 0] / CELL_M).astype(int)
-        cj = np.floor(cent[:, 2] / CELL_M).astype(int)
+        ci = np.floor((cent[:, 0] + CELL_OFF) / CELL_M).astype(int)
+        cj = np.floor((cent[:, 2] + CELL_OFF) / CELL_M).astype(int)
         for key in set(zip(ci.tolist(), cj.tolist())):
             sel = tri[(ci == key[0]) & (cj == key[1])]
             c = cells.setdefault((p.kind, key[0], key[1]), {"pos": [], "uv": [], "tri": [], "mat": []})
