@@ -1,0 +1,63 @@
+# A new circuit from scratch (Godot app)
+
+The user, 2026-12-07: "create a completely new map from scratch, using the assets of other maps if you need them, you
+have a free pass". Godot app only. Several sessions: this file carries the plan and the state (Status at the end).
+
+## What it is
+
+An original circuit (no real circuit's layout, no other game's), built by a generator in this repository, so it can be
+rebuilt and changed: `tools/asset-pipeline/new_circuit/`. Working name **Valle Serena** (`id: valle_serena`), a
+fictional valley circuit: ~4.6 km, 14 turns, clockwise, ~35 m of elevation change, one long straight, a fast
+sweeper section, a technical uphill sector, a downhill braking zone into a hairpin, a pit lane on the main straight.
+
+Built from generated geometry plus what the other circuits' builds already have as separate assets (trees and the
+forest packer, the lawn and ground detail textures, the crowd, the mechanic rig). Real circuits' scenery chunks are
+merged meshes (one surface per material per 200 m cell): their props are not cut out of them.
+
+## What the app needs (from the code, 2026-12-07)
+
+- `godot/data/tracks.json` entry: id, name, length, turns, file (`assets/tracks/<id>.json`), map.
+- `godot/data/tracks/<id>.json` (TrackData): version, id, name, length, centerline (x, y, z every ~5 m), cumS, widthL,
+  widthR, limitL, limitR, gates ({s, p, d, hw}), sectorGates, firstGate, minLapMs, grid ({p, yaw}, 20 boxes),
+  startLine, finishLine, bounds, lights, pitLane ({points, length, entryS, exitS, boxFrom, boxTo, speedLimitKmh}),
+  chunks ({file, node, center, radius, kind}), files, collision ({file, surfaces}), optional forest.
+- `godot/assets/maps/<id>/`: map_track.glb, map_scenery.glb, map_trees.glb (optional), map_terrain.glb, map_fill.glb;
+  root nodes `chunk_<kind>_<i>_<j>`; collision.apxc (gzip: "APXC", u32 version, u32 count, then per mesh u32 surface
+  index, u32 vertex count, u32 index count, float32 xyz, int32 indices; TrackCollision.read_file).
+- Material names drive the looks (TrackScene, GrassShells, Crowd): road `asph*`, kerbs `curb*`, lines `lines*`, grass
+  `grass*`, gravel `gravel*`, sand `sand*`, terrain `terrain_fill*`, barriers `grail*` / `tyrewall*` / `walls_new*`,
+  stands `openstand*` (the crowd sits on their stepped faces), lights `lights_emissive*`, pit paving `pits*`.
+- `godot/data/racelines/<id>.json` (tools/sim/raceline.ts) and the grass mask (tests/bake_masks.gd) for the polish;
+  menu photos (tools/godot/menu-photos.sh) for the cards.
+- Offline play (quick race, career, practice) reads data/tracks.json (LocalRoom): no server change. Online rooms need
+  the server's tracks-race.json (a deploy: only with the user's OK).
+- `godot/assets` and `godot/data` are git-ignored: the generator is what is committed; its output goes to the draft
+  release with the rest (an upload: ask first).
+
+## Steps
+
+1. **The layout**: control points of a closed spline (x, z, height), designed on paper: corner list with radius,
+   entry and exit speeds checked with AiDriver's quasi-static profile (tools/sim or a Godot test); a top-view PNG.
+   Output: centreline every 5 m with heights and widths (12 m, wider at the start and at hairpins), banking 0-3 %.
+2. **Track data**: from the centreline: cumS, limits, gates every ~35 m, sectors, grid (20 boxes, 8 m apart,
+   staggered), start/finish, pit lane (parallel to the main straight, entry before the last corner, exit after T1),
+   bounds, minLapMs (from the bots' lap), the tracks.json entry.
+3. **Geometry** (Blender 4.2, ~/.local/opt/blender-4.2.3-linux-x64, as tools/asset-pipeline/spa_godot): road ribbon
+   with camber and UVs along s, painted lines, kerbs (flat and sausage) at the apexes and exits, grass verges, gravel
+   traps at the fast corners' outsides, asphalt run-off where the grass would be too short, terrain (heightfield from the
+   layout's heights blended into hills), barriers (armco and tyre walls, concrete by the pit straight), the pit lane,
+   garages and pit wall, two or three grandstands (`openstand`), a control tower, marshal posts, bridges/signage.
+   Chunked by 200 m cells; exported as the five GLBs. Collision from the same objects (apxc writer in Python).
+4. **Life**: the forest (scattered trees on the hills, packed by tools/godot/pack-forest.mjs), the crowd on the stands,
+   start lights, menu photos, racing line, grass mask.
+5. **Checks**: tracktest and ailap on it (laps, resets, off-track count), the session test, a rendered look on the PC
+   (APEX_SCREEN=1) and on the phone (fps with PerfProbe), the user's driving.
+
+## Status
+
+- 2026-12-07: plan written (this file).
+- 2026-12-07: step 1, the layout (tools/asset-pipeline/new_circuit/layout.py): a filleted polygon of 13 corners,
+  4,238 m, clockwise; tightest radius 18 m (the T7 hairpin), grades to 3.1 %, heights 6-35 m, the closest two parts of
+  the lap 96 m apart. Two tries before it (straights and arcs closed by solving: a plain loop; a smooth curve through
+  points: one long sweep). Pit lane fields: boxFrom / boxTo are pit-point indices; the boxes find the garages' wall by
+  a probe across the lane (PitLaneMonitor.measure_boxes), so the garages need a collision wall.
