@@ -68,10 +68,12 @@ MATERIALS = {
     "ad_board_late_apex": ((1.0, 1.0, 1.0), 0.6, 0.0, "assets/maps/valle_serena/ads/ad_late_apex.png"),
     "ad_board_grip": ((1.0, 1.0, 1.0), 0.6, 0.0, "assets/maps/valle_serena/ads/ad_grip.png"),
     "building_glass_valle": ((0.08, 0.12, 0.16), 0.15, 0.6, None),
-    "walls_new_concrete": ((0.8, 0.8, 0.78), 0.85, 0.0, "assets/textures/concrete_detail.jpg"),
+    # plain concrete: the profile's concrete detail pass gives it its grain (the detail photo as the colour, stretched
+    # along the wall, read as a speckled, many-coloured strip)
+    "walls_new_concrete": ((0.62, 0.62, 0.6), 0.85, 0.0, None),
     "building_garages": ((1.0, 1.0, 1.0), 0.7, 0.0, "gen:garage"),
     "building_walls": ((0.82, 0.83, 0.85), 0.8, 0.0, None),
-    "building_stand": ((0.7, 0.71, 0.73), 0.85, 0.0, "assets/textures/concrete_detail.jpg"),
+    "building_stand": ((0.6, 0.61, 0.62), 0.85, 0.0, None),
     # a grey roof (lighter, it was a white slab from above under the look's sun)
     "paddock_roof_valle": ((0.26, 0.27, 0.29), 0.7, 0.3, None),
     "openstand_seats": ((1.0, 1.0, 1.0), 0.75, 0.0, "gen:seats"),
