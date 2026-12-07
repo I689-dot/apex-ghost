@@ -46,7 +46,9 @@ void fragment() {
 	// dark roots inside the sward, lighter tips, a little colour per blade
 	float k = mix(0.62, 1.3, v_l * v_l) * mix(0.86, 1.12, b1.g);
 	// a lawn drawn as the shells draw it (lawn_edge > 0: SpaLook) takes over where they end: the shading settles on that lawn's
-	k = lawn_edge > 0.0 ? mix(lawn_edge, k, fade) : k;
+	// elsewhere the lawn is the plain photo (GroundDetail.use_spa_lawn, k = 1): the shells settle on that (they ended
+	// darker than the lawn: a ring of other green some metres ahead that moved with the car; the user on Valle Serena)
+	k = lawn_edge > 0.0 ? mix(lawn_edge, k, fade) : mix(1.0, k, fade);
 	ALBEDO = base * k * lawn_tint;
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
