@@ -1394,6 +1394,24 @@ The user asked for the HUD of the deployed website (web commit 78f0aeb, 2026-11-
 - **The HUD scales to the window** on a computer: full size from 1600 x 900 up, smaller below (to 0.58), times the player's HUD size. A phone keeps its layout (the corners are the touch controls), with the dial in the bottom centre.
 - `tests/session_test.gd` `SHOW_HUD=1` draws the HUD as the app does.
 
+## Godot: the HUD as the website's, again (2026-12-08)
+
+The user: "change the HUD for the same one the website has or looks like". The website's race HUD (a screenshot of the
+desktop game, `pnpm dev`) had moved on since the port of 2026-11-16 (its Le Mans Ultimate pass); the website has no
+phone HUD (it shows "desktop only" on a phone), so the phone keeps its own layout.
+- **The bottom-right cluster together**, as the web's: the inputs, the tyre panel, the dial, bottoms aligned.
+- **The tyre panel** (`TyreWidget`, after `ui/tyreWidget.ts`) replaces the status instrument (`CarStatus`, removed):
+  the four tyres from above in their temperature's colour with the tread used inside and the °C beside, the brakes as
+  arrows in their heat's colour, the wings and the frame in their damage's colour, the water and oil temperatures
+  under it. The HUD setting "Tyres and damage" switches it.
+- **Water and oil** (°C): the web's formula (load and airflow, 30 s and 70 s time constants), computed by the session's
+  HUD feed each frame for your car: only shown, so not in `Vehicle.step` (the physics and its numbers are unchanged).
+- **The dial**: the face see-through (the web's 0.42-0.5 alpha), the throttle and brake as arcs inside the ring (up the
+  left and the right, 35 % of the sweep), and the fuel and the tread left as bars across its foot (tread pulses under
+  25 %).
+- **The inputs widget** at 200 x 56 (the web's canvas drawn at half size), not 400 x 112.
+- **The relative** alone at the bottom left (the HUD editor's "tyres" block keeps its key for saved layouts).
+
 ## Godot: no brands, and your own paint (2026-11-16)
 
 The user asked to delete every brand from the game, cars and maps, and to make the cars customisable from the car menu (colours and the like). Their answers: invented car names, the circuits keep their place names, everything visible on the cars goes (badges, tyres, cockpit too), and the paint choices are body colour, second colour and design, race number, rims and calipers.

@@ -6,6 +6,28 @@ extends SessionPits
 ## Start of my current lap (server clock), from the local mirror of the lap logic.
 ## The phone's objective layer in an offline race (RaceObjective), null elsewhere.
 var objective: RaceObjective = null
+## Your engine's coolant and oil (°C) for the tyre panel's readouts, as the web game's (physics/vehicle.ts waterC /
+## oilC): a racing engine's water sits at ~80-95 °C, hotter under load and standing still (no air through the
+## radiator), a little hotter on a hot day; the oil ~10 °C over it and slower. Shown only: nothing is driven by them,
+## so they follow the frame here rather than the physics step. Cars leave the pits warmed up.
+var water_c := 78.0
+var oil_c := 86.0
+## Their time constants (s), and the speed (m/s) from which the radiator gets its full airflow.
+const WATER_TAU_S := 30.0
+const OIL_TAU_S := 70.0
+const FULL_AIRFLOW_MS := 45.0
+
+## One frame of the engine temperatures (the web's formula; the load is the engine's power against its rating).
+func update_engine_temps(v: Vehicle, dt: float) -> void:
+	if v.frozen:
+		return
+	var power: float = maxf(0.0, v.drivetrain.engine_torque) * v.telemetry.rpm * Drivetrain.RPM_TO_RADS
+	var load := minf(1.2, power / maxf(1.0, float(v.specs.powerKw) * 1000.0))
+	var airflow := minf(1.0, float(v.telemetry.speed) / FULL_AIRFLOW_MS)
+	var water_target := 80.0 + 12.0 * load + 14.0 * (1.0 - airflow) + 0.45 * (v.ambient_c - 20.0)
+	var oil_target := water_target + 6.0 + 10.0 * load
+	water_c += (water_target - water_c) * minf(1.0, dt / WATER_TAU_S)
+	oil_c += (oil_target - oil_c) * minf(1.0, dt / OIL_TAU_S)
 
 func lap_start_ms() -> float:
 	var p: RaceTracker.PlayerRaceState = local_tracker.players.get(me) if local_tracker != null else null
@@ -206,6 +228,7 @@ func update_race_ui(server_now: float, race_t: float, dt: float) -> void:
 	else:
 		lap_label = str(my_laps + 1)
 	var pen_ms: int = mytr.lap_penalty_ms if mytr != null else 0
+	update_engine_temps(v, dt)
 	var state := {
 		"speedMs": tel.speed, "rpm": tel.rpm, "redline": float(v.specs.redlineRpm), "limiter": float(v.specs.limiterRpm), "gear": tel.gear,
 		"manual": v.drivetrain.manual, "lapLabel": lap_label, "lapPenaltyMs": pen_ms if my_laps > 0 and finished_ms == null else 0,
@@ -218,6 +241,7 @@ func update_race_ui(server_now: float, race_t: float, dt: float) -> void:
 		"compound": v.compound.id, "tyreWear": v.wheels.map(func(w: Wheel) -> float: return w.wear), "brakeTemps": v.wheels.map(func(w: Wheel) -> float: return w.brake_temp),
 		"slipstream": v.wake.strength, "resetHint": stuck_time > 3.0, "tyreTemps": v.wheels.map(func(w: Wheel) -> float: return w.temp),
 		"damageZones": damage.zones, "headlights": headlights_on, "throttle": v.pedals.throttle, "brake": v.pedals.brake, "steer": v.steer_angle / v.max_steer,
+		"waterC": water_c, "oilC": oil_c,
 	}
 	state.merge(rc_hud)
 	hud.update_state(state)

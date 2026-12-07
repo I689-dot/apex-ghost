@@ -6,6 +6,9 @@ extends RefCounted
 
 const INPUT_W := 400.0
 const INPUT_H := 112.0
+## The widget is drawn at INPUT_W x INPUT_H and shown at this share of it: the web draws the same 400 x 112 canvas at
+## 200 x 56 px since its Le Mans Ultimate pass (2026-12-08, the HUD made as the website's).
+const INPUT_SHOWN := 0.5
 
 class InputsWidget:
 	extends Control
@@ -19,14 +22,16 @@ class InputsWidget:
 	var trace_at := 0
 
 	func _init() -> void:
-		custom_minimum_size = Vector2(INPUT_W, INPUT_H)
-		size = Vector2(INPUT_W, INPUT_H)
+		custom_minimum_size = Vector2(INPUT_W, INPUT_H) * INPUT_SHOWN
+		size = custom_minimum_size
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		trace.resize(150 * 2)
 
 	func _draw() -> void:
 		var W := INPUT_W
 		var H := INPUT_H
+		var shown := Vector2(INPUT_SHOWN, INPUT_SHOWN)
+		draw_set_transform(Vector2.ZERO, 0.0, shown)
 		draw_style_box(UIKit.box(Color(14 / 255.0, 16 / 255.0, 20 / 255.0, 0.82), Color(0, 0, 0, 0), 0, 14), Rect2(0, 0, W, H))
 		var tx := 12.0
 		var tw := 230.0
@@ -47,12 +52,12 @@ class InputsWidget:
 		# the wheel, turned as far as a real one would be (+-1 is about 270 degrees)
 		var c := Vector2(W - 52.0, H / 2.0)
 		var rot := -steer * deg_to_rad(270.0)
-		draw_set_transform(c, rot)
+		draw_set_transform(c * INPUT_SHOWN, rot, shown)
 		draw_arc(Vector2.ZERO, 34.0, 0.0, TAU, 40, Color.WHITE, 6.0, true)
 		draw_polyline(PackedVector2Array([Vector2(-34, 4), Vector2(-10, 8), Vector2(10, 8), Vector2(34, 4)]), Color.WHITE, 7.0, true)
 		draw_line(Vector2(0, 8), Vector2(0, 32), Color.WHITE, 7.0)
 		draw_rect(Rect2(-4, -40, 8, 10), Color("ff453a"))
-		draw_set_transform(Vector2.ZERO, 0.0)
+		draw_set_transform(Vector2.ZERO, 0.0, shown)
 
 	func _bar(x: float, v: float, col: Color, ty: float, th: float) -> void:
 		draw_rect(Rect2(x, ty, 18.0, th), Color(1, 1, 1, 0.08))

@@ -1,8 +1,10 @@
 class_name Hud
 extends Control
 ## Minimal cockpit-friendly HUD (port of ui/hud.ts): lap and position, the timing tower, lap times and live delta,
-## shift lights, gear and speed, the minimap or the circuit map, race messages, flags, the pit banner, the status
-## instrument and the damage report, and the race overlays. Built from Controls; update_state() every frame.
+## shift lights, gear and speed, the minimap or the circuit map, race messages, flags, the pit banner, the tyre panel
+## and the damage report, and the race overlays. Built from Controls; update_state() every frame. On a computer laid
+## out as the web game's: the inputs, the tyre panel and the dial together in the bottom right corner, the relative
+## alone at the bottom left (2026-12-08, the user: "change the HUD for the same one the website has").
 
 var _lap := Label.new()
 var _lap_tag: Label
@@ -38,7 +40,8 @@ var _bl := Control.new()
 var _times_grid := GridContainer.new()
 var mini_map := MiniMap.new()
 var circuit_map := CircuitMap.new()
-var status := CarStatus.new()
+## The tyres, brakes, wings and engine temperatures beside the dial (TyreWidget).
+var tyres := TyreWidget.new()
 var damage_panel := DamagePanel.new()
 var overlays := RaceOverlays.new()
 var timing := TimingScreen.new()
@@ -173,8 +176,9 @@ func _build() -> void:
 		_tr.add_child(_delta)
 		_tr.add_child(overlays.delta_bar)
 
-	# bottom right: the inputs widget beside the driver's dial (bottom centre on a phone)
-	_bc.add_theme_constant_override("separation", 12)
+	# bottom right, together as the web's (Le Mans Ultimate's): the inputs, the tyre panel, the driver's dial (on a
+	# phone the speed alone, at the bottom centre)
+	_bc.add_theme_constant_override("separation", 10)
 	_bc.alignment = BoxContainer.ALIGNMENT_END
 	add_child(_bc)
 	if touch:
@@ -182,6 +186,8 @@ func _build() -> void:
 	else:
 		overlays.inputs.size_flags_vertical = Control.SIZE_SHRINK_END
 		_bc.add_child(overlays.inputs)
+		tyres.size_flags_vertical = Control.SIZE_SHRINK_END
+		_bc.add_child(tyres)
 		_bc.add_child(dial)
 
 	# the minimap or the circuit map: under the lap times (the bottom right corner is the dial's)
@@ -189,14 +195,11 @@ func _build() -> void:
 	_br.add_child(mini_map)
 	_br.add_child(circuit_map)
 	circuit_map.visible = false
-	# bottom left: status instrument
+	# bottom left: the relative (a phone shows none: the standings at the top say where you are)
 	add_child(_bl)
-	_bl_col.add_theme_constant_override("separation", 8)
 	_bl.add_child(_bl_col)
 	if not touch:
 		_bl_col.add_child(overlays.relative)
-	_bl_col.add_child(status)
-	# (a phone shows no tyre panel: the screen is the road's)
 	_bl.visible = not touch
 	add_child(damage_panel)
 	add_child(overlays.spot_l)
@@ -248,7 +251,7 @@ func _build() -> void:
 	resized.connect(_layout)
 
 var _times_cur_lbl: Label
-## Bottom left: the relative list over the tyres (desktop).
+## Bottom left: the relative list (desktop).
 var _bl_col := VBoxContainer.new()
 
 func _msg_box(kind: String = "info") -> StyleBoxFlat:
@@ -307,8 +310,9 @@ func _layout() -> void:
 func blocks() -> Dictionary:
 	return {"lap": _tl, "times": _tr, "dial": _bc, "map": _br, "tyres": _bl, "damage": damage_panel}
 
-const BLOCK_NAMES := {"lap": "Lap, position and timing tower", "times": "Lap times and delta", "dial": "Speed, gear and inputs",
-	"map": "Track map", "tyres": "Relative and tyres", "damage": "Damage report"}
+## ("tyres" names the bottom-left block in saved layouts: since 2026-12-08 the relative alone, the tyres are the dial's)
+const BLOCK_NAMES := {"lap": "Lap, position and timing tower", "times": "Lap times and delta", "dial": "Speed, gear, tyres and inputs",
+	"map": "Track map", "tyres": "Relative", "damage": "Damage report"}
 
 ## The player's own layout over the default places (Settings.data.hud.layout: per block {x, y} as a share of the
 ## screen for its top-left corner, and a size multiplier). Kept on the screen whatever the window's size.
@@ -347,13 +351,11 @@ func _place_bc() -> void:
 	else:
 		_bc.position = Vector2(s.x - 18.0 - m.x, s.y - 14.0 - m.y)
 
-## The bottom-left column's height: the tyre widget sets its own size (larger than its minimum), the relative list
-## over it when it is there.
+## The bottom-left column's height: the relative list when it is shown.
 func _bl_height() -> float:
-	var h := maxf(status.size.y, status.get_combined_minimum_size().y)
 	if overlays.relative.get_parent() == _bl_col and overlays.relative.visible:
-		h += overlays.relative.get_combined_minimum_size().y + float(_bl_col.get_theme_constant("separation"))
-	return h
+		return overlays.relative.get_combined_minimum_size().y
+	return 0.0
 
 ## The map's width on a phone, beside the icon column (units before the HUD's scale): 120 before 2026-11-24, 190 before
 ## 2026-12-05 (the user: "the map should be a little bit bigger in phone").
@@ -402,13 +404,15 @@ func set_track(t: Dictionary) -> void:
 	mini_map.set_track(t)
 	_layout()
 
-func set_car(entry: Dictionary, lines: TopView.Lines) -> void:
-	status.set_car(entry, lines)
+## Your car (its line drawing): nothing of the HUD's own draws it since the tyre panel replaced the status
+## instrument (2026-12-08); the damage report's comes through set_damage_car. Kept for its callers (the session,
+## hud_demo).
+func set_car(_entry: Dictionary, _lines: TopView.Lines) -> void:
+	pass
 
-## The damage report's line drawing and the instrument's.
+## The damage report's line drawing.
 func set_damage_car(entry: Dictionary, lines: TopView.Lines) -> void:
 	damage_panel.set_car(entry, lines)
-	status.set_lines(entry, lines)
 
 func set_spectating(on: bool) -> void:
 	_spectating = on
@@ -464,6 +468,7 @@ func update_state(s: Dictionary) -> void:
 		"speed": v, "unit": "MPH" if mph else "KM/H", "gear": s.gear, "manual": s.manual, "rpm": s.rpm, "redline": s.redline,
 		"limiter": s.limiter, "abs": s.abs, "tc": s.tc, "headlights": s.get("headlights", false),
 		"engine": float(s.damageZones[4]) if (s.damageZones as Array).size() > 4 else 0.0, "fuel": s.get("fuel", {}), "fuelLow": s.fuelLow,
+		"throttle": s.throttle, "brake": s.brake, "tyreLife": 1.0 - _most_worn(s.tyreWear),
 	})
 	if touch:
 		phone_speed.set_values(v, "mph" if mph else "km/h", s.gear, s.manual, s.rpm, s.limiter)
@@ -495,7 +500,8 @@ func update_state(s: Dictionary) -> void:
 		_delta.add_theme_color_override("font_color", UIKit.GOOD if d <= 0.0 else UIKit.BAD)
 		_delta.modulate.a = 0.45 if (s.lapPenaltyMs > 0 or s.get("lapInvalid", false)) else 1.0
 	_wrong_panel.visible = s.wrongWay
-	status.update_status(s.tyreTemps, s.damageZones, s.abs, s.tc, s.compound, s.tyreWear, s.brakeTemps)
+	if tyres.visible and not touch:
+		tyres.update_tyres(s.tyreTemps, s.tyreWear, s.brakeTemps, s.compound, s.damageZones, s.get("waterC", 0.0), s.get("oilC", 0.0))
 	_draft.modulate.a = 1.0 if s.slipstream > 0.25 else 0.0
 	var kind: String = s.get("messageKind", "info")
 	_mirror_on = s.get("mirrorOn", false)
@@ -528,12 +534,20 @@ func update_state(s: Dictionary) -> void:
 			c.modulate.a = float(hs.opacity)
 		_board.get_parent().visible = hs.timing
 		_times_grid.visible = hs.lapInfo
-		_bl.visible = hs.tyres and not _spectating and not touch
+		tyres.visible = hs.tyres
+		_bl.visible = not _spectating and not touch
 		dial.show_ring = hs.revLights
 		_br.visible = hs.map
 		_layout()
 	overlays.update(s.throttle, s.brake, s.steer, s.liveDelta, s.gear, v, "mph" if mph else "km/h")
 	_layout_dynamic()
+
+## The tread used on the most worn tyre (the dial's tread bar shows what is left of it).
+static func _most_worn(wear: Array) -> float:
+	var m := 0.0
+	for w: float in wear:
+		m = maxf(m, w)
+	return m
 
 func _layout_dynamic() -> void:
 	# the blocks that change width follow their anchors
