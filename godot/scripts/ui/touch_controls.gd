@@ -4,7 +4,7 @@ extends Control
 ## drive the game through the existing input path (InputState.touch, merged with the keys by InputSmoother, so the
 ## physics-step filters apply):
 ##  - steering and pedals write InputState.touch;
-##  - the buttons (gears, look back, reset, pause, timing, handbrake, camera) press the bound keys with synthetic
+##  - the buttons (gears, look back (REAR), reset, pause, timing, handbrake, camera) press the bound keys with synthetic
 ##    key events, exactly like a key press.
 ## Multi-touch: every finger is tracked by its touch index.
 
@@ -135,6 +135,10 @@ func _layout() -> void:
 	var hbh := 36.0 * k
 	var hb := _widget("hold", Rect2(right - hbw, bottom - thr_h - 8.0 * k - hbh, hbw, hbh), "HB", "handbrake", Color.WHITE)
 	hb.name = "hb"
+	# look back while held (the user, 2026-12-07: "a button to see the back camera"; the PC's X, the pad's LOOK BACK):
+	# the same chip, left of the handbrake (above it, it met the standings' panel)
+	var rear := _widget("hold", Rect2(right - 2.0 * hbw - 8.0 * k, bottom - thr_h - 8.0 * k - hbh, hbw, hbh), I18n.t("REAR"), "lookBack", Color.WHITE)
+	rear.name = "rear"
 	# the gears (manual gearbox) either side of the speed at the bottom centre (PhoneSpeed), as the references
 	var hud_sc := float(Settings.data.hud.scale)
 	var gw := 34.0 * k
