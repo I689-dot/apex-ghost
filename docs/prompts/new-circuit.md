@@ -135,3 +135,6 @@ merged meshes (one surface per material per 200 m cell): their props are not cut
   (openstand_bank, 27 degrees: the crowd's slope rule). RoadWear.set_strength and the profiles' "wear_strength"
   (Valle Serena 0.6: the rubbered line read as a second tone through the corners from above). check.sh PASS; ailap
   60 / 120 Hz unchanged, clean.
+- 2026-12-08: done for this pass (the user: "do everything at once"): seen from the chase camera round the lap
+  (stands with crowds, banners, forest, the pit buildings, an even road). Left for later: online rooms (the server's
+  tracks-race.json: a deploy, ask first), the release upload of its files (ask first).
