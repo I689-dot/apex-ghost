@@ -1,0 +1,180 @@
+"""
+Valle Serena, step 3 (docs/prompts/new-circuit.md): geom.py's parts into the circuit's render files, in Blender:
+
+  godot/assets/maps/valle_serena/map_<kind>.glb   one node per 200 m cell and kind ("chunk_<kind>_<i>_<j>", i and j
+                                                   with "m" for minus, as the other maps), a material per surface;
+  godot/assets/maps/valle_serena/chunks.json      each chunk's name, kind, centre and radius (data.py puts them in the
+                                                   layout's "chunks" and "files").
+
+Materials take the game's own textures (asphalt, concrete, lawn, gravel) and a few made here (kerb stripes, garage
+doors, stand seats). Coordinates: the game's (x, y up, z) are Blender's (x, -z, y); the glTF exporter turns them back.
+
+  ~/.local/opt/blender-4.2.3-linux-x64/blender -b --factory-startup -P tools/asset-pipeline/new_circuit/blender_build.py -- <layout.json>
+"""
+import json
+import math
+import os
+import sys
+
+import bpy
+import numpy as np
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import geom  # noqa: E402
+
+ROOT = os.path.abspath(os.path.join(HERE, "../../.."))
+GODOT = os.path.join(ROOT, "godot")
+ID = "valle_serena"
+OUT = os.path.join(GODOT, "assets/maps", ID)
+CELL_M = 200.0
+
+# material name -> (base colour, roughness, metallic, texture path or generated name, texture tint)
+MATERIALS = {
+    "asph_valle": ((0.16, 0.16, 0.17), 0.88, 0.0, "assets/textures/asphalt_detail.jpg"),
+    "asph_valle_apron": ((0.22, 0.22, 0.23), 0.9, 0.0, "assets/textures/asphalt_detail.jpg"),
+    "pits_asphalt": ((0.24, 0.24, 0.25), 0.9, 0.0, "assets/textures/asphalt_detail.jpg"),
+    "lines_white": ((0.92, 0.92, 0.9), 0.6, 0.0, None),
+    "curb_valle": ((1.0, 1.0, 1.0), 0.65, 0.0, "gen:kerb"),
+    "grass_valle": ((0.42, 0.62, 0.3), 0.95, 0.0, "assets/vegetation/lawn.jpg"),
+    "terrain_fill_valle": ((0.4, 0.56, 0.28), 0.97, 0.0, "assets/vegetation/lawn.jpg"),
+    "gravel_valle": ((0.78, 0.7, 0.56), 0.95, 0.0, "assets_static/ground/gravel_detail.png"),
+    "grail_armco": ((0.72, 0.74, 0.76), 0.35, 0.8, None),
+    "walls_new_concrete": ((0.8, 0.8, 0.78), 0.85, 0.0, "assets/textures/concrete_detail.jpg"),
+    "building_garages": ((1.0, 1.0, 1.0), 0.7, 0.0, "gen:garage"),
+    "building_walls": ((0.82, 0.83, 0.85), 0.8, 0.0, None),
+    "building_stand": ((0.7, 0.71, 0.73), 0.85, 0.0, "assets/textures/concrete_detail.jpg"),
+    "paddock_roof_valle": ((0.55, 0.57, 0.6), 0.6, 0.3, None),
+    "openstand_seats": ((1.0, 1.0, 1.0), 0.75, 0.0, "gen:seats"),
+    "pine_cards": ((0.16, 0.3, 0.14), 0.9, 0.0, None),
+}
+
+
+def gen_texture(name, path):
+    """The small textures made here: kerb stripes (red / white along v), garage doors, stand seats."""
+    w, h = 64, 128
+    img = bpy.data.images.new(name, w, h)
+    px = np.zeros((h, w, 4), dtype=np.float32)
+    px[..., 3] = 1.0
+    if name == "kerb":
+        # 1 m red, 1 m white along the kerb (v = 2 m a tile)
+        px[: h // 2, :, :3] = (0.78, 0.06, 0.05)
+        px[h // 2:, :, :3] = (0.95, 0.95, 0.93)
+    elif name == "garage":
+        # a door per tile: a light frame round a dark grey roller door
+        px[..., :3] = (0.86, 0.87, 0.88)
+        px[int(h * 0.05): int(h * 0.62), int(w * 0.12): int(w * 0.88), :3] = (0.3, 0.32, 0.35)
+        for k in range(int(h * 0.05), int(h * 0.62), 6):
+            px[k, int(w * 0.12): int(w * 0.88), :3] = (0.22, 0.23, 0.26)
+    elif name == "seats":
+        px[..., :3] = (0.12, 0.32, 0.72)
+        px[h // 2:, :, :3] = (0.6, 0.6, 0.62)
+    img.pixels = px.ravel()
+    img.filepath_raw = path
+    img.file_format = "PNG"
+    img.save()
+    return img
+
+
+def make_material(name):
+    col, rough, metal, tex = MATERIALS.get(name, ((0.6, 0.6, 0.6), 0.8, 0.0, None))
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    m.use_backface_culling = False
+    bsdf = m.node_tree.nodes["Principled BSDF"]
+    bsdf.inputs["Base Color"].default_value = (*col, 1.0)
+    bsdf.inputs["Roughness"].default_value = rough
+    bsdf.inputs["Metallic"].default_value = metal
+    if tex is not None:
+        if tex.startswith("gen:"):
+            img = gen_texture(tex[4:], os.path.join(OUT, f"tex_{tex[4:]}.png"))
+        else:
+            img = bpy.data.images.load(os.path.join(GODOT, tex))
+        node = m.node_tree.nodes.new("ShaderNodeTexImage")
+        node.image = img
+        if col != (1.0, 1.0, 1.0):
+            mix = m.node_tree.nodes.new("ShaderNodeMix")
+            mix.data_type = "RGBA"
+            mix.blend_type = "MULTIPLY"
+            mix.inputs["Factor"].default_value = 1.0
+            mix.inputs[7].default_value = (*col, 1.0)
+            m.node_tree.links.new(node.outputs["Color"], mix.inputs[6])
+            m.node_tree.links.new(mix.outputs[2], bsdf.inputs["Base Color"])
+        else:
+            m.node_tree.links.new(node.outputs["Color"], bsdf.inputs["Base Color"])
+    return m
+
+
+def cell_name(i):
+    return f"m{-i}" if i < 0 else str(i)
+
+
+def main():
+    args = sys.argv[sys.argv.index("--") + 1:]
+    layout = json.load(open(args[0]))
+    track = json.load(open(os.path.join(GODOT, "data/tracks", f"{ID}.json")))
+    os.makedirs(OUT, exist_ok=True)
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    parts = geom.build_parts(layout, track)
+    mats = {}
+    # (kind, i, j) -> lists of positions, uvs, triangles (as vertex triples), material per triangle
+    cells = {}
+    for p in parts:
+        tri = p.idx.reshape(-1, 3)
+        cent = p.pos[tri].mean(axis=1)
+        ci = np.floor(cent[:, 0] / CELL_M).astype(int)
+        cj = np.floor(cent[:, 2] / CELL_M).astype(int)
+        for key in set(zip(ci.tolist(), cj.tolist())):
+            sel = tri[(ci == key[0]) & (cj == key[1])]
+            c = cells.setdefault((p.kind, key[0], key[1]), {"pos": [], "uv": [], "tri": [], "mat": []})
+            used, inv = np.unique(sel.ravel(), return_inverse=True)
+            base = sum(len(a) for a in c["pos"])
+            c["pos"].append(p.pos[used])
+            c["uv"].append(p.uv[used])
+            c["tri"].append(inv.reshape(-1, 3) + base)
+            if p.material not in mats:
+                mats[p.material] = make_material(p.material)
+            c["mat"].append(np.full(len(sel), list(mats).index(p.material)))
+    mat_list = list(mats.values())
+    chunks = []
+    for (kind, i, j), c in sorted(cells.items()):
+        pos = np.vstack(c["pos"])
+        uv = np.vstack(c["uv"])
+        tri = np.vstack(c["tri"])
+        mi = np.concatenate(c["mat"])
+        name = f"chunk_{kind}_{cell_name(i)}_{cell_name(j)}"
+        mesh = bpy.data.meshes.new(name)
+        verts = [(float(x), float(-z), float(y)) for x, y, z in pos]
+        mesh.from_pydata(verts, [], [tuple(map(int, t)) for t in tri])
+        used = sorted(set(mi.tolist()))
+        for k in used:
+            mesh.materials.append(mat_list[k])
+        remap = {k: n for n, k in enumerate(used)}
+        mesh.polygons.foreach_set("material_index", [remap[int(k)] for k in mi])
+        uvl = mesh.uv_layers.new(name="UVMap")
+        loop_v = np.zeros(len(mesh.loops), dtype=np.int64)
+        mesh.loops.foreach_get("vertex_index", loop_v)
+        uvl.data.foreach_set("uv", uv[loop_v].ravel())
+        mesh.update()
+        for poly in mesh.polygons:
+            poly.use_smooth = kind in ("terrain", "track")
+        obj = bpy.data.objects.new(name, mesh)
+        bpy.context.scene.collection.objects.link(obj)
+        obj["kind"] = kind
+        lo = pos.min(axis=0)
+        hi = pos.max(axis=0)
+        chunks.append({"name": name, "kind": kind, "center": [round(float(v), 3) for v in (lo + hi) / 2],
+                       "radius": round(float(np.linalg.norm(hi - lo) / 2), 3)})
+    for kind in sorted({c["kind"] for c in chunks}):
+        bpy.ops.object.select_all(action="DESELECT")
+        for obj in bpy.context.scene.objects:
+            obj.select_set(obj.get("kind") == kind)
+        path = os.path.join(OUT, f"map_{kind}.glb")
+        bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", use_selection=True, export_yup=True,
+                                  export_apply=False, export_extras=False, export_materials="EXPORT")
+        print(f"[blender] {path}: {sum(1 for c in chunks if c['kind'] == kind)} chunks")
+    json.dump(chunks, open(os.path.join(OUT, "chunks.json"), "w"))
+    print(f"[blender] {len(chunks)} chunks, {len(mats)} materials")
+
+
+main()

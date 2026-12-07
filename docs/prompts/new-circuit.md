@@ -72,3 +72,16 @@ merged meshes (one surface per material per 200 m cell): their props are not cut
   a 3 m asphalt apron past each edge (beyond the limit line; without it the bots at 60 Hz spun at T6 and T13), T6
   opened to 75 m; the racing line from tools/sim/raceline.ts (1:15.7 quasi-steady). ailap skill 0.97: 60 Hz 1:30.124,
   120 Hz 1:29.784, no resets, never off. minLapMs 58,500. build.sh runs layout, data and the racing line.
+- 2026-12-07: step 3, first version: geom.py (every part as a mesh with its material and collision surface: road,
+  aprons, edge lines, start line and grid boxes, kerbs from the curvature, grass verges, gravel traps on the slow
+  corners' outsides, armco with posts, the pit lane, pit wall, garages with their door texture, three grandstands as
+  sloped faces (the crowd's rule), the terrain's hills, card trees the forest turns into its models);
+  blender_build.py (Blender 4.2: 200 m chunks per kind, map_track / terrain / scenery / trees.glb, chunks.json);
+  data.py now takes the collision from geom.py and the chunks from chunks.json. The bots on the full collision:
+  ailap 60 Hz 1:30.156, 120 Hz 1:29.852, no resets, never off. Seen in the app (APEX_AUTO=solo TRACK=valle_serena):
+  the intro's aerial card, the road, kerbs, aprons, barriers, forest, garages. check.sh PASS with it installed.
+  To rebuild: build.sh <dir>, then the Blender line in blender_build.py's header, then data.py again, then
+  godot --headless --import.
+  Next: the crowd on the stands (check), start lights gantry, pit building detail and a control tower, signage,
+  marshal posts, menu photos (tools/godot/menu-photos.sh), the grass mask (tests/bake_masks.gd), the phone's fps on it,
+  the release upload (ask first).

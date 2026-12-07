@@ -1,0 +1,368 @@
+"""
+Valle Serena, the geometry (docs/prompts/new-circuit.md, step 3): every piece of the circuit as a mesh part (name, the
+chunk kind it goes in, its material, its collision surface or None, positions, triangle indices, uvs), from the layout
+and the layout's data. Pure numpy: data.py writes the collision from these parts, blender_build.py the render files,
+so what the car drives on is what the eye sees.
+
+Materials are named for what TrackScene, GrassShells and Crowd look for (asph*, curb*, lines*, grass*, gravel*,
+terrain_fill*, grail*, walls_new*, pits*, openstand*, building*, pine*).
+"""
+import math
+
+import numpy as np
+
+# widths (m) past the road's edge
+SHOULDER_M = 3.0         # the asphalt apron past the painted limit line
+VERGE_M = 26.0           # the mown grass from the apron to the barrier
+BARRIER_M = SHOULDER_M + VERGE_M
+LINE_W = 0.14            # the painted edge lines
+KERB_W = 1.1             # a kerb across
+KERB_H = 0.05
+KERB_CURVE = 1.0 / 160.0  # kerbs where the centreline turns tighter than this (radius m)
+GRAVEL_W = 18.0          # a gravel trap's width out from the apron
+TERRAIN_CELL = 16.0
+TERRAIN_MARGIN = 520.0   # the terrain past the lap's box
+PIT_W = 11.0
+GARAGE_WALL_M = 9.0      # the garages' front, past the pit lane's centre
+GARAGE_DEPTH = 18.0
+GARAGE_H = 6.0
+PIT_WALL_H = 1.1
+
+
+class Part:
+    def __init__(self, name, kind, material, surface, pos, idx, uv=None):
+        self.name = name
+        self.kind = kind
+        self.material = material
+        self.surface = surface
+        self.pos = np.asarray(pos, dtype=np.float32)
+        self.idx = np.asarray(idx, dtype=np.int32)
+        self.uv = np.asarray(uv, dtype=np.float32) if uv is not None else np.zeros((len(self.pos), 2), dtype=np.float32)
+
+
+def frames(cl):
+    """Per centreline point: the unit tangent (xz), left (tz, -tx), cumulative s."""
+    n = len(cl)
+    tan = np.roll(cl, -1, axis=0) - np.roll(cl, 1, axis=0)
+    tan[:, 1] = 0
+    tan /= np.linalg.norm(tan, axis=1)[:, None]
+    left = np.stack([tan[:, 2], np.zeros(n), -tan[:, 0]], axis=1)
+    seg = np.linalg.norm(np.roll(cl, -1, axis=0) - cl, axis=1)
+    cum = np.concatenate([[0.0], np.cumsum(seg)[:-1]])
+    return tan, left, cum, float(seg.sum())
+
+
+def strip(a, b, ua, ub, v, closed=True):
+    """A quad strip between point rows a and b (uvs: u per row, v along)."""
+    m = len(a)
+    pos = np.vstack([a, b])
+    uv = np.vstack([np.stack([np.full(m, ua), v], axis=1), np.stack([np.full(m, ub), v], axis=1)])
+    idx = []
+    last = m if closed else m - 1
+    for i in range(last):
+        j = (i + 1) % m
+        idx += [i, m + i, j, j, m + i, m + j]
+    return pos, np.array(idx), uv
+
+
+def curvature(cl):
+    xz = cl[:, [0, 2]]
+    a = np.roll(xz, 1, axis=0)
+    b = np.roll(xz, -1, axis=0)
+    h1 = np.arctan2((xz - a)[:, 1], (xz - a)[:, 0])
+    h2 = np.arctan2((b - xz)[:, 1], (b - xz)[:, 0])
+    return ((h2 - h1 + np.pi) % (2 * np.pi) - np.pi) / 5.0
+
+
+def runs(mask):
+    """Index runs [i0, i1] (inclusive, wrapping) where mask is true."""
+    n = len(mask)
+    if mask.all():
+        return [(0, n - 1)]
+    start = int(np.argmin(mask))
+    out, cur = [], None
+    for k in range(n):
+        i = (start + k) % n
+        if mask[i] and cur is None:
+            cur = i
+        if not mask[i] and cur is not None:
+            out.append((cur, (i - 1) % n))
+            cur = None
+    if cur is not None:
+        out.append((cur, (start - 1) % n))
+    return out
+
+
+def run_idx(r, n):
+    i0, i1 = r
+    return [(i0 + k) % n for k in range(((i1 - i0) % n) + 1)]
+
+
+def build_parts(layout, track):
+    cl = np.array(track["centerline"], dtype=float).reshape(-1, 3)
+    n = len(cl)
+    half = np.array(track["widthL"], dtype=float)
+    bank = np.array(layout["bank"], dtype=float)
+    tan, left, cum, length = frames(cl)
+    right = -left
+    up = np.array([0.0, 1.0, 0.0])
+    lift = (half * np.tan(bank))[:, None] * up
+    road_l = cl + left * half[:, None] + lift
+    road_r = cl + right * half[:, None] - lift
+    v = cum / 4.0
+    parts = []
+    # the road: one strip, u across in metres / 8 (the asphalt's detail texture)
+    pos, idx, uv = strip(road_l, road_r, 0.0, 1.0, v)
+    uv[:, 0] *= (2 * half.mean()) / 8.0
+    parts.append(Part("road", "track", "asph_valle", "asphalt", pos, idx, uv))
+    # the aprons past each edge
+    sh_l = road_l + left * SHOULDER_M
+    sh_r = road_r + right * SHOULDER_M
+    for nm, a, b in (("apron_l", sh_l, road_l), ("apron_r", road_r, sh_r)):
+        pos, idx, uv = strip(a, b, 0.0, SHOULDER_M / 8.0, v)
+        parts.append(Part(nm, "track", "asph_valle_apron", "asphalt", pos, idx, uv))
+    # the painted edge lines, a hair above the road
+    for nm, edge, side in (("line_l", road_l, left), ("line_r", road_r, right)):
+        a = edge - side * LINE_W + up * 0.012
+        b = edge + up * 0.012
+        pos, idx, uv = strip(a, b, 0.0, 1.0, v)
+        parts.append(Part(nm, "track", "lines_white", None, pos, idx, uv))
+    # the start / finish line across the road at s = 0, and the grid's boxes
+    t0, l0 = tan[0], left[0]
+    for nm, s_off, w in (("finish_line", 0.0, 1.0),):
+        c = cl[0] + t0 * s_off + up * 0.013
+        quad = [c + l0 * half[0], c - l0 * half[0], c - l0 * half[0] + t0 * w, c + l0 * half[0] + t0 * w]
+        parts.append(Part(nm, "track", "lines_white", None, quad, [0, 1, 2, 0, 2, 3], [(0, 0), (1, 0), (1, 1), (0, 1)]))
+    for k, g in enumerate(track["grid"]):
+        p = np.array(g["p"], dtype=float) + up * 0.013
+        yaw = g["yaw"]
+        f = np.array([math.sin(yaw), 0, math.cos(yaw)])
+        s = np.array([f[2], 0, -f[0]])
+        # a box's front line and its two sides (an open box, as painted)
+        pieces = [(p + f * 2.4 - s * 1.2, p + f * 2.4 + s * 1.2, 0.15), ]
+        for a, b, w in pieces:
+            d = (b - a) / np.linalg.norm(b - a)
+            o = np.cross(d, up) * w
+            parts.append(Part(f"grid_{k}", "track", "lines_white", None, [a, b, b + o, a + o], [0, 1, 2, 0, 2, 3], [(0, 0), (1, 0), (1, 1), (0, 1)]))
+    # kerbs: on the inside through each corner and on the outside at its exit, over the apron's first metre
+    kappa = curvature(cl)
+    ks = np.array([kappa[[(i + k) % n for k in range(-3, 4)]].mean() for i in range(n)])
+    kerb_parts = []
+    for r in runs(np.abs(ks) > KERB_CURVE):
+        ids = run_idx(r, n)
+        if len(ids) < 3:
+            continue
+        sign = np.sign(ks[ids[len(ids) // 2]])
+        # inside: right side for a right-hander (sign > 0)
+        inside_right = sign > 0
+        exit_ids = [(ids[-1] + k) % n for k in range(1, max(4, len(ids) // 2))]
+        for which, seg_ids in (("in", ids), ("out", exit_ids)):
+            on_right = inside_right if which == "in" else not inside_right
+            idl = np.array(seg_ids)
+            edge = (road_r if on_right else road_l)[idl]
+            side = (right if on_right else left)[idl]
+            a = edge + up * KERB_H * 0.5
+            b = edge + side * KERB_W + up * 0.004
+            m = len(idl)
+            pos = np.vstack([edge + up * 0.004, a, b])
+            uv = np.vstack([np.stack([np.zeros(m), cum[idl] / 2.0], 1), np.stack([np.full(m, 0.2), cum[idl] / 2.0], 1), np.stack([np.ones(m), cum[idl] / 2.0], 1)])
+            idx = []
+            for i in range(m - 1):
+                for (r0, r1) in ((0, 1), (1, 2)):
+                    p0, p1 = r0 * m + i, r1 * m + i
+                    idx += [p0, p1, p0 + 1, p0 + 1, p1, p1 + 1] if not on_right else [p0, p0 + 1, p1, p0 + 1, p1 + 1, p1]
+            kerb_parts.append(Part(f"kerb_{which}_{r[0]}", "track", "curb_valle", "curb", pos, idx, uv))
+    parts += kerb_parts
+    # grass verges from the apron to the barrier; gravel instead on the outside of the slow corners (T1, the hairpin...)
+    gravel = np.zeros(n, dtype=bool)
+    slow = np.abs(ks) > 1.0 / 70.0
+    for r in runs(slow):
+        ids = run_idx(r, n)
+        ext = [(ids[0] + k) % n for k in range(-2, len(ids) + 10)]
+        gravel[ext] = True
+    for side_name, sh, side in (("l", sh_l, left), ("r", sh_r, right)):
+        out = sh + side * VERGE_M
+        # the outside of a corner: left for a right-hander
+        out_side = (ks > 0) if side_name == "l" else (ks < 0)
+        g_mask = gravel & out_side
+        mid = sh + side * GRAVEL_W
+        # grass everywhere at the outer band; the inner band grass or gravel
+        pos, idx, uv = strip(mid, out, 0.0, (VERGE_M - GRAVEL_W) / 6.0, v) if side_name == "r" else strip(out, mid, 0.0, (VERGE_M - GRAVEL_W) / 6.0, v)
+        parts.append(Part(f"verge_out_{side_name}", "terrain", "grass_valle", "grass", pos, idx, uv))
+        for mat, surf, mask in (("grass_valle", "grass", ~g_mask), ("gravel_valle", "gravel", g_mask)):
+            for r in runs(mask):
+                ids = run_idx(r, n)
+                if len(ids) < 2:
+                    continue
+                ids = ids + [(ids[-1] + 1) % n]
+                ia = np.array(ids)
+                a, b = (sh[ia], mid[ia]) if side_name == "r" else (mid[ia], sh[ia])
+                if surf == "gravel":
+                    a = a + up * 0.03
+                    b = b + up * 0.03
+                pos, idx, uv = strip(a, b, 0.0, GRAVEL_W / 6.0, v[ia], closed=False)
+                parts.append(Part(f"verge_{surf}_{side_name}_{r[0]}", "terrain", mat, surf, pos, idx, uv))
+    # armco barriers past the verges (not across the pit lane's side of the main straight, nor its entry and exit)
+    pit = track["pitLane"]
+    entry_s, exit_s = pit["entryS"], pit["exitS"]
+    in_pit = np.array([((s - entry_s) % length) < ((exit_s - entry_s) % length) + 60.0 or ((entry_s - s) % length) < 60.0 for s in cum])
+    for side_name, sh, side in (("l", sh_l, left), ("r", sh_r, right)):
+        base = sh + side * VERGE_M
+        mask = np.ones(n, dtype=bool) if side_name == "l" else ~in_pit
+        for r in runs(mask):
+            ids = run_idx(r, n)
+            if len(ids) < 2:
+                continue
+            ia = np.array(ids)
+            lo = base[ia] + up * 0.35
+            hi = base[ia] + up * 1.05
+            pos, idx, uv = strip(lo, hi, 0.0, 1.0, cum[ia] / 4.0, closed=False) if side_name == "l" else strip(hi, lo, 0.0, 1.0, cum[ia] / 4.0, closed=False)
+            # both faces drawn (the material is double sided); collision walls are two-sided anyway
+            parts.append(Part(f"armco_{side_name}_{r[0]}", "scenery", "grail_armco", "wall", pos, idx, uv))
+            posts = base[ia][::2]
+            for k, p in enumerate(posts):
+                q = [p, p + up * 1.05, p + up * 1.05 + side[ia][::2][k] * 0.12, p + side[ia][::2][k] * 0.12]
+                parts.append(Part(f"post_{side_name}_{r[0]}_{k}", "scenery", "grail_armco", None, q, [0, 1, 2, 0, 2, 3, 0, 2, 1, 0, 3, 2], [(0, 0), (0, 1), (1, 1), (1, 0)]))
+    # the pit lane: asphalt, the pit wall between it and the track, the garages beyond
+    pts = np.array(pit["points"], dtype=float)
+    pt = np.gradient(pts, axis=0)
+    pt[:, 1] = 0
+    pt /= np.linalg.norm(pt, axis=1)[:, None]
+    pr = np.stack([-pt[:, 2], np.zeros(len(pts)), pt[:, 0]], axis=1)
+    pv = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(pts, axis=0), axis=1))]) / 4.0
+    pos, idx, uv = strip(pts - pr * PIT_W / 2 + up * 0.02, pts + pr * PIT_W / 2 + up * 0.02, 0.0, PIT_W / 8.0, pv, closed=False)
+    parts.append(Part("pit_lane", "track", "pits_asphalt", "asphalt", pos, idx, uv))
+    b0, b1 = pit["boxFrom"], pit["boxTo"]
+    # the pit wall: along the lane's track side where the lane runs alongside (past the leave-in and leave-out curves)
+    k0, k1 = 40, len(pts) - 40
+    wall = pts[k0:k1] - pr[k0:k1] * (PIT_W / 2 + 0.6)
+    pos, idx, uv = strip(wall, wall + up * PIT_WALL_H, 0.0, 1.0, pv[k0:k1], closed=False)
+    parts.append(Part("pit_wall", "scenery", "walls_new_concrete", "wall", pos, idx, uv))
+    top = wall + up * PIT_WALL_H
+    pos, idx, uv = strip(top, top - pr[k0:k1] * 0.5, 0.0, 1.0, pv[k0:k1], closed=False)
+    parts.append(Part("pit_wall_top", "scenery", "walls_new_concrete", None, pos, idx, uv))
+    # the garages: a long building with its front at GARAGE_WALL_M (the boxes find it), 20 bays
+    g0, g1 = b0 - 8, b1 + 8
+    front = pts[g0:g1] + pr[g0:g1] * GARAGE_WALL_M
+    back = front + pr[g0:g1] * GARAGE_DEPTH
+    gv = pv[g0:g1]
+    pos, idx, uv = strip(front, front + up * GARAGE_H, 0.0, 1.0, gv / 3.125, closed=False)
+    parts.append(Part("garage_front", "scenery", "building_garages", "wall", pos, idx, uv))
+    pos, idx, uv = strip(front + up * GARAGE_H, back + up * GARAGE_H, 0.0, 1.0, gv, closed=False)
+    parts.append(Part("garage_roof", "scenery", "paddock_roof_valle", None, pos, idx, uv))
+    pos, idx, uv = strip(back + up * GARAGE_H, back, 0.0, 1.0, gv, closed=False)
+    parts.append(Part("garage_back", "scenery", "building_walls", None, pos, idx, uv))
+    # grandstands (the crowd sits on their stepped faces): opposite the pits, outside T1, outside the hairpin
+    stands = []
+    turns = {t["label"]: t["index"] for t in layout["turns"]}
+    stands.append(stand_at(cl, left, tan, cum, length, 0.0, 160.0, "l", sh_l, 6.0))
+    stands.append(stand_at(cl, left, tan, cum, length, cum[turns["1"]] - 70.0, 90.0, "l", sh_l, 34.0))
+    stands.append(stand_at(cl, left, tan, cum, length, cum[turns["7"]] - 20.0, 70.0, "l", sh_l, 34.0))
+    for k, (pos, idx, uv, wall_pos, wall_idx) in enumerate(stands):
+        parts.append(Part(f"stand_{k}", "scenery", "openstand_seats", None, pos, idx, uv))
+        parts.append(Part(f"stand_back_{k}", "scenery", "building_stand", "wall", wall_pos, wall_idx))
+    # the terrain: the valley's slopes past the barriers (the road's height near the lap, hills further out)
+    parts.append(terrain(cl, sh_l, sh_r, left))
+    # trees: card trees (crossed fins round a shared axis) on the slopes, never within 60 m of the lap
+    parts.append(trees(cl))
+    return parts
+
+
+def stand_at(cl, left, tan, cum, length, s0, span, side_name, sh, gap):
+    """Seating facing the track (a sloped face, rows in its texture), from lap metre s0 over span m, gap m past the
+    verge's edge on the left side, and its back wall."""
+    n = len(cl)
+    ids = [i for i in range(n) if ((cum[i] - s0) % length) < span]
+    ids.sort(key=lambda i: (cum[i] - s0) % length)
+    ia = np.array(ids)
+    rows = 12
+    rise, depth = 0.55, 0.85
+    base = sh[ia] + left[ia] * (VERGE_M + gap)
+    m = len(ia)
+    # one sloped face (the rows are the texture's): the crowd sits on faces sloped up away from the track
+    # (Crowd.seats_on_stands: 0.2 < normal.y < 0.92; a stepped riser and tread are neither)
+    top = base + left[ia] * (rows * depth) + np.array([0, rows * rise, 0])
+    pos = list(base) + list(top)
+    uv = [(cum[i] / 4.0, 0.0) for i in ia] + [(cum[i] / 4.0, float(rows)) for i in ia]
+    idx = []
+    for i in range(m - 1):
+        idx += [i, i + 1, m + i, i + 1, m + i + 1, m + i]
+    # the back wall (collision: nobody drives into the stands)
+    back = base + left[ia] * (rows * depth)
+    wpos = list(back) + list(back + np.array([0, rows * rise + 2.0, 0]))
+    widx = []
+    for i in range(m - 1):
+        widx += [i, i + 1, m + i, i + 1, m + i + 1, m + i]
+    return np.array(pos), np.array(idx), np.array(uv), np.array(wpos), np.array(widx)
+
+
+def terrain(cl, sh_l, sh_r, left):
+    """A height grid over the map: under the verges the road's height (a little below), rising into the valley's slopes
+    past the barriers (a few smooth hills); never above the road within the barriers."""
+    lo = cl.min(axis=0) - TERRAIN_MARGIN
+    hi = cl.max(axis=0) + TERRAIN_MARGIN
+    xs = np.arange(lo[0], hi[0] + TERRAIN_CELL, TERRAIN_CELL)
+    zs = np.arange(lo[2], hi[2] + TERRAIN_CELL, TERRAIN_CELL)
+    X, Z = np.meshgrid(xs, zs)
+    P = np.stack([X.ravel(), Z.ravel()], axis=1)
+    Y = terrain_height(cl, P)
+    pos = np.stack([P[:, 0], Y, P[:, 1]], axis=1)
+    nx = len(xs)
+    idx = []
+    for j in range(len(zs) - 1):
+        for i in range(nx - 1):
+            a = j * nx + i
+            idx += [a, a + nx, a + 1, a + 1, a + nx, a + nx + 1]
+    uv = np.stack([P[:, 0] / 6.0, P[:, 1] / 6.0], axis=1)
+    return Part("terrain", "terrain", "terrain_fill_valle", "grass", pos, idx, uv)
+
+
+def terrain_height(cl, P):
+    """The ground's height at points P (N x 2: x, z): the nearest lap point's height a little down within the barriers,
+    rising into the valley's hills (a few broad bumps and a bowl) past them."""
+    pts = cl[:, [0, 2]]
+    H = np.zeros(len(P))
+    D = np.zeros(len(P))
+    for k in range(0, len(P), 4000):
+        q = P[k:k + 4000]
+        d2 = ((q[:, None, :] - pts[None, :, :]) ** 2).sum(axis=2)
+        j = d2.argmin(axis=1)
+        H[k:k + 4000] = cl[j, 1]
+        D[k:k + 4000] = np.sqrt(d2[np.arange(len(q)), j])
+    cx, cz = pts.mean(axis=0)
+    hill = (22.0 * np.sin(P[:, 0] / 310.0 + 0.7) * np.cos(P[:, 1] / 270.0 - 0.4) + 18.0 * np.sin((P[:, 0] + P[:, 1]) / 520.0)
+            + 0.00004 * ((P[:, 0] - cx) ** 2 + (P[:, 1] - cz) ** 2))
+    rise = np.clip((D - (BARRIER_M + 12.0)) / 160.0, 0.0, 1.0)
+    rise = rise * rise * (3 - 2 * rise)
+    return H - 0.25 + rise * np.maximum(hill, -4.0)
+
+
+def trees(cl):
+    """Card trees (each four fins round its own axis: one connected piece, as TrackScene.extract_card_trees reads
+    them), scattered on the slopes in clumps; heights 9-22 m; pines (material pine_*) on the higher ground."""
+    rng = np.random.default_rng(20261207)
+    lo = cl.min(axis=0) - 380
+    hi = cl.max(axis=0) + 380
+    pts = cl[:, [0, 2]]
+    pos, idx, uv = [], [], []
+    centres = rng.uniform([lo[0], lo[2]], [hi[0], hi[2]], size=(70, 2))
+    for c in centres:
+        for _ in range(rng.integers(12, 40)):
+            p = c + rng.normal(0, 38, 2)
+            d = np.sqrt(((pts - p) ** 2).sum(axis=1)).min()
+            if d < 60.0:
+                continue
+            h = rng.uniform(9, 22)
+            r = h * 0.28
+            y = float(terrain_height(cl, np.array([p]))[0]) - 0.3
+            base = len(pos)
+            pos += [(p[0], y, p[1]), (p[0], y + h, p[1])]
+            uv += [(0.5, 1), (0.5, 0)]
+            for a in range(4):
+                ang = a * math.pi / 2 + rng.uniform(0, 0.5)
+                ox, oz = math.cos(ang) * r, math.sin(ang) * r
+                k = len(pos)
+                pos += [(p[0] + ox, y, p[1] + oz), (p[0] + ox, y + h, p[1] + oz)]
+                uv += [(1, 1), (1, 0)]
+                idx += [base, k, base + 1, base + 1, k, k + 1]
+    return Part("trees", "trees", "pine_cards", None, np.array(pos), np.array(idx), np.array(uv))

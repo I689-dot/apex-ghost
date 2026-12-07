@@ -7,9 +7,9 @@ Valle Serena, step 2 (docs/prompts/new-circuit.md): the layout (layout.py's layo
                                         and finish lines, the pit lane along the main straight, bounds, collision;
   godot/data/tracks.json                its entry (added once, kept in place after);
   godot/assets/maps/valle_serena/collision.apxc
-                                        a first collision: the road (banked), grass verges, the pit lane and the
-                                        garages' wall (the boxes find it: PitLaneMonitor.measure_boxes). Step 3's
-                                        geometry replaces it; until then the bots can lap it (ailap, tracktest).
+                                        the collision: geom.py's parts with a surface (road, aprons, kerbs, verges,
+                                        gravel, terrain, barriers, the pit lane, the garages' front the boxes find:
+                                        PitLaneMonitor.measure_boxes).
 
 Sides as the game's: left of travel = (tz, -tx) for a tangent (tx, tz) (TrackLimits); right = (-tz, tx).
 
@@ -23,6 +23,8 @@ import struct
 import sys
 
 import numpy as np
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../.."))
 ID = "valle_serena"
@@ -41,16 +43,12 @@ GRID_ROW_M = 8.0
 GRID_SIDE_M = 2.6
 # the pit lane: on the right of the main straight (the lap's inside), its centre this far from the track's centre
 PIT_OFFSET_M = 26.0
-PIT_W = 11.0
 PIT_LEAVE_M = 90.0       # the lane leaves (and rejoins) the track over this length
 PIT_STEP_M = 2.5
 PIT_BOXES = 20
 PIT_BOX_M = 12.5
 PIT_LIMIT_KMH = 60
 # the garages' front wall, this far past the lane's centre (the boxes sit between it and the fast lane)
-GARAGE_WALL_M = 9.0
-VERGE_M = 30.0
-SHOULDER_M = 3.0
 
 
 def main():
@@ -138,9 +136,16 @@ def main():
         "gates": gates, "sectorGates": sector_gates, "firstGate": 0, "minLapMs": min_lap_ms,
         "grid": grid, "startLine": start, "finishLine": finish,
         "bounds": {"min": r3(lo), "max": r3(hi)}, "lights": [], "pitLane": pit,
-        "chunks": [], "files": {},
+        "chunks": [], "files": {},  # (blender_build.py's chunks.json, below)
         "collision": {"file": f"{MAP_DIR}/collision.apxc", "surfaces": SURFACES},
     }
+    chunks_path = os.path.join(ROOT, "godot", MAP_DIR, "chunks.json")
+    if os.path.exists(chunks_path):
+        ver = f"?v=g{int(os.path.getmtime(chunks_path)):x}"
+        ch = json.load(open(chunks_path))
+        kinds = sorted({c["kind"] for c in ch})
+        track["files"] = {k: f"{MAP_DIR}/map_{k}.glb{ver}" for k in kinds}
+        track["chunks"] = [{"file": f"{MAP_DIR}/map_{c['kind']}.glb{ver}", "node": c["name"], "center": c["center"], "radius": c["radius"], "kind": c["kind"]} for c in ch]
     out_track = os.path.join(ROOT, "godot/data/tracks", f"{ID}.json")
     json.dump(track, open(out_track, "w"))
     idx_path = os.path.join(ROOT, "godot/data/tracks.json")
@@ -150,60 +155,13 @@ def main():
     idx["tracks"] = [e for e in idx["tracks"] if e.get("id") != ID] + [entry]
     json.dump(idx, open(idx_path, "w"), indent=1)
 
-    # the first collision
-    meshes = []
-    # banked into the corner: bank > 0 in a right-hander raises the left (outer) edge (the first build had it the other
-    # way round: off-camber corners)
-    road_l = cl + left * half[:, None] + np.array([0, 1, 0]) * (half * np.tan(bank))[:, None]
-    road_r = cl + right * half[:, None] - np.array([0, 1, 0]) * (half * np.tan(bank))[:, None]
-    meshes.append((0, ribbon(road_l, road_r)))
-    # an asphalt apron past each edge (beyond the painted limit line): a car a little wide keeps its grip, as on a modern
-    # circuit; then the grass. (Without it the bots at 60 Hz went off and spun at T6 and T13: ailap 2 resets.)
-    sh_l = road_l + left * SHOULDER_M
-    sh_r = road_r + right * SHOULDER_M
-    meshes.append((0, ribbon(sh_l, road_l)))
-    meshes.append((0, ribbon(road_r, sh_r)))
-    out_l = sh_l + left * VERGE_M
-    out_r = sh_r + right * VERGE_M
-    meshes.append((2, ribbon(out_l, sh_l)))
-    meshes.append((2, ribbon(sh_r, out_r)))
-    # the ground everywhere else (a car that runs wide lands on grass, not in the void): a coarse grid under the map at
-    # the nearest centreline point's height, 0.4 m down (the verges and the road sit on it)
-    meshes.append((2, ground_grid(cl, lo, hi)))
-    # the pit lane's asphalt and the garages' wall beyond it
-    pt = np.gradient(pts, axis=0)
-    pt[:, 1] = 0
-    pt /= np.linalg.norm(pt, axis=1)[:, None]
-    pr = np.stack([-pt[:, 2], np.zeros(len(pts)), pt[:, 0]], axis=1)
-    lift = np.array([0, 0.02, 0])
-    meshes.append((0, ribbon(pts - pr * PIT_W / 2 + lift, pts + pr * PIT_W / 2 + lift, closed=False)))
-    wall_base = pts[box_from - 8: box_to + 8] + pr[box_from - 8: box_to + 8] * GARAGE_WALL_M
-    meshes.append((5, ribbon(wall_base, wall_base + np.array([0, 4.0, 0]), closed=False)))
+    # the collision: every geometry part with a surface (geom.py: what the render files show)
+    import geom
+    meshes = [(SURFACES.index(pt.surface), (pt.pos, pt.idx)) for pt in geom.build_parts(layout, track) if pt.surface is not None]
     os.makedirs(os.path.join(ROOT, "godot", MAP_DIR), exist_ok=True)
     write_apxc(os.path.join(ROOT, "godot", MAP_DIR, "collision.apxc"), meshes)
     print(f"[data] {ID}: {length:.0f} m, {len(gates)} gates, sectors at {sector_gates}, grid {len(grid)}, pit lane {plen:.0f} m "
           f"(entry s {entry_s:.0f}, exit s {exit_s:.0f}, boxes {box_from}-{box_to}), main straight {main_len:.0f} m")
-
-
-GROUND_CELL_M = 20.0
-
-
-def ground_grid(cl, lo, hi):
-    """A height grid over the map: each node at the nearest centreline point's height, 0.4 m down."""
-    xs = np.arange(lo[0], hi[0] + GROUND_CELL_M, GROUND_CELL_M)
-    zs = np.arange(lo[2], hi[2] + GROUND_CELL_M, GROUND_CELL_M)
-    pos = []
-    for z in zs:
-        for x in xs:
-            d = (cl[:, 0] - x) ** 2 + (cl[:, 2] - z) ** 2
-            pos.append((x, cl[int(np.argmin(d)), 1] - 0.4, z))
-    nx = len(xs)
-    idx = []
-    for j in range(len(zs) - 1):
-        for i in range(nx - 1):
-            a = j * nx + i
-            idx += [a, a + 1, a + nx, a + nx, a + 1, a + nx + 1]
-    return np.array(pos, dtype=np.float32), np.array(idx, dtype=np.int32)
 
 
 def main_straight(cl, layout):
@@ -224,18 +182,6 @@ def main_straight(cl, layout):
     while straight[(i0 - back) % n] and back < n:
         back += 1
     return (fwd + back) * 5.0
-
-
-def ribbon(a, b, closed=True):
-    """Two rows of points into triangles (a quad strip); closed joins the last pair to the first."""
-    m = len(a)
-    pos = np.vstack([a, b]).astype(np.float32)
-    idx = []
-    last = m if closed else m - 1
-    for i in range(last):
-        j = (i + 1) % m
-        idx += [i, j, m + i, m + i, j, m + j]
-    return pos, np.array(idx, dtype=np.int32)
 
 
 def write_apxc(path, meshes):
