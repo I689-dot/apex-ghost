@@ -102,3 +102,10 @@ merged meshes (one surface per material per 200 m cell): their props are not cut
   ailap after them: 60 Hz 1:31.002, 120 Hz 1:30.846, no resets, never off.
   Next: details (Sketchfab, per the user: memory has the token's path; CC licences, credits in godot/assets_credits.md),
   the stands' crowd, start gantry, menu photos, the phone's look and fps.
+- 2026-12-07: props from Sketchfab (CC-BY, credited in godot/assets_credits.md; sources in RESOURCES/SKETCHFAB, the
+  user's token at ~/.config/apex-ghost/sketchfab_token): the start gantry (26 m) over the finish line, seven ad towers
+  (9 m; main straight, T1, the hairpin, T12), nine floodlights (11 m; behind the garages, along the straight). Their
+  real brands' ads (Pepsi, Sprite...) replaced by ads.py's boards (GRIDCORSA, VALLE SERENA, LATE APEX, GRIP+) with
+  planar UVs set on the ad faces. blender_build.py places them (geom.props) into the scenery chunks. Checked in the
+  app: the towers along the straight. Downloaded but not used yet: the barrier / cone pack (26 MB of textures), the
+  bleachers (orientation unclear).

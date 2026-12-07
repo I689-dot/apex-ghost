@@ -144,6 +144,106 @@ def make_material(name):
     return m
 
 
+def load_prop(key, spec):
+    """The model joined into one object: its ads replaced (planar UVs, upright as seen from the front), its base at
+    z = 0, centred, scaled to the spec's width or height. None when the file is missing (RESOURCES is not in git)."""
+    path = os.path.join(ROOT, "RESOURCES/SKETCHFAB", spec["uid"], "model.glb")
+    if not os.path.exists(path):
+        print(f"[blender] prop {key}: {path} missing, skipped")
+        return None
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=path)
+    new = [o for o in bpy.data.objects if o not in before]
+    meshes = [o for o in new if o.type == "MESH"]
+    for o in meshes:
+        for m in o.data.materials:
+            if m is not None and m.name.split(".")[0] in spec["ads"]:
+                set_ad(o, m, spec["ads"][m.name.split(".")[0]])
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in meshes:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = meshes[0]
+    bpy.ops.object.parent_clear(type="CLEAR_KEEP_TRANSFORM")
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    names = [o.name for o in new]
+    bpy.ops.object.join()
+    obj = bpy.context.view_layer.objects.active
+    # the import's empties and nodes (the joined meshes are gone already)
+    for nm in names:
+        o = bpy.data.objects.get(nm)
+        if o is not None and o != obj:
+            bpy.data.objects.remove(o)
+    import mathutils
+    vs = [v.co for v in obj.data.vertices]
+    lo = mathutils.Vector((min(v.x for v in vs), min(v.y for v in vs), min(v.z for v in vs)))
+    hi = mathutils.Vector((max(v.x for v in vs), max(v.y for v in vs), max(v.z for v in vs)))
+    size = hi - lo
+    k = spec["width"] / size.x if "width" in spec else spec["height"] / size.z
+    shift = mathutils.Vector(((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, lo.z))
+    for v in obj.data.vertices:
+        v.co = (v.co - shift) * k
+    obj.name = f"prop_{key}"
+    obj.hide_render = True
+    bpy.context.scene.collection.objects.unlink(obj) if obj.name in bpy.context.scene.collection.objects else None
+    print(f"[blender] prop {key}: {len(obj.data.polygons)} faces, {tuple(round(c * k, 1) for c in size)} m")
+    return obj
+
+
+def set_ad(obj, mat, ad):
+    """The material's base colour image -> our board; the faces with it get planar UVs, upright from the front."""
+    img = bpy.data.images.load(os.path.join(OUT, "ads", f"{ad}.png"))
+    for n in mat.node_tree.nodes:
+        if n.type == "BSDF_PRINCIPLED":
+            for link in list(n.inputs["Base Color"].links):
+                src = link.from_node
+                if src.type == "TEX_IMAGE":
+                    src.image = img
+            # the source's normal / roughness maps belonged to the old art
+            for nm in ("Normal", "Roughness", "Metallic"):
+                for link in list(n.inputs[nm].links):
+                    mat.node_tree.links.remove(link)
+    import mathutils
+    me = obj.data
+    slot = [i for i, m in enumerate(me.materials) if m == mat]
+    uvl = me.uv_layers.active.data
+    mw = obj.matrix_world
+    for poly in me.polygons:
+        if poly.material_index not in slot:
+            continue
+        nrm = (mw.to_3x3() @ poly.normal).normalized()
+        right = (-nrm).cross(mathutils.Vector((0, 0, 1)))
+        if right.length < 1e-6:
+            continue
+        right.normalize()
+        ws = [mw @ me.vertices[me.loops[li].vertex_index].co for li in poly.loop_indices]
+        hs = [w.dot(right) for w in ws]
+        zs = [w.z for w in ws]
+        for li, h, z in zip(poly.loop_indices, hs, zs):
+            uvl[li].uv = ((h - min(hs)) / max(1e-6, max(hs) - min(hs)), (z - min(zs)) / max(1e-6, max(zs) - min(zs)))
+
+
+def place_props(layout, track):
+    """Copies of the props into scenery chunk objects (by cell): returns the extra objects per chunk name."""
+    import mathutils
+    loaded = {k: load_prop(k, spec) for k, spec in geom.PROP_MODELS.items()}
+    placed = {}
+    for key, pos, face in geom.props(layout, track):
+        src = loaded.get(key)
+        if src is None:
+            continue
+        o = src.copy()
+        o.data = src.data.copy()
+        # game (x, y, z) -> Blender (x, -z, y); the model's front (-Y) to `face`
+        fx, fy = float(face[0]), float(-face[1])
+        ang = math.atan2(fy, fx) + math.pi / 2
+        o.matrix_world = mathutils.Matrix.Translation((float(pos[0]), float(-pos[2]), float(pos[1]))) @ mathutils.Matrix.Rotation(ang, 4, "Z")
+        o.hide_render = False
+        bpy.context.scene.collection.objects.link(o)
+        name = f"chunk_scenery_{cell_name(int(math.floor(pos[0] / CELL_M)))}_{cell_name(int(math.floor(pos[2] / CELL_M)))}"
+        placed.setdefault(name, []).append(o)
+    return placed
+
+
 def cell_name(i):
     return f"m{-i}" if i < 0 else str(i)
 
@@ -204,6 +304,30 @@ def main():
         hi = pos.max(axis=0)
         chunks.append({"name": name, "kind": kind, "center": [round(float(v), 3) for v in (lo + hi) / 2],
                        "radius": round(float(np.linalg.norm(hi - lo) / 2), 3)})
+    for name, objs in place_props(layout, track).items():
+        target = bpy.data.objects.get(name)
+        if target is None:
+            mesh = bpy.data.meshes.new(name)
+            target = bpy.data.objects.new(name, mesh)
+            bpy.context.scene.collection.objects.link(target)
+            target["kind"] = "scenery"
+            chunks.append({"name": name, "kind": "scenery", "center": [0, 0, 0], "radius": 0})
+        bpy.ops.object.select_all(action="DESELECT")
+        for o in objs:
+            o.select_set(True)
+        target.select_set(True)
+        bpy.context.view_layer.objects.active = target
+        bpy.ops.object.join()
+    # chunk extents from the final objects (game coordinates)
+    for c in chunks:
+        o = bpy.data.objects[c["name"]]
+        vs = [o.matrix_world @ v.co for v in o.data.vertices]
+        if not vs:
+            continue
+        lo = np.array([min(v.x for v in vs), min(v.z for v in vs), min(-v.y for v in vs)])
+        hi = np.array([max(v.x for v in vs), max(v.z for v in vs), max(-v.y for v in vs)])
+        c["center"] = [round(float(x), 3) for x in (lo + hi) / 2]
+        c["radius"] = round(float(np.linalg.norm(hi - lo) / 2), 3)
     for kind in sorted({c["kind"] for c in chunks}):
         bpy.ops.object.select_all(action="DESELECT")
         for obj in bpy.context.scene.objects:

@@ -466,3 +466,52 @@ def trees(cl):
                 uv += [(1, 1), (1, 0)]
                 idx += [base, k, base + 1, base + 1, k, k + 1]
     return Part("trees", "trees", "pine_cards", None, np.array(pos), np.array(idx), np.array(uv))
+
+
+# ---------------------------------------------------------------------------------------------- props (models) ---
+
+# Sketchfab models (CC BY; credits in godot/assets_credits.md), in RESOURCES/SKETCHFAB/<uid>/model.glb (git-ignored):
+# blender_build.py places them where props() says, their real brands' ads replaced by ads.py's boards.
+PROP_MODELS = {
+    "gantry": {"uid": "ecb35b3e5b424f9dbf54174e6c5907de", "width": 26.0,
+               "ads": {"Ad_1": "ad_gridcorsa", "Ad_2": "ad_late_apex"}},
+    "ad_tower": {"uid": "f5da73b8050a4e7d9fce53b6171ccbc7", "height": 9.0,
+                 "ads": {"lambert2SG": "ad_valle", "lambert3SG": "ad_grip", "lambert4SG": "ad_gridcorsa"}},
+    "floodlight": {"uid": "920292e13f6445db8c66cd62cdf13755", "height": 11.0, "ads": {}},
+}
+
+
+def props(layout, track):
+    """Where the models stand: [(kind, position (game x, y, z), facing (game x, z: where the model's front looks))]."""
+    cl = np.array(track["centerline"], dtype=float).reshape(-1, 3)
+    n = len(cl)
+    half = np.array(track["widthL"], dtype=float)
+    tan, left, cum, length = frames(cl)
+    out = []
+    # the start gantry over the finish line, its banner towards the cars coming
+    out.append(("gantry", cl[0], -tan[0, [0, 2]]))
+
+    def at(s, off):
+        i = int(np.searchsorted(cum, s % length, side="right") - 1) % n
+        return cl[i] + left[i] * off, i
+
+    # ad towers along the main straight's outside (the north side, left of travel) and past T1 and the hairpin
+    turns = {t["label"]: t["index"] for t in layout["turns"]}
+    spots = [length - 380, length - 140, 120, 360]
+    spots += [cum[turns["1"]] - 10, cum[turns["7"]] - 15, cum[turns["12"]]]
+    for s_ in spots:
+        p, i = at(s_, float(half[0]) + BARRIER_M + 14.0)
+        out.append(("ad_tower", p, -left[i, [0, 2]]))
+    # floodlights behind the garages and along the main straight's outside
+    pit = track["pitLane"]
+    pts = np.array(pit["points"], dtype=float)
+    pt = np.gradient(pts, axis=0)
+    pt[:, 1] = 0
+    pt /= np.linalg.norm(pt, axis=1)[:, None]
+    pr = np.stack([-pt[:, 2], np.zeros(len(pts)), pt[:, 0]], axis=1)
+    for k in range(pit["boxFrom"] - 8, pit["boxTo"] + 9, 24):
+        out.append(("floodlight", pts[k] + pr[k] * (GARAGE_WALL_M + GARAGE_DEPTH + 4.0), -pr[k, [0, 2]]))
+    for s_ in (length - 260, length - 20, 240):
+        p, i = at(s_, float(half[0]) + BARRIER_M + 6.0)
+        out.append(("floodlight", p, -left[i, [0, 2]]))
+    return out

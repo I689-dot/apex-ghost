@@ -62,3 +62,15 @@ game's simplified ones (135k, 70k, 18k), and the car looked misshapen, panels co
 
 Modelled makers' badges (the Audi's rings, the Mercedes stars, the Porsche crest, the Ferrari horse) are taken off by
 tools/godot/debrand-mesh.mjs with tools/godot/debrand-mesh.json (build-cars.py runs it after the parts are cut).
+
+## Valle Serena (the generated circuit: `tools/asset-pipeline/new_circuit`)
+
+Sources in `RESOURCES/SKETCHFAB/<uid>/` (git-ignored). Their real brands' ads are replaced by the game's own boards
+(`ads.py`), as the game is brand-free.
+
+| What | Source | Author | Licence | Used for |
+|---|---|---|---|---|
+| Starting Line | [Sketchfab](https://sketchfab.com/3d-models/starting-line-ecb35b3e5b424f9dbf54174e6c5907de) | Yanez-Designs | CC-BY 4.0 | the start gantry over the finish line |
+| Low-poly Billboard Pack | [Sketchfab](https://sketchfab.com/3d-models/low-poly-billboard-pack-f5da73b8050a4e7d9fce53b6171ccbc7) | staticcc | CC-BY 4.0 | the ad towers |
+| Low Poly Reflector | [Sketchfab](https://sketchfab.com/3d-models/low-poly-reflector-920292e13f6445db8c66cd62cdf13755) | AstorMilanese | CC-BY 4.0 | the floodlights |
+| Barlow Condensed (fonts) | the game's own (`godot/assets_static/fonts`) | Jeremy Tribby | OFL 1.1 | the ad boards' lettering |

@@ -1,0 +1,57 @@
+#!/usr/bin/env python3
+"""
+Valle Serena: the trackside advertising, drawn here (the Sketchfab props came with real brands' ads; the game is
+brand-free: its own name, the circuit's and its invented sponsors, as the boards on the other maps). 1024 x 512 PNGs in
+godot/assets/maps/valle_serena/ads/ (blender_build.py puts them on the start gantry's panels and the ad towers).
+
+  python3 tools/asset-pipeline/new_circuit/ads.py
+"""
+import os
+
+from PIL import Image, ImageDraw, ImageFont
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../.."))
+OUT = os.path.join(ROOT, "godot/assets/maps/valle_serena/ads")
+FONT = os.path.join(ROOT, "godot/assets_static/fonts/BarlowCondensed-ExtraBoldItalic.ttf")
+FONT_SUB = os.path.join(ROOT, "godot/assets_static/fonts/BarlowCondensed-SemiBold.ttf")
+
+# name, line, background top / bottom, text colour, accent
+ADS = [
+    ("gridcorsa", "GRIDCORSA", "RACE ON", (200, 16, 32), (110, 6, 18), (255, 255, 255), (255, 214, 10)),
+    ("valle", "VALLE SERENA", "CIRCUIT", (16, 70, 40), (8, 36, 22), (240, 246, 238), (150, 220, 120)),
+    ("late_apex", "LATE APEX", "ENERGY DRINK", (20, 20, 24), (40, 40, 48), (255, 214, 10), (255, 255, 255)),
+    ("grip", "GRIP+", "PERFORMANCE TYRES", (10, 60, 140), (6, 28, 80), (255, 255, 255), (90, 200, 255)),
+]
+
+
+def draw(name, title, sub, top, bottom, fg, accent):
+    w, h = 1024, 512
+    im = Image.new("RGB", (w, h))
+    d = ImageDraw.Draw(im)
+    for y in range(h):
+        t = y / (h - 1)
+        d.line([(0, y), (w, y)], fill=tuple(int(top[k] * (1 - t) + bottom[k] * t) for k in range(3)))
+    # a slanted accent stripe, as racing livery
+    d.polygon([(0, h * 0.78), (w, h * 0.62), (w, h * 0.7), (0, h * 0.86)], fill=accent)
+    size = 220
+    font = ImageFont.truetype(FONT, size)
+    while d.textlength(title, font=font) > w * 0.88:
+        size -= 8
+        font = ImageFont.truetype(FONT, size)
+    tw = d.textlength(title, font=font)
+    d.text(((w - tw) / 2, h * 0.12), title, font=font, fill=fg)
+    fs = ImageFont.truetype(FONT_SUB, 64)
+    sw = d.textlength(sub, font=fs)
+    d.text(((w - sw) / 2, h * 0.86 - 4), sub, font=fs, fill=fg)
+    im.save(os.path.join(OUT, f"ad_{name}.png"))
+
+
+def main():
+    os.makedirs(OUT, exist_ok=True)
+    for a in ADS:
+        draw(*a)
+    print(f"[ads] {len(ADS)} boards in {OUT}")
+
+
+if __name__ == "__main__":
+    main()
