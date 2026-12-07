@@ -1,12 +1,13 @@
 class_name RacingLineFx
 extends Node3D
-## Racing-line assist after the F1 games' dynamic line (port of game/racingLineFx.ts): a ribbon of flat plates (chevrons
-## before 2026-12-05), coloured from what *your* car needs now. Ahead of the car the colour comes from the deceleration
-## needed to get from the current speed down to the line's target speed there (green: keep going, amber: lift / light
-## braking, red: brake hard now); further away it shows the line's own plan. "corners" shows only braking zones and
-## corners; "full" the whole lap.
+## Racing-line assist after the F1 games' dynamic line (port of game/racingLineFx.ts, its look too: flat chevrons; the
+## user, 2026-12-07, "the same aesthetics that the website game uses"), coloured from what *your* car needs now. Ahead
+## of the car the colour comes from the deceleration needed to get from the current speed down to the line's target
+## speed there (lime: keep going, yellow: lift / light braking, orange to red: brake now); further away it shows the
+## line's own plan. "corners" shows only braking zones and corners; "full" the whole lap.
 
-const WIDTH := 1.1
+## The strip's width (m), as the website's: a chevron spans most of a car's track.
+const WIDTH := 1.7
 const LIFT := 0.03
 
 var _corners: MeshInstance3D
@@ -25,10 +26,10 @@ func _init(track: Dictionary, specs: Dictionary, ground: GroundQuery, air_densit
 	var n := v.size()
 	var ds: PackedFloat32Array = line.ds
 	var curv: PackedFloat32Array = line.curvature
-	# the line as drawn: its kinks eased (the AI's line keeps its points: _ease_kinks)
+	# the line as drawn: its kinks eased (the AI's line keeps its points: ease_kinks)
 	var lx: PackedFloat32Array = (line.x as PackedFloat32Array).duplicate()
 	var lz: PackedFloat32Array = (line.z as PackedFloat32Array).duplicate()
-	_ease_kinks(lx, lz)
+	ease_kinks(lx, lz)
 	var kind := PackedFloat32Array()
 	kind.resize(n)
 	for i in n:
@@ -86,6 +87,7 @@ func _init(track: Dictionary, specs: Dictionary, ground: GroundQuery, air_densit
 		uv2[k * 2 + 1] = Vector2(v[i], smooth[i])
 	_mat.shader = load("res://shaders/racing_line.gdshader")
 	_mat.set_shader_parameter("line_length", _length)
+	_mat.set_shader_parameter("width", WIDTH)
 	# the car's mechanical braking (m/s²); aero adds more at speed, so the colours stay on the safe side
 	_mat.set_shader_parameter("brake", limits.muBrake * 9.81)
 	_mat.render_priority = 2
@@ -103,7 +105,7 @@ const EASE_PASSES := 60
 ## Metres a ground hit may sit from the centreline's height.
 const MAX_DROP := 1.5
 
-static func _ease_kinks(lx: PackedFloat32Array, lz: PackedFloat32Array) -> void:
+static func ease_kinks(lx: PackedFloat32Array, lz: PackedFloat32Array) -> void:
 	var n := lx.size()
 	var lim := deg_to_rad(MAX_TURN_DEG)
 	for pass_i in EASE_PASSES:
