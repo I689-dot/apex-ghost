@@ -61,3 +61,10 @@ merged meshes (one surface per material per 200 m cell): their props are not cut
   the lap 96 m apart. Two tries before it (straights and arcs closed by solving: a plain loop; a smooth curve through
   points: one long sweep). Pit lane fields: boxFrom / boxTo are pit-point indices; the boxes find the garages' wall by
   a probe across the lane (PitLaneMonitor.measure_boxes), so the garages need a collision wall.
+- 2026-12-07: step 2, the data (tools/asset-pipeline/new_circuit/data.py): godot/data/tracks/valle_serena.json (121
+  gates, sectors at gates 40 / 80, a 20-box grid, a 718 m pit lane on the main straight's right with 20 boxes), the
+  tracks.json entry (layout index 8), a first collision (road, verges, pit lane, the garages' wall). The bots lap it:
+  ailap at 60 Hz 1:48.0 (skill 0.97), 1 reset, off 5 times on corner exits (T1, T2, T5-T6) with the built line; the
+  quasi-steady lap 1:27.7. Next: the racing line file (tools/sim/raceline.ts with TRACK_FILE / TRACK_ROOT /
+  RACELINE_OUT), then step 3.
+  To rebuild: `python3 tools/asset-pipeline/new_circuit/layout.py <dir>` then `data.py <dir>/layout.json`.
