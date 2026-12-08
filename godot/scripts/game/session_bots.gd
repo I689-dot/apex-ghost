@@ -129,7 +129,9 @@ func follow_cap(r: Remote, dt: float) -> float:
 		var ob: Vector3
 		if k < others.size():
 			var o: Remote = others[k]
-			if o == r:
+			# (a car whose driver left stays where it stopped, hidden: the bots braked for it and stopped behind
+			# empty road: the audit, A-AI-1)
+			if o == r or o.departed:
 				continue
 			var node: Node3D = o.bot.vehicle if o.bot != null else o.visual
 			op = node.global_position

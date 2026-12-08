@@ -54,6 +54,8 @@ class Remote:
 	var damage := DamageState.new()
 	## Last known velocity (for engine pitch and Doppler).
 	var vel := Vector3.ZERO
+	## Left the room (a DNF: the car never comes back): hidden, and no longer traffic for the bots.
+	var departed := false
 	## Set on the host for bots: simulated here and streamed to everyone else.
 	var bot: LocalBot = null
 	## Contact rule: its stand-in body, and the velocity set before the last solver step.

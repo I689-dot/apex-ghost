@@ -302,6 +302,7 @@ func update_room(snapshot: Dictionary) -> void:
 				present = true
 		if not present:
 			r.visual.visible = false
+			r.departed = true
 
 ## Local mirror of the server's gate logic: my car, plus the bots when I simulate them.
 func make_tracker(start_ms: float) -> RaceTracker:
