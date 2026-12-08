@@ -37,7 +37,7 @@ func _ready() -> void:
 	print("[boot] packs")
 	DirAccess.make_dir_recursive_absolute(DIR)
 	state = JsonFile.read(DIR + "state.json")
-	manifest = JsonFile.read(DIR + "manifest.json")
+	manifest = _safe_manifest(JsonFile.read(DIR + "manifest.json"))
 	for id: String in state.keys():
 		_mount(id)
 	# APEX_PACKS_AUTO=<id>: fetch the manifest and download that pack straight away (end-to-end tests of a build)
@@ -101,11 +101,39 @@ func refresh() -> void:
 		if result == HTTPRequest.RESULT_SUCCESS and code == 200:
 			var m: Variant = JSON.parse_string(body.get_string_from_utf8())
 			if m is Dictionary and m.has("packs"):
-				manifest = m
+				manifest = _safe_manifest(m)
 				JsonFile.write(DIR + "manifest.json", manifest)
 				for id: String in (manifest.packs as Dictionary):
 					changed.emit(id))
 	_req.request(base_url() + "packs.json")
+
+## The manifest with only the packs whose file is a plain name in DIR: a file from the manifest becomes a path, and
+## "../.." in it wrote and renamed outside the packs folder (the audit, A-SAVE-4; downloads are off until hosting).
+static func _safe_manifest(m: Dictionary) -> Dictionary:
+	var packs: Variant = m.get("packs")
+	if not packs is Dictionary:
+		return m
+	var keep := {}
+	for id: Variant in (packs as Dictionary):
+		var p: Variant = packs[id]
+		if not p is Dictionary:
+			continue
+		# each platform's entry ({file, size, sha256}: "android", "pc") names a file
+		var ok := true
+		var named := false
+		for k: Variant in (p as Dictionary):
+			var e: Variant = p[k]
+			if e is Dictionary and (e as Dictionary).has("file"):
+				named = true
+				ok = ok and _safe_name(str(e.file))
+		if ok and named:
+			keep[id] = p
+	var out := m.duplicate()
+	out.packs = keep
+	return out
+
+static func _safe_name(f: String) -> bool:
+	return f != "" and not f.contains("/") and not f.contains("\\") and not f.contains("..") and f.is_valid_filename()
 
 ## Start (or resume) the download of a pack; progress in jobs[id], changed(id) on every step.
 func download(id: String) -> void:
