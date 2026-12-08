@@ -55,6 +55,7 @@ var telemetry := {
 	"airborne": 0.0, "surfaceRumble": 0.0, "longAccel": 0.0, "latAccel": 0.0,
 }
 ## Hard hits since the last consume_impacts(): [{impulse: Vector3, point: Vector3 (global), other: Node}].
+const MAX_IMPACTS := 32
 var impacts: Array = []
 ## Set by the session: the driver's controls for the next step, and whether this car steps itself.
 var controls := Controls.new()
@@ -331,7 +332,9 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	var dt := state.step
 	for i in state.get_contact_count():
 		var imp := state.get_contact_impulse(i)
-		if imp.length() / dt > mass_kg * 4.0:
+		# (at most MAX_IMPACTS kept: only the player's car is drained, each frame; a bot's list grew for the whole
+		# session, 120 entries a second against a barrier: the audit, A-PERF-5)
+		if imp.length() / dt > mass_kg * 4.0 and impacts.size() < MAX_IMPACTS:
 			impacts.append({"impulse": imp, "point": state.get_contact_collider_position(i), "other": state.get_contact_collider_object(i)})
 
 func _touching_car() -> bool:
