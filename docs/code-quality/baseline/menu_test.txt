@@ -21,19 +21,13 @@ ok   career ranks builds (en)
 ok   career ranking builds (en)
 ok   settings graphics builds (en): 29 controls
 ok   settings display builds (en): 25 controls
-ERROR: Lambda capture at index 0 was freed. Passed "null" instead.
-   at: call (modules/gdscript/gdscript_lambda_callable.cpp:110)
-   GDScript backtrace (most recent call first):
-       [0] refresh (res://scripts/app/store_screen.gd:89)
-       [1] invite (res://scripts/net/account.gd:210)
-       [2] api (res://scripts/net/account.gd:71)
 ok   settings view builds (en): 23 controls
-ok   settings driving builds (en): 21 controls
+ok   settings driving builds (en): 20 controls
 ok   settings interface builds (en): 34 controls
 ok   settings audio builds (en): 14 controls
 ok   settings controls builds (en): 58 controls
 ok   settings controller builds (en): 91 controls
-ok   settings account builds (en): 16 controls
+ok   settings account builds (en): 10 controls
 ok   settings presets builds (en): 13 controls
 ok   the menu has no sign-in button
 ok   the sign-in screen asks for the password
@@ -72,8 +66,8 @@ WARNING: 22 RIDs of type "CanvasItem" were leaked.
 ERROR: 28 RID allocations of type 'PN13RendererDummy14TextureStorage12DummyTextureE' were leaked at exit.
 ERROR: 13 RID allocations of type 'PN18TextServerAdvanced22ShapedTextDataAdvancedE' were leaked at exit.
 ERROR: 3 RID allocations of type 'PN18TextServerAdvanced12FontAdvancedE' were leaked at exit.
-WARNING: 172 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+WARNING: 171 ObjectDB instances were leaked at exit (run with `--verbose` for details).
    at: cleanup (core/object/object.cpp:2536)
-ERROR: 7 resources still in use at exit (run with --verbose for details).
+ERROR: 6 resources still in use at exit (run with --verbose for details).
    at: clear (core/io/resource.cpp:822)
-exit=0 seconds=13
+exit=0 seconds=9

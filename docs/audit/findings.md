@@ -170,13 +170,14 @@ measured on the old code (a scratch worktree at `c307458`, the same scenario) an
   track arrival time minus stamp; let it grow only in a reconnect's backlog; flag laps whose stamp time and arrival
   time differ by more than 1-2 s. Server and room_core together; roomtest and a reconnect test. Needs the user.
 
-### A-NET-4 · A `bump` is passed on and applied at any distance · S1 (griefing) · read · OPEN
+### A-NET-4 · A `bump` is passed on and applied at any distance · S1 (griefing) · read · FIXED (250b2bb, 4fefa29; server deployed 2026-12-08)
 
 - `room_core.gd:502-524`, `room.ts:650-666` check the rule, the phase and a rate only; `session_contact.gd _on_bump`
-  applies it. With contact on, a modified client can throw any car. Fix: apply a bump only when the sender's car is
-  within ~8 m (client) and the same check in the server. Contact is off by default.
+  applies it. With contact on, a modified client can throw any car. Now the server and RoomCore drop a bump when both
+  cars' last states are more than 15 m apart (new vitest). Left: a client that sends no car states at all is not
+  known to be apart (kept so: a car on the grid has none yet, and the existing relay test sends none).
 
-### A-SESS-7 · A race lap ending in the pit lane is reported valid · S2 · read · OPEN (server parity)
+### A-SESS-7 · A race lap ending in the pit lane is reported valid · S2 · read · FIXED (11ac0ef; server deployed)
 
 - `shared/race_tracker.gd:193` `"valid": true` even with `lap_invalid`; the server's `packages/shared/src/race.ts:409`
   has the same line, and the port must match it. Clean-lap XP / credits for a cut lap ending in the pits. Fix both
@@ -199,7 +200,7 @@ measured on the old code (a scratch worktree at `c307458`, the same scenario) an
 - `app.gd:955-961` mutes and pauses only; `get_ticks_msec` stops in deep sleep. Fix: on resume clear the clock
   samples, restart the ping burst, reset the remote buffers.
 
-### A-NET-7 · setLivery online gives a "Malformed message" toast (F3.1 of 2026-11, still open) · S2 · read · OPEN
+### A-NET-7 · setLivery online gives a "Malformed message" toast (F3.1 of 2026-11) · S2 · read · FIXED (250b2bb; deployed)
 
 - `lobby_screen.gd:69, 751` send it; the server's protocol has no case for it. Fix: the server accepts it (a deploy),
   or the client sends it only to local / device-hosted rooms.
@@ -254,7 +255,7 @@ measured on the old code (a scratch worktree at `c307458`, the same scenario) an
   screen and the display kept on.
 - **A-APP-7 · S3 · suspected (phone) · FIXED, to confirm on the Pixel (01a8410).** The 120 Hz race display was not
   asked again after a resume (Android makes a new surface).
-- **A-APP-8 · S2 · read · OPEN.** In a local room every paint change (each step of the colour picker's drag) sends
+- **A-APP-8 · S2 · read · FIXED (a90aeed).** In a local room every paint change (each step of the colour picker's drag) sends
   `setLivery`, and the room's answer rebuilds the whole lobby page: a new preview viewport, the car reset to angle 0,
   the picker's popup closed. Send it once when leaving the Paint page.
 - **A-APP-9 · S2 · read · FIXED (a8430fa).** Doubling a race's credits with the ad skipped the rival-beaten and
@@ -351,6 +352,18 @@ measured on the old code (a scratch worktree at `c307458`, the same scenario) an
   a quality setting, TouchPrefs for a phone-only one.
 - Where changes collide: race_session.gd (24 commits since f55c9e6) and app.gd (22): the top layer and the shell take
   the phone, performance and feature work. room_core, lobby_screen, car_visual change rarely: no split is justified.
+
+### Server deploy, 2026-12-08 (the user: "yes deploy the server fixes")
+
+- Deployed version `b0d67cfb-fe1a-48f9-9108-454184c1e294` of apex-ghost-server (the previous deploy was 2026-12-04;
+  no server-side commit between them but these): setLivery accepted (A-NET-7), bumps between cars apart dropped
+  (A-NET-4), a pit-lane lap keeps its validity (A-SESS-7), Valle Serena raceable online (a622165).
+- Checked: vitest 91 passed (two new tests), typecheck of server and shared; the live server answers (conntest's
+  room list); the same code on a local `wrangler dev` with an isolated user folder: a guest's room takes the paint
+  (no error) and Valle Serena.
+- Not deployed, on purpose: A-NET-3 (lap times from client stamps). A check on the stamp's lag would also drop a
+  legitimate phone's samples after it sleeps (A-NET-6: the clock is behind until it re-syncs), losing its laps; it
+  needs A-NET-6 fixed and a measurement of real lags first.
 
 ## More findings
 

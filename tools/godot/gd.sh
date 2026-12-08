@@ -6,6 +6,12 @@ set -euo pipefail
 here="$(cd "$(dirname "$0")/../.." && pwd)"
 godot="${GODOT:-$HOME/.local/opt/godot/godot}"
 script="$1"; shift
+# the test's own user:// (Godot on Linux keeps it under $XDG_DATA_HOME): tests wrote, deleted and restored the
+# developer's saves, the device key included, and the ones that build the App signed in to the live server with the
+# developer's token (the audit, A-TEST-1). GD_REAL_USER=1 runs on the real one, on purpose.
+if [ -z "${GD_REAL_USER:-}" ]; then
+  export XDG_DATA_HOME="$(mktemp -d "${TMPDIR:-/tmp}/gridcorsa-test-user.XXXXXX")"
+fi
 "$godot" --headless --path "$here/godot" --import >/dev/null 2>&1 || true
 if head -1 "$here/godot/$script" | grep -q '^extends Node'; then
   # godot args before "--", the test's own after it; runner.gd loads the first user arg, so the script goes first
