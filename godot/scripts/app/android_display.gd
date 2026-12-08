@@ -15,6 +15,12 @@ const MENU_HZ := 0.0
 static var _asked := -1.0
 static var _warned := false
 
+## Forget what was asked: the next want() asks again. Android makes a new drawing surface when the app comes back from
+## the background, and the vote belonged to the old one (the race stayed at 60 Hz after a resume: the audit, A-APP-7;
+## not yet measured on the phone).
+static func forget() -> void:
+	_asked = -1.0
+
 ## Ask for this rate (once per change).
 static func want(hz: float) -> void:
 	if is_equal_approx(hz, _asked) or not OS.has_feature("android") or not Engine.has_singleton("AndroidRuntime"):

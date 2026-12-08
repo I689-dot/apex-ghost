@@ -994,3 +994,5 @@ func _notification(what: int) -> void:
 				session.toggle_pause(true)
 		NOTIFICATION_APPLICATION_FOCUS_IN, NOTIFICATION_APPLICATION_RESUMED:
 			AudioServer.set_bus_mute(0, false)
+			# the display's rate is asked again (_apply_frame_cap, next frame)
+			AndroidDisplay.forget()
