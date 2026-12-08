@@ -1,0 +1,33 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+[boot] settings
+[boot] settings loaded
+[boot] packs
+ok   a save reads back
+ERROR: Parse JSON failed. Error at line 0: Expected '}'
+   at: parse_string (core/io/json.cpp:629)
+   GDScript backtrace (most recent call first):
+       [0] _parse (res://scripts/game/json_file.gd:20)
+       [1] read (res://scripts/game/json_file.gd:12)
+       [2] _saves (res://tests/audit_test.gd:42)
+       [3] _run (res://tests/audit_test.gd:24)
+ERROR: Parse JSON failed. Error at line 0: Expected '}'
+   at: parse_string (core/io/json.cpp:629)
+   GDScript backtrace (most recent call first):
+       [0] _parse (res://scripts/game/json_file.gd:20)
+       [1] read (res://scripts/game/json_file.gd:12)
+       [2] _saves (res://tests/audit_test.gd:42)
+       [3] _run (res://tests/audit_test.gd:24)
+ok   a save cut off is read from its backup, not as {} (got { "coins": 100.0 })
+ok   a save stopped between the renames is read from its .tmp
+ok   a removed save stays removed, backup included
+ok   a save deleted by hand stays deleted
+ok   claimed tiers read from JSON stay claimed
+ok   a tier claimed before a restart can't be claimed again
+ok   round 1 scored
+ok   the same race is not scored twice (results built again)
+ok   round 2 scored though its room and race id are round 1's (done 2)
+ok   read back from JSON: round and points as ints (2, 50)
+ok   a failed join returns its failure ({ "ok": false, "code": "timeout", "message": "Connection timed out." })
+0 failed
+exit=0 seconds=7

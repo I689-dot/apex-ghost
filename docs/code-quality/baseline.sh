@@ -16,7 +16,7 @@ run() { # name, command...
   echo "$n exit=$rc"
 }
 run compile_all tools/godot/gd.sh tests/compile_all.gd
-for t in prngtest chat_test lapdelta_test replay_test time_trial_test settings_test setup_codes_test progression_test signin_test audiotest devices_test hud_layout_test conntest menu_test; do
+for t in prngtest chat_test lapdelta_test replay_test time_trial_test settings_test setup_codes_test progression_test signin_test audiotest devices_test hud_layout_test conntest menu_test audit_test; do
   run $t tools/godot/gd.sh tests/$t.gd
 done
 run roomtest "$G" --headless --path godot --fixed-fps 120 -s tests/roomtest.gd
