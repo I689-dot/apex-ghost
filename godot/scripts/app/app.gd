@@ -548,9 +548,12 @@ func _apply_ui_scale() -> void:
 	if UIKit.touch():
 		var in_race := screen == "race" or screen == "loading"
 		var modal_open := false
-		for c in overlay_layer.get_children():
+		# (by index: get_children() built an array every frame, the race's included: the audit, A-PERF-1)
+		for i in overlay_layer.get_child_count():
+			var c := overlay_layer.get_child(i)
 			if c != toasts and c != perf:
 				modal_open = true
+				break
 		if not in_race or modal_open:
 			want = UIKit.ui_scale()
 	var win := get_window()
