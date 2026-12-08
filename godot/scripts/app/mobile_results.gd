@@ -9,6 +9,9 @@ extends RefCounted
 ## `career`: a career race (its parts apply): off the podium the results offer them.
 static func show(app: App, m: Dictionary, me: String, boss: String, next: Callable, career: bool = false) -> void:
 	app.screen = "m_results"
+	# back takes the same step as Next (without it, back ran the page before the race's back action: the rewards were
+	# skipped and the room's connection was left open: the audit, A-APP-2)
+	app.back_to = next
 	var rows: Array = m.get("rows", [])
 	var mine: Dictionary = {}
 	for r: Dictionary in rows:

@@ -347,6 +347,10 @@ func join_code(code: String, nick: String, spectate: bool = false) -> String:
 	return await join(code, nick, spectate)
 
 func join(code: String, nick: String, spectate: bool = false) -> String:
+	# a room still open (the championship's next round from the results, a back that skipped the menu) is left first:
+	# a second Connection was added beside it, kept for the app's life with its pings (the audit, A-APP-2)
+	if conn != null:
+		teardown_connection()
 	spectating = spectate
 	champ_round = ""
 	conn = Connection.new().setup(code, nick, spectate)
