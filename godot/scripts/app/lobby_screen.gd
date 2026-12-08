@@ -730,8 +730,11 @@ static func _car_page(app: App, room: Dictionary, cars: Array, mine: Dictionary,
 
 # ----------------------------------------------------------------- paint ---
 
+## How long a paint choice rests before it is saved and sent to the room (s).
+const PAINT_SETTLE_S := 0.5
+
 ## Your car's paint (CarPaint): the car turning on the left, the choices on the right. Every change shows at once on
-## the car, is kept in the settings and goes to the room (the others see your colours).
+## the car; once it settles it is kept in the settings and goes to the room (the others see your colours).
 static func _paint_page(app: App, cars: Array, mine: Dictionary, extra: Array) -> Control:
 	var touch := UIKit.touch()
 	var car := _car_by_id(cars, mine.get("carId"))
@@ -746,10 +749,20 @@ static func _paint_page(app: App, cars: Array, mine: Dictionary, extra: Array) -
 	preview.custom_minimum_size = Vector2(0, 180 if touch else 320)
 	row.add_child(preview)
 	var col := UIW.vbox(4)
+	# saved and sent once the choice settles (PAINT_SETTLE_S): each step of a colour drag was saved and sent, and the
+	# room's answer rebuilt this page (a new preview, the car back at its first angle, the picker closed: the audit,
+	# A-APP-8)
+	var pending := {"n": 0}
 	var changed := func(key: String, v: Variant) -> void:
 		lv[key] = v
-		Settings.save()
 		preview.set_livery(lv)
+		pending.n = int(pending.n) + 1
+		var n: int = pending.n
+		await app.get_tree().create_timer(PAINT_SETTLE_S).timeout
+		# (a later change waits for its own turn)
+		if int(pending.n) != n:
+			return
+		Settings.save()
 		app.send({"t": "setLivery", "livery": lv.duplicate()})
 	col.add_child(UIW.section(I18n.t("Body")))
 	col.add_child(UIW.row(I18n.t("Colour"), _swatches(lv.base, CarPaint.PALETTE, func(c: String) -> void: changed.call("base", c))))
