@@ -378,6 +378,7 @@ func teardown_connection() -> void:
 	room = {}
 	_filled = false
 	_alone_since = 0.0
+	_fill_timer = null
 	# the replay's bar goes with its session (it called the freed session and covered the results' buttons: the
 	# audit, A-SESS-3)
 	set_replay(false)
@@ -461,9 +462,13 @@ func _auto_fill() -> void:
 		return
 	if _alone_since == 0.0:
 		_alone_since = Time.get_ticks_msec()
-		_fill_timer = get_tree().create_timer(15.0)
-		_fill_timer.timeout.connect(func() -> void:
-			if room.is_empty() or room.phase != "lobby" or _filled:
+		var t := get_tree().create_timer(15.0)
+		var for_conn := conn
+		_fill_timer = t
+		t.timeout.connect(func() -> void:
+			# only for the room it was started in: a room left within 15 s had its timer fill the next one (a solo
+			# lobby got 7 AI cars: the audit, A-APP-3)
+			if _fill_timer != t or conn != for_conn or room.is_empty() or room.phase != "lobby" or _filled:
 				return
 			if room.players.filter(func(p: Dictionary) -> bool: return not p.bot).size() > 1 or room.players.any(func(p: Dictionary) -> bool: return p.bot):
 				return
