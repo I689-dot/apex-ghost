@@ -1,0 +1,15 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+[boot] settings
+[boot] settings loaded
+[boot] packs
+ok   a server status code
+ok   a full room keeps its number
+ok   an unknown room code
+ok   an old version: no web page talk
+ok   an internal protocol error
+ok   no connection
+ok   an unknown message is kept
+ok   nothing stays nothing
+0 failures
+exit=0 seconds=6

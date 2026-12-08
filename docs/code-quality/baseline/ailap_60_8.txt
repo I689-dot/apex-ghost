@@ -1,0 +1,22 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+[boot] settings
+[boot] settings loaded
+[boot] packs
+▶ AI lap: Wrenfeld F6 GT3 R on Valle Serena
+  racing line built in 2 ms
+  quasi-steady-state lap on the racing line: 1:25.203
+    t=  0 s  lap distance   -12 m    0 km/h
+    t= 20 s  lap distance   757 m  123 km/h
+    t= 40 s  lap distance  1695 m  193 km/h
+    t= 60 s  lap distance  2587 m   97 km/h
+    t= 80 s  lap distance  3425 m  192 km/h
+  lap 1: 1:37.098 (out)
+    t=100 s  lap distance  4403 m  218 km/h
+    t=120 s  lap distance  5454 m  198 km/h
+    t=140 s  lap distance  6377 m  167 km/h
+    t=160 s  lap distance  7175 m  113 km/h
+    t=180 s  lap distance  8132 m  122 km/h
+  lap 2: 1:31.002
+skill 0.97: lap 1:31.002, resets 0, top 247 km/h, finished=true, off the track 0 times
+exit=0 seconds=6

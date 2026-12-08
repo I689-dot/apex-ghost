@@ -195,10 +195,10 @@ measured on the old code (a scratch worktree at `c307458`, the same scenario) an
   offset (`connection.gd:195`). DECISIONS.md:693 measured 9.2 m one-frame jumps before the web's fix. A port with a
   netsmooth-style measurement.
 
-### A-NET-6 · No clock re-sync after the Android app comes back · S2 · suspected (phone) · OPEN
+### A-NET-6 · No clock re-sync after the Android app comes back · S2 · suspected (phone) · FIXED, to confirm on the phone
 
-- `app.gd:955-961` mutes and pauses only; `get_ticks_msec` stops in deep sleep. Fix: on resume clear the clock
-  samples, restart the ping burst, reset the remote buffers.
+- `app.gd:955-961` mutes and pauses only; `get_ticks_msec` stops in deep sleep. Now `Connection.resync()` on resume
+  drops the clock samples and starts a fresh ping burst (the remote buffers reset themselves on a stamp jump > 3 s).
 
 ### A-NET-7 · setLivery online gives a "Malformed message" toast (F3.1 of 2026-11) · S2 · read · FIXED (250b2bb; deployed)
 
@@ -249,8 +249,9 @@ measured on the old code (a scratch worktree at `c307458`, the same scenario) an
   the next room (a solo lobby). The timer is tied to its room.
 - **A-APP-4 · S2 · read · FIXED (7f73dd0).** The store's wallet and invite code (statics, 20 s) outlived a change of
   account: the old account's coins and invite code were shown and shared. Tied to the account now.
-- **A-APP-5 · S2 · read · FIXED in part (d3135f6).** Signing out was forgotten on restart (in memory only): now kept
-  with the device key. OPEN: the boot resume shows a blank screen while it waits (now at most JsonHttp's 20 s).
+- **A-APP-5 · S2 · read · FIXED.** Signing out was forgotten on restart (in memory only): now kept with the device key
+  (d3135f6). The boot resume showed a blank screen while it waited: now "Signing in…" (`MenuScreen.busy`), and a
+  resume answered after the screen moved on does nothing.
 - **A-APP-6 · S2 · read · FIXED (d3135f6).** Signing out from a race's settings left the pause menu over the sign-in
   screen and the display kept on.
 - **A-APP-7 · S3 · suspected (phone) · FIXED, to confirm on the Pixel (01a8410).** The 120 Hz race display was not
@@ -262,7 +263,8 @@ measured on the old code (a scratch worktree at `c307458`, the same scenario) an
   cup-complete cards.
 - **A-APP-10 · S4 · reproduced · FIXED (7bc2cd6).** The menu's rerender ran after the menu was replaced (a store
   answer arriving late): a script error in menu_buttons_test.
-- **A-APP-11 · S4 · read · OPEN.** `social_ui.gd:263-268, 448-452` use controls after an await without a validity
+- **A-APP-11 · S4 · read · FIXED in part.** The two awaits now check their controls. OPEN: no double-tap guard on
+  modals. `social_ui.gd:263-268, 448-452` use controls after an await without a validity
   check (a script error when the modal is closed meanwhile); modals have no double-tap guard (two Settings stack).
 
 ### A-PHYS / A-AI / A-PERF (second round, 2026-12-08)
@@ -301,7 +303,7 @@ measured on the old code (a scratch worktree at `c307458`, the same scenario) an
 
 ### A-TEST / A-REL / A-HEALTH / A-SCALE (third round, 2026-12-08)
 
-- **A-TEST-1 · S2 · reproduced · OPEN (important).** Tests use the developer's own `user://` (the same folder as the
+- **A-TEST-1 · S2 · reproduced · FIXED (02fef24).** Tests use the developer's own `user://` (the same folder as the
   PC app's saves): signin_test and guest_test delete or overwrite the real `device.json` / `account.json` and put
   them back only at the end (a test killed in between loses the device key, the only way back into a guest
   account); the tests that build the App (menu, mobile_paint, phone_paint, phone_settings...) send the real token to
@@ -314,14 +316,16 @@ measured on the old code (a scratch worktree at `c307458`, the same scenario) an
   screen"): it tests `MobileHome.paint` (`mobile_home.gd:450-457`), which nothing else calls since feded7a sent the
   phone's Paint to `MobilePaint` (proof: scripts, tests, tools, project.godot, scenes searched). The test is stale;
   the test and the function would go together.
-- **A-TEST-3 · S3 · read · OPEN.** Valle Serena (layout 8) is not in check.sh: `baseline.sh` loops `tracktest` and
+- **A-TEST-3 · S3 · read · FIXED.** Valle Serena (layout 8) is not in check.sh: `baseline.sh` loops `tracktest` and
   `ailap` over 0..7. Loop over the layout count, record the three baselines on purpose.
 - **A-TEST-4 · S3 · read · OPEN.** compare.sh's `DROP` pattern `[0-9]+ ?ms` drops whole lines with results:
   tracktest's collision body count, roomtest's timed lap (only the test's 400 ms tolerance is left). Replace the
   number instead of dropping the line (re-record the baseline on purpose).
-- **A-TEST-5 · S4 · read · OPEN.** conntest compares `live server public rooms: 0` exactly: it fails when anyone has
+- **A-TEST-5 · S4 · read · FIXED** (compare.sh leaves the line out; the test is unchanged). conntest compares `live server public rooms: 0` exactly: it fails when anyone has
   a public room open and passes when the server is unreachable.
-- **A-TEST-6 · S3 · OPEN.** Passing headless tests not in check.sh: cup_prize, error_text, mobile_paint,
+- **A-TEST-6 · S3 · FIXED in part.** The six passing tests are in check.sh now, with two new ones:
+  `car_entries_test` (A-SCALE-2) and `career_pay_test` (Career.add_session: the win, the prize, the clean bonus).
+  OPEN: Garage / Shop, RemoteCarBuffer, pits and race control headless. Passing headless tests not in check.sh: cup_prize, error_text, mobile_paint,
   phone_settings, touch_scroll (`APEX_TOUCH=1`), paint_wheels. No test at all, by risk: Garage / Shop (spending),
   `Career.add_session` (A-SESS-8 was there), `RemoteCarBuffer`, pits and race control (rendered race_test only),
   `TouchPrefs`. Dev tools in tests/ that check nothing: corners_print, inspect_*, raceline_plot, vehicle_bench,
@@ -329,15 +333,15 @@ measured on the old code (a scratch worktree at `c307458`, the same scenario) an
 - **A-REL-2 · S2 before any public release · read · OPEN.** No attribution ships: the export excludes `*.md`
   (`assets_credits.md`: 15 CC-BY 4.0 assets, the DEM), the WebRTC libraries' and Godot's licence notices are shown
   nowhere. A Credits page reading an included file plus `Engine.get_license_text()`.
-- **A-REL-3 · S4 · read · OPEN.** `permissions/access_network_state=true` with nothing using it.
+- **A-REL-3 · S4 · read · OPEN (needs the phone: the Play Games plugin may want it).** `permissions/access_network_state=true` with nothing using it.
 - **A-REL-4 · S4 · OPEN.** 533 of the 737 warnings are "return value discarded" (`return_value_discarded=1`), which
   hides the kinds that point at bugs (39 incompatible ternaries, 59 integer divisions); compare.sh ignores the count.
-- **A-HEALTH-1 · S4 · read · OPEN.** `app.gd:883` `intro_cars`: 4 of 6 ids are the web game's, not in cars.json; the
+- **A-HEALTH-1 · S4 · read · FIXED.** `app.gd:883` `intro_cars`: 4 of 6 ids are the web game's, not in cars.json; the
   intro only ever shows two cars.
 - **A-SCALE-1 · S3 · read · FIXED (27af299).** Valle Serena showed Germany's flag and "Nürburg, Germany" (no entry in
   LobbyScreen's tables). Also `weather.gd:139` silently uses the Nürburgring's climate for it (deliberate enough: the
   look profile says the same climate).
-- **A-SCALE-2 · S4 (risk) · read · OPEN.** A new car not in `CarsDb.BRAND_FREE` keeps its real brand name, and
+- **A-SCALE-2 · S4 (risk) · read · FIXED (tests/car_entries_test.gd in check.sh).** A new car not in `CarsDb.BRAND_FREE` keeps its real brand name, and
   `Garage.rarity` defaults silently; compare.sh only checks cars that have a simtest baseline. A headless check that
   every selectable car has both entries.
 
@@ -378,7 +382,8 @@ measured on the old code (a scratch worktree at `c307458`, the same scenario) an
 - **A-NET-9 · S3/S4 · read · OPEN.** Device-hosted races: a guest whose WebRTC link never opens stays polled for ever
   (`p2p.gd:114-116`); `P2pSocket` continues after its awaits with `_pc` possibly null (`p2p.gd:210`); guests of a
   device-hosted race have no chat (`race_session.gd:220`, `app.gd:691`).
-- **A-SAVE-4 · S4 today · read · OPEN.** A pack's file name from the manifest is used in a path unchecked
+- **A-SAVE-4 · S4 today · read · FIXED in part.** A pack whose file is not a plain name is dropped from the manifest
+  (`TrackPacks._safe_manifest`). Still OPEN before hosting: https only, a signed manifest, a full disk's loop. A pack's file name from the manifest is used in a path unchecked
   (`track_packs.gd:116, 246, 260`), and its hash comes from the same manifest. Downloads are off
   (`apex/packs_url=""`); before they go on: reject `/`, `\`, `..`, require https, sign the manifest. A full disk
   loops as "damaged download".

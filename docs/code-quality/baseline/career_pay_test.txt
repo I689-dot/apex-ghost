@@ -1,0 +1,13 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+[boot] settings
+[boot] settings loaded
+[boot] packs
+ok   a win against 7 others pays the win (["Distance", "Clean laps", "Finishing position", "Win", "Lights out", "On the box", "First victory", "Clean sheet", "Lights to flag", "King of the Ardennes"])
+ok   and the prize money
+ok   and, with no incident, the clean race bonus
+ok   a race alone pays no win (["Distance", "Clean laps", "Finishing position"])
+ok   nor prize money (["Clean laps", "Distance", "Clean race bonus"])
+ok   P2 with an incident: a podium, no clean race bonus
+0 failures
+exit=0 seconds=6

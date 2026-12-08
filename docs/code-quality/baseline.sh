@@ -16,11 +16,15 @@ run() { # name, command...
   echo "$n exit=$rc"
 }
 run compile_all tools/godot/gd.sh tests/compile_all.gd
-for t in prngtest chat_test lapdelta_test replay_test time_trial_test settings_test setup_codes_test progression_test signin_test audiotest devices_test hud_layout_test conntest menu_test audit_test; do
+for t in prngtest chat_test lapdelta_test replay_test time_trial_test settings_test setup_codes_test progression_test signin_test audiotest devices_test hud_layout_test conntest menu_test audit_test cup_prize_test error_text_test mobile_paint_test phone_settings_test paint_wheels_test car_entries_test career_pay_test; do
   run $t tools/godot/gd.sh tests/$t.gd
 done
+# (the audit, A-TEST-6: headless tests that passed but were not run; touch_scroll_test is not here: its flick
+# numbers follow the frame timing)
 run roomtest "$G" --headless --path godot --fixed-fps 120 -s tests/roomtest.gd
-for i in 0 1 2 3 4 5 6 7; do run tracktest_$i "$G" --headless --path godot --fixed-fps 120 -s tests/tracktest.gd -- $i; done
+# every layout of the index (a fixed 0..7 left the newest circuit, Valle Serena, unchecked: the audit, A-TEST-3)
+LAYOUTS=$(python3 -I -c "import json;d=json.load(open('godot/data/tracks.json'));print(' '.join(str(i) for i in range(len(d['tracks']))))")
+for i in $LAYOUTS; do run tracktest_$i "$G" --headless --path godot --fixed-fps 120 -s tests/tracktest.gd -- $i; done
 for c in $(python3 -I -c "import json;d=json.load(open('godot/data/cars.json'));print(' '.join(c['id'] for c in (d['cars'] if isinstance(d,dict) else d) if c.get('role')!='safety'))"); do
   run simtest_$c "$G" --headless --path godot --fixed-fps 120 -s tests/simtest.gd -- $c
 done
@@ -38,6 +42,6 @@ for p in $(ps -eo pid,args | grep -E "[w]rangler dev --port 8799|[w]orkerd" | aw
 wait $WP 2>/dev/null; rm -rf "$WR"
 # the AI laps: every layout at 120 Hz and at the phone's 60 Hz, 4 at a time
 jobs_=()
-for hz in 120 60; do for i in 0 1 2 3 4 5 6 7; do jobs_+=("$hz $i"); done; done
+for hz in 120 60; do for i in $LAYOUTS; do jobs_+=("$hz $i"); done; done
 printf '%s\n' "${jobs_[@]}" | xargs -P 4 -L 1 bash -c 'hz=$0; i=$1; t0=$(date +%s); HZ=$hz '"$G"' --headless --path godot --fixed-fps $hz -s tests/ailap.gd -- $i > '"$OUT"'/ailap_${hz}_$i.txt 2>&1; echo "exit=$? seconds=$(( $(date +%s) - t0 ))" >> '"$OUT"'/ailap_${hz}_$i.txt; echo "ailap_${hz}_$i done"'
 echo ALL DONE

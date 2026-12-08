@@ -1,0 +1,13 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+[boot] settings
+[boot] settings loaded
+[boot] packs
+ok   a race that completes nothing: no cup prize ({ "trophies": 1, "gained": 1, "credits": 1500, "cup": "rookie_cup", "race": 1 })
+ok   the last race with a trophy: the completion credits ({ "trophies": 1, "gained": 1, "credits": 1500, "cup": "rookie_cup", "race": 2, &"cupDone": 8000 })
+ok   the completion prize recorded, the all-stars one not
+ok   the completion prize is given once
+ok   three stars in every race: the blueprints ({ "trophies": 3, "gained": 2, "credits": 3000, "cup": "rookie_cup", "race": 2, &"cupFull": ["bmw_m4_gt3_vecarz", 10, true] })
+ok   the Rookie Cup's stars can pay 13,500 credits
+0 failures
+exit=0 seconds=7

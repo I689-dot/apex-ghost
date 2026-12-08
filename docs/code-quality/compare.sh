@@ -2,11 +2,12 @@
 # Compares a run of baseline.sh with docs/code-quality/baseline: compare.sh <run dir>. Prints the tests whose
 # deterministic output differs (timings, random ids and exit-time leak counts left out, and audiotest's bus count,
 # which depends on when the engine voices' buses are freed under load; menu_test's lines sorted, as it prints some
-# asynchronously) and PASS or FAIL.
+# asynchronously; conntest's count of the live server's public rooms, which is anyone's: the audit, A-TEST-5) and
+# PASS or FAIL.
 set -u
 B="$(cd "$(dirname "$0")" && pwd)/baseline"
 RUN="$1"
-DROP='audio ok, buses:| ms\b|[0-9]+ ?ms|fps|Godot Engine|^\s*$|ObjectDB instances|RID allocations|RIDs of type|resources still in use|welcome:|state=open|carLock|invite code|gets a number|^\s+at: '
+DROP='audio ok, buses:| ms\b|[0-9]+ ?ms|fps|Godot Engine|^\s*$|ObjectDB instances|RID allocations|RIDs of type|resources still in use|welcome:|state=open|carLock|invite code|gets a number|^\s+at: |live server public rooms'
 fail=0
 for f in "$B"/*.txt; do
   n=$(basename "$f")
