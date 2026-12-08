@@ -1052,7 +1052,10 @@ func handle_keys(server_now: float) -> void:
 		_replay_keys()
 		return
 	if kb.tapped("pause"):
-		toggle_pause()
+		# a modal over the pause menu (its settings) closes first: Esc and the pad's B closed the pause behind it and the
+		# race went on under the modal (the audit, A-APP-1)
+		if not (cb.has("close_modal") and cb.close_modal.call()):
+			toggle_pause()
 	if paused:
 		return
 	if kb.tapped("replay") and replay.size() >= 40:

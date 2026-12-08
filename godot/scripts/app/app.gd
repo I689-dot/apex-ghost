@@ -611,12 +611,12 @@ func start_loading(race: Dictionary, start_at: Variant) -> void:
 		return
 	if screen == "loading" and pending_race.get("raceId") == race.raceId:
 		return
-	# a phone's modal left from the last session (its rewards, when the briefing's time ran out first): not over the race
-	# (freed, not closed: closing the rewards can show an ad; they are paid already)
-	if MobileRaceSetup.wanted(self):
-		for c in overlay_layer.get_children():
-			if c.has_meta("modal"):
-				c.queue_free()
+	# a modal left open (a phone's rewards when the briefing's time ran out first; the settings or an invite opened in
+	# the lobby): not over the race (freed, not closed: closing the rewards can show an ad; they are paid already).
+	# Every layout: a computer's lobby modal stayed over the race being driven (the audit, A-APP-1)
+	for c in overlay_layer.get_children():
+		if c.has_meta("modal"):
+			c.queue_free()
 	screen = "loading"
 	pending_race = race
 	pending_start_at = start_at
@@ -665,6 +665,7 @@ func start_loading(race: Dictionary, start_at: Variant) -> void:
 	var s := RaceSession.new(race, room, me, cars, conn, {
 		"on_countdown_text": func(text: String, sub: String = "") -> void: set_countdown(text, sub),
 		"on_pause_toggle": func(open: bool) -> void: set_pause(open),
+		"close_modal": func() -> bool: return top_modal() != null and go_back(),
 		"on_replay_toggle": func(open: bool) -> void: set_replay(open),
 		"on_results": func(m: Dictionary) -> void: show_results(m),
 		"on_fatal": func(msg: String) -> void: show_menu(msg),
@@ -959,6 +960,9 @@ func _notification(what: int) -> void:
 			if screen == "race" and session != null and session.chat != null and session.chat.is_open:
 				# the chat line first (it took the car's input while open)
 				session.chat.close()
+			elif screen == "race" and session != null and top_modal() != null and go_back():
+				# a modal over the pause menu first (the audit, A-APP-1)
+				pass
 			elif screen == "race" and session != null:
 				session.toggle_pause()
 			elif screen == "menu" and top_modal() == null:

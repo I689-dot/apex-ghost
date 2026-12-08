@@ -93,7 +93,8 @@ class LocalBot:
 	var pit_sent := false
 
 ## Callbacks the app supplies: on_countdown_text(text, sub), on_pause_toggle(open), on_replay_toggle(open),
-## on_results(msg), on_fatal(message), audio() (the GameAudio).
+## on_results(msg), on_fatal(message), audio() (the GameAudio), close_modal() (closes the app's top modal: true when
+## there was one).
 var cb: Dictionary = {}
 var conn: Connection
 var race: Dictionary
