@@ -261,6 +261,9 @@ static func friends_panel(app: App, join: Callable, watch: Callable) -> Control:
 	var add := func() -> void:
 		err.text = ""
 		var r: Dictionary = await Account.add_friend(input.text)
+		# (the panel closed or its tab changed meanwhile: a script error on its freed controls: the audit, A-APP-11)
+		if not is_instance_valid(input) or not is_instance_valid(err):
+			return
 		if r.ok:
 			input.text = ""
 			_self.refresh.call()
@@ -446,6 +449,9 @@ static func profile_modal(app: App, on_done: Callable) -> void:
 			err.text = I18n.t("The code is three letters.")
 			return
 		var r: Dictionary = await Account.save_profile({"country": country_value(country, opts), "num": n, "abbr": a, "colour": "#" + colour.color.to_html(false)})
+		# (closed meanwhile, as above)
+		if not is_instance_valid(err):
+			return
 		if r.ok:
 			close.call()
 		else:
