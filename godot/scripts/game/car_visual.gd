@@ -483,6 +483,8 @@ func _prepare_materials(root: Node, cache: Dictionary) -> void:
 			mi.set_surface_override_material(s, swapped)
 
 func _setup_material(sm: StandardMaterial3D) -> void:
+	# (a lamp material added: set_lights writes them all again)
+	_lights_key = Vector4(-1, -1, -1, -1)
 	var nm := sm.resource_name
 	if nm.begins_with("LIGHT_HEAD_"):
 		_setup_head(sm, nm)
@@ -618,6 +620,7 @@ func _make_light_pool() -> void:
 	_pool.material_override = m
 	_pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_pool.visible = false
+	_lights_key = Vector4(-1, -1, -1, -1)
 	add_child(_pool)
 
 ## The soft dark patch on the ground under the car (the sky's light shut out by the floor, which the sun's shadow alone
@@ -701,6 +704,7 @@ const HEAD_BEAM := 12.0
 
 ## Real spot lights for the local car (shadows optional).
 func add_headlights(shadows: bool) -> void:
+	_lights_key = Vector4(-1, -1, -1, -1)
 	var z := float(entry.dims.length) / 2.0 - 0.3
 	for x: float in [0.6, -0.6]:
 		var l := SpotLight3D.new()
@@ -736,24 +740,33 @@ func set_pose(steer: float, rot_f: float, rot_r: float, susp: Array) -> void:
 ## Tests: the lights held as given ("brake", "tail" for lit rear lamps without braking, "off"); "" plays normally.
 static var test_lights := ""
 
+## What the lamps show now (tail glow, headlights, own lamps seen, the light pool's alpha): set_lights writes only a change.
+var _lights_key := Vector4(-1, -1, -1, -1)
+
 func set_lights(brake: bool, headlights_on: bool, night: float) -> void:
 	if test_lights != "":
 		brake = test_lights == "brake"
 		headlights_on = test_lights == "tail"
 	brake_on = brake
 	var tail := (TAIL_ON if headlights_on or night > 0.3 else 0.0) + (BRAKE_ADD if brake else 0.0)
-	for t: Array in _tail_mats:
-		(t[0] as StandardMaterial3D).emission_energy_multiplier = tail * float(t[1])
 	# your own lamps seen from the seat do not glow (the driver never sees them: lit, through the bloom, they were
 	# white smears along the wings at night, the user 2026-11-18); their beams light the road all the same
 	var lamps_seen: bool = not (local and _inside == true)
+	var pool_a := 0.55 * minf(1.0, night + 0.3) if headlights_on else 0.0
+	# nothing changed: no material written (every lamp of every car was rewritten each frame: the audit, A-PERF-7)
+	var key := Vector4(tail, 1.0 if headlights_on else 0.0, 1.0 if lamps_seen else 0.0, pool_a)
+	if key == _lights_key:
+		return
+	_lights_key = key
+	for t: Array in _tail_mats:
+		(t[0] as StandardMaterial3D).emission_energy_multiplier = tail * float(t[1])
 	for h: Array in _head_mats:
 		(h[0] as StandardMaterial3D).emission_energy_multiplier = float(h[2] if headlights_on and lamps_seen else (h[1] if lamps_seen else 0.0))
 	for l: SpotLight3D in headlights:
 		l.light_energy = HEAD_BEAM if headlights_on else 0.0
 	if _pool != null:
 		_pool.visible = headlights_on
-		(_pool.material_override as StandardMaterial3D).albedo_color = Color(1, 1, 1, 0.55 * minf(1.0, night + 0.3) if headlights_on else 0.0)
+		(_pool.material_override as StandardMaterial3D).albedo_color = Color(1, 1, 1, pool_a)
 
 ## Glass seen from inside the cockpit is dark (sun strips and lettering are printed on the outside of the texture), and
 ## clear: at most COCKPIT_GLASS_A opaque from the seat (a windscreen lets 85-90 % through; some models' glass is half
