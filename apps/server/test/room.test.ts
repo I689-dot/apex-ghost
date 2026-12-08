@@ -589,6 +589,52 @@ describe('race rules', () => {
   });
 });
 
+describe('contact rule: bumps between cars apart', () => {
+  it('a bump between cars the server has 60 m apart is not relayed (the audit, A-NET-4)', () => {
+    const { room, join, send, advance } = makeRoom();
+    const a = join('Ana');
+    const b = join('Ben');
+    send(a.conn, { t: 'setRules', rules: { contact: true } });
+    for (const [p, car] of [
+      [a, 'car_a'],
+      [b, 'car_b'],
+    ] as const) {
+      send(p.conn, { t: 'selectCar', carId: car });
+      send(p.conn, { t: 'ready', ready: true });
+    }
+    send(a.conn, { t: 'start' });
+    send(a.conn, { t: 'loaded', raceId: room.raceId });
+    send(b.conn, { t: 'loaded', raceId: room.raceId });
+    advance((room.startAt as number) - 1_000_000 + 1000);
+    room.tick();
+    const tr = room.tracker!;
+    const hit = { ix: 800, iy: 0, iz: -300, ty: 120 };
+    const t = room.startAt as number;
+    tr.ingest(a.id, t + 100, 0, 0, 0, false);
+    tr.ingest(b.id, t + 100, 60, 0, 0, false);
+    send(b.conn, { t: 'bump', to: a.id, ...hit });
+    expect(a.conn.last('bump')).toBeUndefined();
+    // side by side: relayed
+    tr.ingest(b.id, t + 200, 3, 0, 0, false);
+    send(b.conn, { t: 'bump', to: a.id, ...hit });
+    expect(a.conn.last('bump')).toMatchObject({ from: b.id, to: a.id });
+  });
+});
+
+describe('setLivery', () => {
+  it('a valid paint reaches the room for everyone; a malformed one is refused (the audit, A-NET-7)', () => {
+    const { room, join, send } = makeRoom();
+    const a = join('Ana');
+    const b = join('Ben');
+    const lv = { base: '#112233', accent: '#ffd60a', numberColor: '#ffffff', rims: '#1c1c1e', calipers: '#c8102e', finish: 'gloss', design: 'stripes', aero: 'carbon', number: 7, showNumber: true };
+    send(a.conn, { t: 'setLivery', livery: lv } as never);
+    expect(b.conn.last('room')?.room.players.find((p) => p.id === a.id)?.livery).toEqual(lv);
+    expect(a.conn.last('error')).toBeUndefined();
+    send(a.conn, { t: 'setLivery', livery: { ...lv, base: 'red' } } as never);
+    expect(room.players.get(a.id)?.livery?.base).toBe('#112233');
+  });
+});
+
 describe('online Safety Rating', () => {
   it('counts a contact only when the server has the two cars together, once in its window', () => {
     const { room, join, send, advance } = makeRoom();

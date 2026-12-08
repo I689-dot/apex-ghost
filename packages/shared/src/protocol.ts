@@ -28,6 +28,42 @@ export interface PlayerInfo {
   /** Driver profile shown on the timing screens: country (ISO alpha-2) and car number. */
   country?: string | null;
   num?: number | null;
+  /** The driver's paint (setLivery), for everyone's view of the car; absent: one made from the id and number. */
+  livery?: Livery | null;
+}
+
+/** A car's paint as the Godot app sends it (its Protocol.clean_livery is the same check). */
+export interface Livery {
+  base: string;
+  accent: string;
+  numberColor: string;
+  rims: string;
+  calipers: string;
+  finish: 'gloss' | 'metallic' | 'matte' | 'pearl';
+  design: 'plain' | 'stripes' | 'twotone' | 'fade' | 'side' | 'hoop' | 'center' | 'chevron' | 'pinstripe' | 'split';
+  aero: 'carbon' | 'body' | 'accent';
+  number: number;
+  showNumber: boolean;
+}
+
+const LIVERY_FINISH = ['gloss', 'metallic', 'matte', 'pearl'] as const;
+const LIVERY_DESIGN = ['plain', 'stripes', 'twotone', 'fade', 'side', 'hoop', 'center', 'chevron', 'pinstripe', 'split'] as const;
+const LIVERY_AERO = ['carbon', 'body', 'accent'] as const;
+
+/** A livery from the network, or null when anything in it is wrong (unknown keys are dropped). */
+export function cleanLivery(v: unknown): Livery | null {
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) return null;
+  const o = v as Record<string, unknown>;
+  const hex = (x: unknown): x is string => typeof x === 'string' && /^#[0-9a-fA-F]{6}$/.test(x);
+  if (!hex(o.base) || !hex(o.accent) || !hex(o.numberColor) || !hex(o.rims) || !hex(o.calipers)) return null;
+  const finish = LIVERY_FINISH.find((f) => f === o.finish);
+  const design = LIVERY_DESIGN.find((d) => d === o.design);
+  // (older clients send no aero: carbon)
+  const aero = LIVERY_AERO.find((a) => a === (o.aero ?? 'carbon'));
+  if (!finish || !design || !aero) return null;
+  if (typeof o.number !== 'number' || !Number.isInteger(o.number) || o.number < 0 || o.number > 99) return null;
+  if (typeof o.showNumber !== 'boolean') return null;
+  return { base: o.base, accent: o.accent, numberColor: o.numberColor, rims: o.rims, calipers: o.calipers, finish, design, aero, number: o.number, showNumber: o.showNumber };
 }
 
 export type TyreChoice = 'soft' | 'medium' | 'hard' | 'wet';
@@ -209,6 +245,8 @@ export type ClientMsg =
   /** Host: track, weather, time, changes; reroll = new forecast. */
   | { t: 'setConditions'; trackId?: string; weather?: WeatherChoice; time?: TimeChoice; changes?: ChangeChoice; reroll?: boolean }
   | { t: 'setTyre'; tyre: TyreChoice }
+  /** The driver's paint (the Godot app; the web game sends none). */
+  | { t: 'setLivery'; livery: Livery }
   /** Host: the session rules (only the ones given change). */
   | { t: 'setRules'; rules: Partial<RaceRules> }
   /** Pit lane: in (true) and back out (false). `id`: a bot of the host's. */
@@ -386,6 +424,10 @@ export function parseClientMsg(raw: string): ClientMsg | null {
         out.botLevel = lv;
       }
       return { t: 'setRules', rules: out };
+    }
+    case 'setLivery': {
+      const lv = cleanLivery(v.livery);
+      return lv ? { t: 'setLivery', livery: lv } : null;
     }
     case 'setTyre':
       return v.tyre === 'soft' || v.tyre === 'medium' || v.tyre === 'hard' || v.tyre === 'wet' ? { t: 'setTyre', tyre: v.tyre } : null;

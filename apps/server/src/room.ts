@@ -51,6 +51,7 @@ import {
   type RaceEvent,
   type RoomSummary,
   type RaceRules,
+  type Livery,
 } from '@apex/shared';
 
 export interface Conn {
@@ -112,6 +113,8 @@ export interface PersistedPlayer {
   /** Driver profile (cosmetic, as the nickname): country and car number. */
   country?: string;
   num?: number;
+  /** The driver's paint (setLivery: the Godot app). */
+  livery?: Livery;
 }
 
 export interface PersistedRoom {
@@ -178,6 +181,9 @@ const BOT_DRIVERS: [string, string][] = [
 ];
 
 import { CONTACT_NEAR_M, CONTACT_WINDOW_MS, INCIDENT_POINTS } from './economy';
+/** A bump is relayed only between cars this close (m) by their last states: two cars touching, with ~0.2 s of
+ * state lag between them at racing speed (~12 m apart in the worst case, with margin). */
+const BUMP_NEAR_M = 15;
 
 export class RoomCore {
   code = '';
@@ -281,7 +287,7 @@ export class RoomCore {
       isPublic: this.isPublic,
       conditions: this.conditions,
       rules: this.rules,
-      players: [...this.players.values()].map(({ id, nick, session, carId, ready, joinedAt, waiting, bot, tyre, account }) => ({
+      players: [...this.players.values()].map(({ id, nick, session, carId, ready, joinedAt, waiting, bot, tyre, account, livery }) => ({
         id,
         nick,
         session,
@@ -292,6 +298,7 @@ export class RoomCore {
         bot,
         tyre,
         ...(account ? { account } : {}),
+        ...(livery ? { livery } : {}),
       })),
     });
   }
@@ -320,6 +327,7 @@ export class RoomCore {
         briefed: !!p.briefed,
         country: p.country ?? null,
         num: p.num ?? null,
+        ...(p.livery ? { livery: p.livery } : {}),
       }));
     return {
       code: this.code,
@@ -576,6 +584,15 @@ export class RoomCore {
         this.broadcastRoom();
         return;
       }
+      case 'setLivery':
+        // the paint, for the others' view of the car (the Godot app sends it from the lobby; F3.1 of 2026-11, the
+        // audit's A-NET-7: it was refused as a bad message)
+        // (not persisted on its own: cosmetic, it is saved with the room's next change; a storage write per paint
+        // change would cost the quota)
+        if (JSON.stringify(p.livery) === JSON.stringify(msg.livery)) return;
+        p.livery = msg.livery;
+        this.broadcastRoom();
+        return;
       case 'setTyre':
         if (this.phase !== 'lobby' && this.phase !== 'briefing' && !p.waiting) return;
         p.tyre = msg.tyre;
@@ -660,6 +677,12 @@ export class RoomCore {
           p.bumps = 0;
         }
         if ((p.bumps = (p.bumps ?? 0) + 1) > 30) return;
+        // not between cars known to be apart (their last states, as countContact reads them): a modified client could
+        // throw any car on the track with 30 bumps a second (the audit, A-NET-4). (A car that has sent no state yet,
+        // on the grid, is not known to be apart.)
+        const pa = this.tracker?.players.get(from.id);
+        const pb = this.tracker?.players.get(to.id);
+        if (pa?.hasPos && pb?.hasPos && Math.hypot(pa.lx - pb.lx, pa.lz - pb.lz) > BUMP_NEAR_M) return;
         this.countContact(from.id, to.id, now);
         const dest = to.bot ? this.players.get(this.hostId ?? '') : to;
         if (!dest || dest.id === p.id) return;
