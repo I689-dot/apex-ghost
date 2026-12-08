@@ -264,6 +264,9 @@ func send(m: Dictionary) -> void:
 
 ## Raced offline this session (the sign-in screen's way in when the server cannot be reached): solo only.
 var offline := false
+## The championship round this room was started for (Championship.begin_round), "" for any other race: only its
+## race is scored for the championship.
+var champ_round := ""
 
 ## Where the game opens: the sign-in screen, or the menu once signed in (also when playing offline, when the server
 ## keeps no accounts, in tests and in the automated runs).
@@ -339,6 +342,7 @@ func join_code(code: String, nick: String, spectate: bool = false) -> String:
 
 func join(code: String, nick: String, spectate: bool = false) -> String:
 	spectating = spectate
+	champ_round = ""
 	conn = Connection.new().setup(code, nick, spectate)
 	add_child(conn)
 	conn.message.connect(_on_message)

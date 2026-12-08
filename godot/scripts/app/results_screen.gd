@@ -184,13 +184,15 @@ static func build(app: App, m: Dictionary, gain: Variant) -> Control:
 	var champ_track: Variant = app.room.get("conditions", {}).get("trackId")
 	var next_button: Control = null
 	var my_nick: String = app.my_info().get("nick", Settings.data.nickname)
-	if race and champ != null and app.conn != null and LocalRoom.is_local_code(app.conn.code) and champ_track != null and (champ.rounds[champ.done] == champ_track if champ.done < champ.rounds.size() else false or champ.lastScored == "%s-%d" % [app.conn.code, m.raceId]):
+	var champ_key := Championship.race_key(champ, int(m.raceId)) if champ != null else ""
+	# the round the app started (App.champ_round), on its circuit; or already scored (the screen built again)
+	if race and champ != null and app.champ_round != "" and app.champ_round == str(champ.get("roundId", "")) and champ_track != null and (champ.lastScored == champ_key or (champ.done < champ.rounds.size() and champ.rounds[champ.done] == champ_track)):
 		var fastest_nick: Variant = null
 		if m.get("fastestLap") != null:
 			for r: Dictionary in m.rows:
 				if r.id == m.fastestLap.id:
 					fastest_nick = r.nick
-		Championship.score_race(champ, "%s-%d" % [app.conn.code, m.raceId], m.rows.map(func(r: Dictionary) -> Dictionary: return {"nick": r.nick, "carId": r.carId, "classified": _classified(r, true)}), fastest_nick)
+		Championship.score_race(champ, champ_key, m.rows.map(func(r: Dictionary) -> Dictionary: return {"nick": r.nick, "carId": r.carId, "classified": _classified(r, true)}), fastest_nick)
 		var over: bool = champ.done >= champ.rounds.size()
 		Championship.save(null if over else champ)
 		var table := Championship.standings(champ)

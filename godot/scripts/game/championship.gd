@@ -8,9 +8,24 @@ extends RefCounted
 const CHAMP_POINTS := [25, 18, 15, 12, 10, 8, 6, 4, 2, 1]
 const SAVE_PATH := "user://championship.json"
 
+## The saved championship, or null. Its counts come back from JSON as floats: made ints here, once (they were shown
+## as "round 2.0" and "43.0" points: the audit, A-SAVE-3).
 static func load_saved() -> Variant:
 	var c := JsonFile.read(SAVE_PATH)
-	return null if c.is_empty() else c
+	return null if c.is_empty() else with_ints(c)
+
+## A championship read from JSON with its counts as ints again (done, laps, minutes, bots, each driver's points, wins
+## and podiums).
+static func with_ints(c: Dictionary) -> Dictionary:
+	for k: String in ["done", "raceLaps", "qualiMinutes", "bots"]:
+		if c.has(k):
+			c[k] = int(c[k])
+	for d: Variant in (c.get("drivers", {}) as Dictionary).values():
+		if d is Dictionary:
+			for k: String in ["points", "wins", "podiums"]:
+				if (d as Dictionary).has(k):
+					d[k] = int(d[k])
+	return c
 
 ## Save, or delete the saved championship with null.
 static func save(c: Variant) -> void:
@@ -21,6 +36,18 @@ static func save(c: Variant) -> void:
 
 static func create(rounds: Array, race_laps: int, quali_minutes: int, bots: int) -> Dictionary:
 	return {"rounds": rounds, "done": 0, "raceLaps": race_laps, "qualiMinutes": quali_minutes, "bots": bots, "drivers": {}, "lastScored": ""}
+
+## Starts the next round: its own id (the caller saves it), for the results to know the race is this round's (App.champ_round)
+## and to score it once (race_key). (Until 2026-12-08 the key was the room's code and race id, the same "SOLO1-2"
+## every round, as each round is a new offline room: from round 2 nothing was scored and the championship could not
+## go on; and any offline race on the next round's circuit counted as the round: the audit, A-SESS-1 and -2.)
+static func begin_round(c: Dictionary) -> String:
+	c.roundId = "%d-%d" % [int(c.done) + 1, int(Time.get_unix_time_from_system() * 1000.0)]
+	return c.roundId
+
+## The key a race of the current round is scored under (score_race scores a key once).
+static func race_key(c: Dictionary, race_id: int) -> String:
+	return "%s-%d" % [str(c.get("roundId", "")), race_id]
 
 ## Scores a race: order = classification [{nick, carId, classified}], fastest = the fastest lap's nick (or null).
 static func score_race(c: Dictionary, race_key: String, order: Array, fastest: Variant) -> void:

@@ -86,6 +86,8 @@ static func start_round(app: App, c: Dictionary, nick: String) -> void:
 	if err != "":
 		app.show_menu(err)
 		return
+	app.champ_round = Championship.begin_round(c)
+	Championship.save(c)
 	app.send({"t": "setConditions", "trackId": c.rounds[c.done]})
 	app.send({"t": "setPractice", "minutes": 0})
 	app.send({"t": "setSession", "minutes": c.qualiMinutes})
