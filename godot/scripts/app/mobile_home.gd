@@ -543,8 +543,10 @@ static func race_rewards(app: App, prog: Dictionary, ev: Dictionary, gain: Varia
 		cc.add_child(amt)
 		crow.add_child(cc)
 		var watch := MobileUI.buy_button(I18n.t("Watch ad"), "", "", func() -> void:
-			m.root.queue_free()
 			MobileAds.rewarded(app, I18n.t("{n} more credits", {"n": StoreScreen.fmt(credits)}), func(ok: bool) -> void:
+				# closed as the other buttons close it (close_all): the rival's and the cup's cards follow (freeing it
+				# here skipped them: the audit, A-APP-9); no interstitial after an ad
+				close_all.call(true)
 				if ok:
 					Progression.add_credits(credits)
 					MobileUI.reward_popup(app, I18n.t("Credits doubled"), [I18n.t("{n} credits", {"n": StoreScreen.fmt(credits)})])))
