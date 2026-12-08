@@ -335,10 +335,15 @@ static func pass_claimable(tier: int, premium: bool) -> bool:
 	var d := data()
 	if tier > pass_tier() or (premium and not bool(d.passPremium)):
 		return false
-	return not (d.passClaimed["premium" if premium else "free"] as Array).has(tier)
+	return not pass_claimed(tier, premium)
 
+## The claimed tiers come back from the save as JSON numbers (floats): Array.has(int) never found them, and every
+## claimed tier could be claimed again after a restart (the audit, A-ECON-1). Compared as ints.
 static func pass_claimed(tier: int, premium: bool) -> bool:
-	return (data().passClaimed["premium" if premium else "free"] as Array).has(tier)
+	for t: Variant in data().passClaimed["premium" if premium else "free"] as Array:
+		if int(t) == tier:
+			return true
+	return false
 
 ## Claim a tier's reward; returns it ([kind, amount]) or [] when not claimable.
 static func claim_pass(tier: int, premium: bool) -> Array:
