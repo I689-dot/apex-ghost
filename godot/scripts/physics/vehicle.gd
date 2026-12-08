@@ -68,6 +68,8 @@ var _walls_on := true
 var _pre_vel := Vector3.ZERO
 var _pre_ang := Vector3.ZERO
 var _last_good := Transform3D.IDENTITY
+## Faster than this (m/s) is a solver blow-up, not driving (the tracker rejects 115 m/s as implausible).
+const BLOWUP_MS := 200.0
 var _shape: CollisionShape3D
 var _material := PhysicsMaterial.new()
 ## The setup's alignment, differential, ducts and engine map (apply_setup): static camber (deg, front / rear), toe
@@ -392,13 +394,31 @@ func step(dt: float, c: Controls) -> void:
 ## The main thread's first part: the body's state, the wheels' ground rays. False when the safety net moved the car
 ## (no compute or apply this step).
 func step_gather() -> bool:
-	# safety net: a solver blow-up must never lose the car
+	# safety net: a solver blow-up must never lose the car. A non-finite or absurd velocity or orientation counts as
+	# one too, and what it left non-finite in the wheels is put right: the position alone was checked, and one bad
+	# step left the tyres' and brakes' temperatures, the wear and the wheel speeds NaN for the rest of the session (the
+	# car stuck at 2 m/s: the audit, A-PHYS-1)
 	var gt := global_transform
-	if not (is_finite(gt.origin.x) and is_finite(gt.origin.y) and is_finite(gt.origin.z)):
+	var lv := linear_velocity
+	if not (gt.origin.is_finite() and gt.basis.is_finite() and lv.is_finite() and angular_velocity.is_finite() and lv.length_squared() < BLOWUP_MS * BLOWUP_MS):
 		var g := _last_good
 		_teleport(Transform3D(g.basis, g.origin + Vector3(0, 0.3, 0)), Vector3.ZERO, Vector3.ZERO)
 		for w in wheels:
 			w.omega = 0.0
+			if not is_finite(w.temp):
+				w.temp = track_c
+			if not is_finite(w.brake_temp):
+				w.brake_temp = ambient_c
+			if not is_finite(w.wear):
+				w.wear = 0.0
+			if not (is_finite(w.alpha_relax) and is_finite(w.slip_ratio) and is_finite(w.slip_angle)):
+				w.alpha_relax = 0.0
+				w.slip_ratio = 0.0
+				w.slip_angle = 0.0
+		if not is_finite(drivetrain.rpm):
+			drivetrain.rpm = float(specs.idleRpm)
+		if not is_finite(_tc_cut):
+			_tc_cut = 0.0
 		return false
 	_last_good = gt
 	_g_tf = gt

@@ -578,6 +578,9 @@ func update(dt: float, race_started: bool, weather_grip: float, checkpoint_s: fl
 		steer_angle = clampf(steer_angle, beta_f - lim, beta_f + lim)
 	var target := clampf(steer_angle / v.max_steer, -1.0, 1.0)
 	c.steer += (target - c.steer) * minf(1.0, dt * (12.0 + 24.0 * slide))
+	# (a NaN from a solver blow-up stayed in the steering for good: the audit, A-PHYS-1)
+	if not is_finite(c.steer):
+		c.steer = 0.0
 
 	# speed: the profile a little ahead; rebuilt when the track gets wetter or drier
 	if absf(weather_grip - _profile_grip) > 0.02:
