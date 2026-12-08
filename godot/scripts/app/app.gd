@@ -82,7 +82,7 @@ func _ready() -> void:
 	Account.changed.connect(func(_a: Variant) -> void: if screen == "menu": show_start())
 	show_start()
 	print("[boot] start screen")
-	var auto := OS.get_environment("APEX_AUTO")
+	var auto := dev_tour()
 	if auto == "intro" or (auto == "" and Settings.data.get("introCinematic", true)):
 		_play_intro()
 		print("[boot] intro")
@@ -264,6 +264,12 @@ func send(m: Dictionary) -> void:
 
 ## Raced offline this session (the sign-in screen's way in when the server cannot be reached): solo only.
 var offline := false
+
+## The dev tour asked for (APEX_AUTO: DevTours), in a debug build only: in a release one it skipped the sign-in and
+## let the AI drive whole races for their rewards (AUTODRIVE), as devAutodrive is kept to debug builds (the audit,
+## A-REL-1).
+static func dev_tour() -> String:
+	return OS.get_environment("APEX_AUTO") if OS.is_debug_build() else ""
 ## The championship round this room was started for (Championship.begin_round), "" for any other race: only its
 ## race is scored for the championship.
 var champ_round := ""
@@ -271,7 +277,7 @@ var champ_round := ""
 ## Where the game opens: the sign-in screen, or the menu once signed in (also when playing offline, when the server
 ## keeps no accounts, in tests and in the automated runs).
 func show_start() -> void:
-	if Account.account() != null or offline or Account.accounts_enabled() == false or Settings.testing or OS.get_environment("APEX_AUTO") != "":
+	if Account.account() != null or offline or Account.accounts_enabled() == false or Settings.testing or dev_tour() != "":
 		show_menu()
 		return
 	# the driver this device has (a guest, a Play Games player): back in without a word, unless it was signed out of
@@ -959,7 +965,7 @@ func _notification(what: int) -> void:
 		NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED:
 			AudioServer.set_bus_mute(0, true)
 			# a race you are driving waits in the pause menu (the web game pauses when the tab is hidden)
-			if screen == "race" and session != null and not spectating and pause_ui == null and OS.get_environment("APEX_AUTO") == "":
+			if screen == "race" and session != null and not spectating and pause_ui == null and dev_tour() == "":
 				session.toggle_pause(true)
 		NOTIFICATION_APPLICATION_FOCUS_IN, NOTIFICATION_APPLICATION_RESUMED:
 			AudioServer.set_bus_mute(0, false)
