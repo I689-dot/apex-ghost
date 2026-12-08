@@ -87,7 +87,9 @@ func _wait_welcome() -> Array:
 	# lambdas capture by value: the shared state lives in a Dictionary
 	var st := {"done": false, "result": {}}
 	var on_ok := func() -> void: if not st.done: st.done = true; st.result = {"ok": true}
-	var on_fail := func(c: int, m: String) -> void: if not st.done: st.done = true; st.result = {"ok": false, "code": c, "message": m}
+	# (the code is a String, as the signal's: an int here made Godot drop every call, and a failed join waited for ever:
+	# the audit, A-NET-1)
+	var on_fail := func(c: String, m: String) -> void: if not st.done: st.done = true; st.result = {"ok": false, "code": c, "message": m}
 	welcomed.connect(on_ok)
 	connect_failed.connect(on_fail)
 	while not st.done:
