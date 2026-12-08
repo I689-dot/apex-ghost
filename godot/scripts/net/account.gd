@@ -18,10 +18,13 @@ var _presence := {"state": "menu", "room": null, "trackId": null, "session": nul
 var _last_sent := ""
 var _timer: Timer = null
 var _accounts_on: Variant = null
-## Sign back in on its own with the device key (off after signing out: the sign-in screen offers it instead).
+## Sign back in on its own with the device key (off after signing out: the sign-in screen offers it instead). Signing
+## out is kept with the key ("signedOut"), so a restart does not sign back in without a word (the audit, A-APP-5).
 var auto_resume := true
 
 func _ready() -> void:
+	if bool(device().get("signedOut", false)):
+		auto_resume = false
 	var a := JsonFile.read(SAVE_PATH)
 	if not a.is_empty():
 		current = a
@@ -109,6 +112,8 @@ func resume() -> Dictionary:
 	var r := await api("account/resume", {"id": d.id, "key": d.key})
 	if r.ok:
 		d.nick = r.data.user.nick
+		d.signedOut = false
+		auto_resume = true
 		_save_device(d)
 		_save(r.data)
 	# a 401 is kept: the server answers it for any id or key it does not know (another server, a restore, a mistake),
@@ -216,6 +221,10 @@ func delete_account(pw: String = "") -> Dictionary:
 ## Signs out here (the device key stays: the sign-in screen offers "Continue as …").
 func logout() -> void:
 	auto_resume = false
+	var d := device()
+	if not d.is_empty():
+		d.signedOut = true
+		_save_device(d)
 	if current != null:
 		await api("account/logout", {})
 	_save(null)

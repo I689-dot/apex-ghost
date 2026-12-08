@@ -291,6 +291,11 @@ func show_start() -> void:
 
 func show_sign_in() -> void:
 	screen = "signin"
+	# as show_menu: signing out from a race's settings left the pause menu over the sign-in screen and the display kept
+	# on (the audit, A-APP-6)
+	DisplayServer.screen_set_keep_on(false)
+	set_pause(false)
+	set_countdown("", "")
 	teardown_connection()
 	set_backdrop("hero")
 	set_ui(SocialUI.sign_in_screen(self, func() -> void: show_menu(), func() -> void: offline = true; show_menu()))
