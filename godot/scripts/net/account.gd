@@ -111,8 +111,9 @@ func resume() -> Dictionary:
 		d.nick = r.data.user.nick
 		_save_device(d)
 		_save(r.data)
-	elif r.status == 401:
-		_save_device({}) # the account is gone (deleted elsewhere)
+	# a 401 is kept: the server answers it for any id or key it does not know (another server, a restore, a mistake),
+	# not only for a deleted account, and forgetting the key lost a guest's account and its coins for good (the audit,
+	# A-SAVE-2). The sign-in screen follows; the next start tries again.
 	return r
 
 ## Google Play Games: the plugin's server auth code (PlayGames.auth_code) for the server to check with Google. Signed
