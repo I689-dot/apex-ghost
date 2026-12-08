@@ -7,6 +7,7 @@ var _replay_proxy := Node3D.new()
 
 var _replay_chase := ChaseCamera.new()
 
+## Each replayed car's [transform, visible] from before the replay, put back when it closes.
 var _replay_saved := {}
 
 var _replay_poses := PackedFloat32Array()
@@ -51,7 +52,9 @@ func open_replay() -> void:
 	for i in replay.ids.size():
 		var v := _replay_visual(i)
 		if v != null:
-			_replay_saved[v] = v.transform
+			# its place and whether it was shown: a car whose driver left was shown again after a replay (the
+			# audit, A-SESS-4)
+			_replay_saved[v] = [v.transform, v.visible]
 			# placed in world space while the replay runs: my car's model is a child of the live car, which rolls on
 			# under the physics between frames (the replayed car jittered with it)
 			v.top_level = true
@@ -73,7 +76,8 @@ func close_replay() -> void:
 	for v: Variant in _replay_saved:
 		if is_instance_valid(v):
 			v.top_level = false
-			v.transform = _replay_saved[v]
+			v.transform = _replay_saved[v][0]
+			v.visible = _replay_saved[v][1]
 	_replay_saved.clear()
 	if replay_cam != null:
 		replay_cam.queue_free()

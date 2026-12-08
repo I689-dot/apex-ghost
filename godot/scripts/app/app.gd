@@ -374,6 +374,9 @@ func teardown_connection() -> void:
 	room = {}
 	_filled = false
 	_alone_since = 0.0
+	# the replay's bar goes with its session (it called the freed session and covered the results' buttons: the
+	# audit, A-SESS-3)
+	set_replay(false)
 	if session != null:
 		session.dispose()
 		session.queue_free()
@@ -483,6 +486,7 @@ func show_lobby() -> void:
 		render_lobby()
 
 func _drop_session() -> void:
+	set_replay(false)
 	if session != null:
 		session.dispose()
 		session.queue_free()
