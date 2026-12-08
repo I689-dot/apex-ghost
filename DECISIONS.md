@@ -1394,6 +1394,29 @@ The user asked for the HUD of the deployed website (web commit 78f0aeb, 2026-11-
 - **The HUD scales to the window** on a computer: full size from 1600 x 900 up, smaller below (to 0.58), times the player's HUD size. A phone keeps its layout (the corners are the touch controls), with the dial in the bottom centre.
 - `tests/session_test.gd` `SHOW_HUD=1` draws the HUD as the app does.
 
+## Godot: audit (2026-12)
+
+`docs/prompts/godot-audit.md`, ledger in `docs/audit/findings.md` (every finding with its evidence and state). Measured
+outcomes of the fixes made (2026-12-08, 28 commits from c307458; check.sh PASS throughout, every physics / AI / timing
+number unchanged):
+- **Saves are atomic** (`JsonFile`: `.tmp`, `.bak`, rename): a save cut off mid-write read as `{}` (a new career, the
+  settings, the championship, the device key gone); now its previous contents.
+- **A race leaked 40 nodes, ~265 objects and ~3.5 MB** (the leak probe, 6 races): the replay's proxy and camera, the
+  HUD's one-platform widgets; now 0 orphans a race (computer and phone layout). What still grows is the car model
+  cache taking each grid's new cars (no bound: to measure on the phone).
+- **Money:** claimed pass tiers were claimable again after each restart (JSON floats against `Array.has(int)`); a race
+  alone paid a win and the prize money.
+- **Championship:** from round 2 nothing was scored (every round's key was `SOLO1-2`); any offline race on the next
+  round's circuit counted as the round. Each round has its own id now.
+- **Network:** a failed join waited for ever (a signal lambda typed `int` for a String code); requests had no timeout
+  (now 20 s); a 401 on resume forgot the device key (kept now).
+- **Physics:** one non-finite step (a solver blow-up) left the wheels' state NaN for the session; the safety net now
+  also checks velocity and orientation and puts the state right.
+- **Release:** the dev tours (`APEX_AUTO`, `AUTODRIVE`: AI-driven races for rewards) ran in release builds; debug only.
+- Left for the user (server deploys, the phone, behaviour choices): lap times from client stamps (43 s window), bumps
+  at any distance, the pit lap reported valid (server parity), remote car smoothing, the slipstream's frame-rate
+  dependence, the clock ping's rate (quota), tests running on the developer's own saves, attribution in the release.
+
 ## Godot: the HUD as the website's, again (2026-12-08)
 
 The user: "change the HUD for the same one the website has or looks like". The website's race HUD (a screenshot of the

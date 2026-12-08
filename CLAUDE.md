@@ -72,6 +72,13 @@ the code, the code is right"); the 2026-11 code-quality pass is `docs/prompts/co
 - `compile_all` with `--debug` stops in the debugger on a script error (it reads errors from a run without it).
 - `get_instance_id()` follows how many objects the engine made before: never seed behaviour from it (bots seed from
   their id: `AiDriver.set_seed`).
+- A node made for one platform only (a phone widget on a computer) and never added to the tree is not freed with its
+  owner: free it (Hud._free_unused). The leak probe (`tests/leak_probe.gd`, rendered) counts orphans race by race.
+- Saves are atomic through `JsonFile` (`.tmp`, `.bak`, rename): delete one with `JsonFile.remove` (a file deleted by
+  hand leaves its `.bak`). JSON numbers come back as floats: compare and show them as `int()` (pass tiers,
+  championship rounds were broken by it).
+- `JsonHttp` requests time out after 20 s; a signal's lambda must take the signal's argument types (an `int` for a
+  String code made Godot drop every call: a join that never returned).
 
 ## Where things are
 
