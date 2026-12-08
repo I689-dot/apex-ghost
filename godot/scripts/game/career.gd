@@ -158,9 +158,11 @@ static func add_session(s: Dictionary) -> Dictionary:
 		add.call("Finishing position", (s.field - s.position + 1) * 25.0)
 		if s.start > s.position:
 			add.call("Places gained", (s.start - s.position) * 30.0)
-		if s.position == 1:
+		# a win and a podium need someone to beat, as the pole does (a race alone paid them, and its prize money, every
+		# time: the audit, A-SESS-8)
+		if s.position == 1 and s.field > 1:
 			add.call("Win", 250.0)
-		elif s.position <= 3:
+		elif s.position <= 3 and s.field > 1:
 			add.call("Podium", 120.0)
 	if s.kind == "qualifying" and s.position == 1 and s.field > 1:
 		add.call("Pole position", 150.0)
@@ -173,7 +175,7 @@ static func add_session(s: Dictionary) -> Dictionary:
 	var pay := func(label: String, v: float) -> void:
 		if v > 0.0:
 			coin_lines.append([label, roundi(v * pow(diff, 3.0) / 10.0) * 10])
-	if s.kind == "race" and s.position > 0:
+	if s.kind == "race" and s.position > 0 and s.field > 1:
 		var share := maxf(0.1, 1.0 - (s.position - 1.0) / maxf(1.0, s.field))
 		pay.call("Prize money", (6000.0 + 2500.0 * minf(12.0, s.field)) * pow(share, 1.5))
 		if s.start > s.position:
@@ -205,9 +207,9 @@ static func add_session(s: Dictionary) -> Dictionary:
 	c.cleanLaps += s.cleanLaps
 	if s.kind == "race":
 		c.races += 1
-		if s.position == 1:
+		if s.position == 1 and s.field > 1:
 			c.wins += 1
-		if s.position > 0 and s.position <= 3:
+		if s.position > 0 and s.position <= 3 and s.field > 1:
 			c.podiums += 1
 	if s.kind == "qualifying" and s.position == 1 and s.field > 1:
 		c.poles += 1
