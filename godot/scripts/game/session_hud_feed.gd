@@ -89,7 +89,8 @@ func update_lap_delta(now_ms: float, ev: Array) -> void:
 			flash(text, 3200.0 if e.get("invalidated", false) or e.get("blackWhite", false) else 2200.0, "bad" if e.get("invalidated", false) or e.get("blackWhite", false) else "warn")
 			if e.get("warning", 0) != 0 or e.get("invalidated", false):
 				_chime("invalid")
-			if not e.get("contact", false) and (e.get("warning", 0) != 0 or e.get("invalidated", false) or e.get("blackWhite", false)):
+			# (a reset is counted where it is made, RaceSession._place_back: its deleted lap was a second count)
+			if not e.get("contact", false) and e.reason != "reset" and (e.get("warning", 0) != 0 or e.get("invalidated", false) or e.get("blackWhite", false)):
 				incident(1)
 		elif e.type == "penalty" and e.playerId == me:
 			var s := "%.0f" % (e.ms / 1000.0)
@@ -104,6 +105,10 @@ func update_lap_delta(now_ms: float, ev: Array) -> void:
 				text2 = I18n.t("Shortcut: +{s} s penalty", {"s": s})
 			flash(text2, 3200.0, "bad")
 			_chime("invalid")
+			# a time penalty is an incident, as the warning before it was (it added none: a race with cuts still paid
+			# the clean race bonus: the audit, A-SESS-6); a reset is counted where it is made
+			if e.reason != "reset":
+				incident(1)
 	if tr.passed < 0 or tr.laps == 0:
 		live_delta = null
 		return
