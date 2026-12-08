@@ -61,9 +61,23 @@ static var _redeemed := {}
 static var _live := {}
 static var _live_invite := {}
 static var _fetched_at := -1000000
+## The account the wallet and the invite above are of: another account's were shown (and its invite code shared)
+## after signing in as someone else within 20 s (the audit, A-APP-4).
+static var _live_for := ""
 
+## Signed in; and drops the cached wallet and invite when the account is not the one they were fetched for.
 static func signed_in() -> bool:
-	return Account.account() != null
+	var me := _me()
+	if me != _live_for:
+		_live = {}
+		_live_invite = {}
+		_live_for = me
+		_fetched_at = -1000000
+	return me != ""
+
+static func _me() -> String:
+	var a: Variant = Account.account()
+	return str((a.user as Dictionary).get("id", "")) if a != null and a.get("user") is Dictionary else ""
 
 ## The online licence ({licence, sr, srLast}) from the last wallet fetched; empty when not signed in or not fetched.
 static func online_licence() -> Dictionary:
@@ -85,11 +99,13 @@ static func refresh(rerender: Callable, force: bool = false) -> void:
 	if not signed_in() or (not force and Time.get_ticks_msec() - _fetched_at < 20000):
 		return
 	_fetched_at = Time.get_ticks_msec()
+	var me := _live_for
 	var w: Dictionary = await Account.wallet()
-	if w.ok:
+	# (an answer for an account signed out of meanwhile is dropped)
+	if w.ok and _me() == me:
 		_live = w.data
 	var i: Dictionary = await Account.invite()
-	if i.ok:
+	if i.ok and _me() == me:
 		_live_invite = i.data
 	if (w.ok or i.ok) and rerender.is_valid():
 		rerender.call()
