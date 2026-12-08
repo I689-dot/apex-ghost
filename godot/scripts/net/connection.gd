@@ -212,6 +212,16 @@ func _start_timers() -> void:
 	_ping_at = _now_ms()
 	_ka_at = _now_ms() + 20000.0
 
+## The app came back from the background: Android's monotonic clock (Time.get_ticks_msec) stops while the device
+## sleeps, so the server time estimate is behind by the sleep (the car's samples stamped in the past, the remote cars
+## drawn late, the countdown late) until the old samples age out, ~24 s at the slow rate. It starts again with a fresh
+## burst (the audit, A-NET-6).
+func resync() -> void:
+	_samples = []
+	if _ping_at >= 0.0:
+		_ping_burst = 0
+		_ping_at = _now_ms()
+
 func _stop_timers() -> void:
 	_ping_at = -1.0
 	_ka_at = -1.0

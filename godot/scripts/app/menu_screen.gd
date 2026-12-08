@@ -75,7 +75,7 @@ static func build(app: App, error: String = "") -> Control:
 		if n == "":
 			return
 		err.text = ""
-		app.set_ui(_busy())
+		app.set_ui(busy())
 		var res: String = await starter.call(n)
 		if res != "":
 			app.show_menu(res)
@@ -223,11 +223,12 @@ static func _probe(app: App, error: String) -> void:
 	if not on and app.screen == "menu":
 		app.show_menu(error)
 
-static func _busy() -> Control:
+## The logo over a word of what is going on (en: the text before I18n.t), while a request runs.
+static func busy(text: String = "Preparing…") -> Control:
 	var c := CenterContainer.new()
 	var col := UIW.vbox(10)
 	col.add_child(UIW.logo(40))
-	var l := UIKit.label(I18n.t("Preparing…").to_upper(), 22, UIKit.SOFT, true, 600)
+	var l := UIKit.label(I18n.t(text).to_upper(), 22, UIKit.SOFT, true, 600)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(l)
 	c.add_child(col)

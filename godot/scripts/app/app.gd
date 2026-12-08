@@ -283,7 +283,13 @@ func show_start() -> void:
 	# the driver this device has (a guest, a Play Games player): back in without a word, unless it was signed out of
 	if Account.auto_resume and not Account.device().is_empty():
 		screen = "signin"
+		# (a blank screen while it waited, up to the request's timeout: the audit, A-APP-5)
+		set_backdrop("hero")
+		set_ui(MenuScreen.busy("Signing in…"))
 		var r: Dictionary = await Account.resume()
+		# (left meanwhile: a race joined, the menu shown by another path)
+		if screen != "signin":
+			return
 		if r.ok:
 			show_menu()
 			return
@@ -880,10 +886,9 @@ func app_event_track(ev: Dictionary) -> String:
 ## The intro when the game opens (Settings › introCinematic; a tap or a key skips it): the logo over a short reel of
 ## the circuit and a car, then the menu (port of playIntro in main.ts).
 func _play_intro() -> void:
-	var intro_cars := ["ferrari_296_gt3_verstappen", "corvette_z06_gt3r", "mclaren_720s_gt3_inception_racing", "lamborghini_huracan_gt3_evo2", "2025_bmw_m4_gt3_evo_g82", "2024_porsche_992_gt3_r"]
-	var pool: Array = cars.cars.filter(func(c: Dictionary) -> bool: return intro_cars.has(c.id))
-	if pool.is_empty():
-		pool = cars.cars.filter(func(c: Dictionary) -> bool: return c.role != "safety")
+	# any of the grid's cars (a list of the web game's ids, 4 of 6 not in this game, left only two to show: the audit,
+	# A-HEALTH-1)
+	var pool: Array = cars.cars.filter(func(c: Dictionary) -> bool: return c.get("role", "") != "safety")
 	if pool.is_empty():
 		return
 	var entry: Dictionary = pool[randi() % pool.size()]
@@ -996,3 +1001,5 @@ func _notification(what: int) -> void:
 			AudioServer.set_bus_mute(0, false)
 			# the display's rate is asked again (_apply_frame_cap, next frame)
 			AndroidDisplay.forget()
+			if conn != null:
+				conn.resync()
