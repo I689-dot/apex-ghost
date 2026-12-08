@@ -6,7 +6,8 @@ the starting commit.
 ## State
 
 - **Phase:** first round of fixes (2026-12-08): A-SESS, A-NET, A-ECON, A-SAVE audited (three read-only readers, each lead
-  checked by reading the code); A-APP, A-PERF, A-SCALE, A-TEST, A-HEALTH, A-PHYS still to read in depth. The user's standing order of 2026-12-08 ("stop asking me and just do
+  checked by reading the code); A-APP, A-PHYS, A-AI, A-PERF audited in a second round the same day; A-SCALE, A-TEST, A-HEALTH, A-REL still to
+  read in depth. The user's standing order of 2026-12-08 ("stop asking me and just do
   everything you have to do at once", memory `no-questions-autonomy`) replaces the brief's check-in stops for the
   choice of fixes: S1 / S2 fixes with a test are made after the report, one commit each; deploys, uploads, the
   server and the phone still wait for the user.
@@ -229,6 +230,67 @@ measured on the old code (a scratch worktree at `c307458`, the same scenario) an
   not seen before (models 3 -> 5 in the probe's second race). With full-detail cars (the user's choice, memory
   `car-detail-decision`) a phone that has raced against every car holds every car. Measure on the phone (memory after
   N races with different grids) before deciding a bound (keep the player's car and the last grid's).
+
+### A-APP · the app shell (second round, 2026-12-08)
+
+- **A-APP-1 · S2 · read · FIXED (c0b7720).** In a race, Pause -> Settings -> Esc / B / back closed the pause behind
+  Settings and the race went on under it (a pad-only player could not close it); a lobby modal stayed over the race
+  on a computer. Now the race closes the app's top modal first (`cb.close_modal`), and modals are freed when a race
+  loads on every layout.
+- **A-APP-2 · S2 · read · FIXED (f71f6cf).** Back on the phone's results ran the page before the race's back action
+  (rewards and cards skipped, the room's connection left open); `App.join` then added a second Connection kept for
+  the app's life. Now `back_to = next`, and `join` tears an open connection down first.
+- **A-APP-3 · S2 · read · FIXED (08964d9).** An online room left within 15 s had its auto-fill timer add 7 AI cars to
+  the next room (a solo lobby). The timer is tied to its room.
+- **A-APP-4 · S2 · read · FIXED (7f73dd0).** The store's wallet and invite code (statics, 20 s) outlived a change of
+  account: the old account's coins and invite code were shown and shared. Tied to the account now.
+- **A-APP-5 · S2 · read · FIXED in part (d3135f6).** Signing out was forgotten on restart (in memory only): now kept
+  with the device key. OPEN: the boot resume shows a blank screen while it waits (now at most JsonHttp's 20 s).
+- **A-APP-6 · S2 · read · FIXED (d3135f6).** Signing out from a race's settings left the pause menu over the sign-in
+  screen and the display kept on.
+- **A-APP-7 · S3 · suspected (phone) · FIXED, to confirm on the Pixel (01a8410).** The 120 Hz race display was not
+  asked again after a resume (Android makes a new surface).
+- **A-APP-8 · S2 · read · OPEN.** In a local room every paint change (each step of the colour picker's drag) sends
+  `setLivery`, and the room's answer rebuilds the whole lobby page: a new preview viewport, the car reset to angle 0,
+  the picker's popup closed. Send it once when leaving the Paint page.
+- **A-APP-9 · S2 · read · FIXED (a8430fa).** Doubling a race's credits with the ad skipped the rival-beaten and
+  cup-complete cards.
+- **A-APP-10 · S4 · reproduced · FIXED (7bc2cd6).** The menu's rerender ran after the menu was replaced (a store
+  answer arriving late): a script error in menu_buttons_test.
+- **A-APP-11 · S4 · read · OPEN.** `social_ui.gd:263-268, 448-452` use controls after an await without a validity
+  check (a script error when the modal is closed meanwhile); modals have no double-tap guard (two Settings stack).
+
+### A-PHYS / A-AI / A-PERF (second round, 2026-12-08)
+
+- **A-PHYS-1 · S2 · reproduced · FIXED.** One non-finite step (a velocity of NaN or 1e30: a solver blow-up) left the
+  tyres' and brakes' temperatures, the wear, the wheel speeds and the AI's steering NaN for the session; the car sat
+  at ~2 m/s and could send NaN states. The safety net now also checks the velocity (finite, under 200 m/s), the
+  angular velocity and the orientation, and puts right what is non-finite; the AI resets a NaN steer. Measured with
+  the injected fault (headless, Spa, AI car): before, NaN and stuck 7 s later; after, the car is put back and drives
+  on (34.6 m/s 6 s later, every value finite).
+- **A-PERF-5 · S3 · reproduced · FIXED.** A bot's hard-contact list was never drained (only the player's is): 120
+  entries a second against a barrier, kept to the end. Capped at 32 (the player's is drained every frame).
+- **A-AI-1 · S2 · read · FIXED.** A departed driver's car (hidden, never removed) stayed traffic for the bots: they
+  braked for it and stopped 10 m behind empty road, reset, and stopped again for the rest of the race. Remotes
+  carry `departed`; the bots' traffic skips them.
+- **A-AI-2 · S2 (determinism) · read · OPEN.** The slipstream is smoothed per render frame
+  (`race_session.gd update_wake`: 31 ms at 144 fps, 150 ms at 30), counts only cars visible to the camera, and the
+  bots' traffic reads remote velocities written per frame: an offline race with bots plays out differently with the
+  frame rate and the camera (phone vs PC). Fix: the wake in the physics step at a fixed dt; changes behaviour.
+- **A-PERF-4 · S3 · reproduced · OPEN.** Engine pops and bird chirps are synthesised on the main thread: a pop's cache
+  miss 2.2 ms (worst 4.3), ~6,000 possible keys, never cleared (4.2 MB for 200 pops, ~125 MB at saturation); a chirp
+  5.9 ms (8.6 worst), every 1-4 s in daylight on the grid and in TV views. Fix: quantise and pre-render.
+- **A-PERF-6 · S3 · measured · OPEN.** Wheel / pedal / pad polling allocates every frame (device lists, pad names,
+  17 dictionaries in `PadMap.read`): 178 us a frame with 3 devices and 27 bindings.
+- **A-PERF-7 · S3 · suspected · OPEN.** `CarVisual.set_lights` rewrites every lamp material every frame for every car
+  (~60-120 material updates a frame with 12 cars); the safety car's overrides too. Return when nothing changed.
+- **A-PERF-8 · S3 · measured · OPEN.** `GroundQuery.cast` builds a second dictionary per wheel ray: 6.1 us against
+  4.0 for the bare ray; 5,760 rays a second with 12 cars at 120 Hz. Fill the vehicle's preallocated hits instead.
+- **A-PHYS-2 · S2 · suspected (maths) · OPEN.** `slip_angle * stiff` passes pi/2 above ~82-87 degrees of slip when
+  the hot pressure is over 29 psi; past it the tangent flips and the lateral force pushes the wrong way in a fast
+  spin. Clamp to +-(pi/2 - 0.05), then the baselines. (The web game has the same line.)
+- **S4:** `vehicle.gd:362` names `SessionBots.step_bot_physics` (gone), `_threaded` is never set. Rain starting
+  mid-race creates every car's spray material in one frame (`session_world.gd:59-65`): a possible phone hitch.
 
 ## More findings
 
