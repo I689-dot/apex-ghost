@@ -190,7 +190,7 @@ func pit_out(id: String, exit_s: float, t: float = -1.0, out: Array = []) -> voi
 		var lap_ms := t - p.lap_start_ms
 		p.laps += 1
 		p.last_lap_ms = lap_ms + p.lap_penalty_ms
-		out.append({"type": "lap", "playerId": p.id, "lap": p.laps, "lapMs": p.last_lap_ms, "penaltyMs": p.lap_penalty_ms, "sectors": [], "best": false, "valid": true, "outLap": false})
+		out.append({"type": "lap", "playerId": p.id, "lap": p.laps, "lapMs": p.last_lap_ms, "penaltyMs": p.lap_penalty_ms, "sectors": [], "best": false, "valid": not p.lap_invalid, "outLap": false})
 		p.lap_start_ms = t
 		p.sector_start_ms = t
 		p.sectors = []

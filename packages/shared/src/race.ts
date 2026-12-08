@@ -405,7 +405,8 @@ export class RaceTracker {
         penaltyMs: p.lapPenaltyMs,
         sectors: [],
         best: false,
-        valid: true,
+        // a lap cut before the pits stays invalid (it paid the clean-lap rewards: the audit, A-SESS-7)
+        valid: !p.lapInvalid,
         outLap: false,
       });
       p.lapStartMs = t;
