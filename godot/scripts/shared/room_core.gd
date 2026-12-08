@@ -5,6 +5,8 @@ extends RefCounted
 ## Everything is synchronous, so each incoming message is processed atomically.
 
 const ID_CHARS := "abcdefghijkmnpqrstuvwxyz23456789"
+## A bump is relayed only between cars this close (m) by their last states (room.ts's BUMP_NEAR_M).
+const BUMP_NEAR_M := 15.0
 
 ## AI drivers: invented names from the nationalities of a GT3 grid, each with the flag of its country.
 const BOT_DRIVERS := [
@@ -517,6 +519,12 @@ func _handle(p: Player, msg: Dictionary) -> void:
 				p.bumps = 0
 			p.bumps += 1
 			if p.bumps > 30:
+				return
+			# not between cars known to be apart by their last states (as the server's room.ts: a modified guest could
+			# throw any car with 30 bumps a second: the audit, A-NET-4)
+			var pa: RaceTracker.PlayerRaceState = tracker.players.get(from.id) if tracker != null else null
+			var pb: RaceTracker.PlayerRaceState = tracker.players.get(to.id) if tracker != null else null
+			if pa != null and pb != null and pa.has_pos and pb.has_pos and Vector2(pa.lx - pb.lx, pa.lz - pb.lz).length() > BUMP_NEAR_M:
 				return
 			var dest: Player = players.get(host_id if host_id != null else "") if to.bot else to
 			if dest == null or dest.id == p.id:
