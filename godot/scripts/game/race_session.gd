@@ -1190,6 +1190,7 @@ func update_audio(dt: float, view_cam: Camera3D) -> void:
 
 func dispose() -> void:
 	running = false
+	free_replay_nodes()
 	Settings.clear_step_down()
 	if conn != null:
 		if conn.message.is_connected(_on_message):

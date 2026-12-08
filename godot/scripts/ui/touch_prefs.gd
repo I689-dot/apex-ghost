@@ -28,8 +28,19 @@ static func set_pref(key: String, value: Variant) -> void:
 static func save() -> void:
 	_ensure()
 	JsonFile.write(SAVE_PATH, data)
+	_prune()
 	for l in _listeners:
 		l.call()
 
+## fn runs after each change. A listener whose object is gone is dropped: every race's TouchControls added one and
+## none left, so the list grew a race at a time and called freed controls on each change (the audit, A-PERF-2).
 static func on_change(fn: Callable) -> void:
+	_prune()
 	_listeners.append(fn)
+
+static func _prune() -> void:
+	var keep: Array[Callable] = []
+	for l in _listeners:
+		if l.is_valid():
+			keep.append(l)
+	_listeners = keep

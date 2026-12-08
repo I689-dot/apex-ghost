@@ -80,6 +80,22 @@ var grid_order: Array = []
 var drivers := {}
 var _spectating := false
 
+## Widgets built for one platform only are never in the tree on the other (the phone's speed and lap-time pill on a
+## computer; the dial, the tyre panel, the inputs, the relative... on a phone), so nothing frees them with the HUD:
+## one set leaked every race (the audit's leak probe, tests/leak_probe.gd). Freed here, the HUD's and its overlays'.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		_free_unused(self)
+		_free_unused(overlays)
+
+static func _free_unused(o: Object) -> void:
+	for p: Dictionary in o.get_property_list():
+		if int(p.usage) & PROPERTY_USAGE_SCRIPT_VARIABLE == 0:
+			continue
+		var v: Variant = o.get(p.name)
+		if is_instance_valid(v) and v is Node and (v as Node).get_parent() == null and not (v as Node).is_queued_for_deletion():
+			(v as Node).free()
+
 func _init() -> void:
 	UIKit.full(self)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE

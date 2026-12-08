@@ -90,6 +90,15 @@ func close_replay() -> void:
 	if cb.has("on_replay_toggle"):
 		cb.on_replay_toggle.call(false)
 
+## The replay's proxy and camera are in the tree only while a replay is open: freed with the session (one pair leaked
+## a race: the audit's leak probe, tests/leak_probe.gd).
+func free_replay_nodes() -> void:
+	close_replay()
+	# (Variant: either may be gone already)
+	for n: Variant in [_replay_proxy, _replay_chase.camera]:
+		if is_instance_valid(n) and (n as Node).get_parent() == null:
+			(n as Node).free()
+
 func replay_toggle_play() -> void:
 	if not replay_playing and ((replay_speed > 0.0 and replay_t >= replay.last_ms() - 1.0) or (replay_speed < 0.0 and replay_t <= replay.first_ms() + 1.0)):
 		replay_t = replay.first_ms() if replay_speed > 0.0 else replay.last_ms()
