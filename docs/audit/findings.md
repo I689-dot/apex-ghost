@@ -6,8 +6,9 @@ the starting commit.
 ## State
 
 - **Phase:** first round of fixes (2026-12-08): A-SESS, A-NET, A-ECON, A-SAVE audited (three read-only readers, each lead
-  checked by reading the code); A-APP, A-PHYS, A-AI, A-PERF audited in a second round the same day; A-SCALE, A-TEST, A-HEALTH, A-REL still to
-  read in depth. The user's standing order of 2026-12-08 ("stop asking me and just do
+  checked by reading the code); A-APP, A-PHYS, A-AI, A-PERF in a second round, A-TEST, A-REL, A-HEALTH, A-SCALE in a third, the same day.
+  Phases 0-3 done; fixes made where low-risk and testable. Next: the OPEN items below (most need the server, the
+  phone, a behaviour decision or a re-recorded baseline). The user's standing order of 2026-12-08 ("stop asking me and just do
   everything you have to do at once", memory `no-questions-autonomy`) replaces the brief's check-in stops for the
   choice of fixes: S1 / S2 fixes with a test are made after the report, one commit each; deploys, uploads, the
   server and the phone still wait for the user.
@@ -69,7 +70,10 @@ the starting commit.
 | A-SESS (session, results, championship) | 1 | 7 | 1 | | 6 |
 | A-NET (online, P2P, HTTP) | 3 | 4 | 2 | | 2 |
 | A-ECON / A-SAVE (money, saves) | 3 | 2 | | 1 | 4 |
-| A-REL / A-PERF | 1 | | 1 | | 2 |
+| A-REL / A-PERF | 1 | 1 | 7 | 2 | 4 |
+| A-APP | | 8 | 1 | 2 | 9 |
+| A-PHYS / A-AI | | 4 | | 1 | 2 |
+| A-TEST / A-HEALTH / A-SCALE | | 1 | 4 | 4 | 1 |
 
 Each finding below: severity, confidence, where, the failure scenario, the fix, and its state. "Fixed" ones were
 measured on the old code (a scratch worktree at `c307458`, the same scenario) and are checked by
@@ -282,15 +286,71 @@ measured on the old code (a scratch worktree at `c307458`, the same scenario) an
   5.9 ms (8.6 worst), every 1-4 s in daylight on the grid and in TV views. Fix: quantise and pre-render.
 - **A-PERF-6 · S3 · measured · OPEN.** Wheel / pedal / pad polling allocates every frame (device lists, pad names,
   17 dictionaries in `PadMap.read`): 178 us a frame with 3 devices and 27 bindings.
-- **A-PERF-7 · S3 · suspected · OPEN.** `CarVisual.set_lights` rewrites every lamp material every frame for every car
+- **A-PERF-7 · S3 · suspected · FIXED (bb9edae).** `CarVisual.set_lights` rewrites every lamp material every frame for every car
   (~60-120 material updates a frame with 12 cars); the safety car's overrides too. Return when nothing changed.
-- **A-PERF-8 · S3 · measured · OPEN.** `GroundQuery.cast` builds a second dictionary per wheel ray: 6.1 us against
-  4.0 for the bare ray; 5,760 rays a second with 12 cars at 120 Hz. Fill the vehicle's preallocated hits instead.
+- **A-PERF-8 · S3 · measured · tried, no gain.** `GroundQuery.cast` builds a second dictionary per wheel ray (6.1 us
+  against ~3.7 for the bare ray). Returning the engine's dictionary with our keys added measured 6.0-6.1 us against
+  6.1-6.7 before (vehicle_bench, twice each): within noise, reverted. The cost is elsewhere (the meta lookup, the
+  patches); a typed out-parameter filled in place would be the next try.
 - **A-PHYS-2 · S2 · suspected (maths) · OPEN.** `slip_angle * stiff` passes pi/2 above ~82-87 degrees of slip when
   the hot pressure is over 29 psi; past it the tangent flips and the lateral force pushes the wrong way in a fast
   spin. Clamp to +-(pi/2 - 0.05), then the baselines. (The web game has the same line.)
 - **S4:** `vehicle.gd:362` names `SessionBots.step_bot_physics` (gone), `_threaded` is never set. Rain starting
   mid-race creates every car's spray material in one frame (`session_world.gd:59-65`): a possible phone hitch.
+
+### A-TEST / A-REL / A-HEALTH / A-SCALE (third round, 2026-12-08)
+
+- **A-TEST-1 · S2 · reproduced · OPEN (important).** Tests use the developer's own `user://` (the same folder as the
+  PC app's saves): signin_test and guest_test delete or overwrite the real `device.json` / `account.json` and put
+  them back only at the end (a test killed in between loses the device key, the only way back into a guest
+  account); the tests that build the App (menu, mobile_paint, phone_paint, phone_settings...) send the real token to
+  the live server when no `APEX_SERVER` is set. **This happened during the audit**: a reader ran mobile_paint_test
+  and others, which sent read-only `wallet` / `invite` requests with the PC's token to the live server. Afterwards
+  `device.json` is in place (id, key, nick; no `signedOut`), `account.json` is absent (the next start resumes with
+  the key). Fix: give tests their own user folder (`XDG_DATA_HOME=$(mktemp -d)` in gd.sh and baseline.sh; menu_test's
+  account line re-recorded on purpose).
+- **A-TEST-2 · S3 · reproduced · OPEN (the user's call).** phone_paint_test fails ("the livery editor is on
+  screen"): it tests `MobileHome.paint` (`mobile_home.gd:450-457`), which nothing else calls since feded7a sent the
+  phone's Paint to `MobilePaint` (proof: scripts, tests, tools, project.godot, scenes searched). The test is stale;
+  the test and the function would go together.
+- **A-TEST-3 · S3 · read · OPEN.** Valle Serena (layout 8) is not in check.sh: `baseline.sh` loops `tracktest` and
+  `ailap` over 0..7. Loop over the layout count, record the three baselines on purpose.
+- **A-TEST-4 · S3 · read · OPEN.** compare.sh's `DROP` pattern `[0-9]+ ?ms` drops whole lines with results:
+  tracktest's collision body count, roomtest's timed lap (only the test's 400 ms tolerance is left). Replace the
+  number instead of dropping the line (re-record the baseline on purpose).
+- **A-TEST-5 · S4 · read · OPEN.** conntest compares `live server public rooms: 0` exactly: it fails when anyone has
+  a public room open and passes when the server is unreachable.
+- **A-TEST-6 · S3 · OPEN.** Passing headless tests not in check.sh: cup_prize, error_text, mobile_paint,
+  phone_settings, touch_scroll (`APEX_TOUCH=1`), paint_wheels. No test at all, by risk: Garage / Shop (spending),
+  `Career.add_session` (A-SESS-8 was there), `RemoteCarBuffer`, pits and race control (rendered race_test only),
+  `TouchPrefs`. Dev tools in tests/ that check nothing: corners_print, inspect_*, raceline_plot, vehicle_bench,
+  hud_demo, shot_track, drive_demo, menu_shots.
+- **A-REL-2 · S2 before any public release · read · OPEN.** No attribution ships: the export excludes `*.md`
+  (`assets_credits.md`: 15 CC-BY 4.0 assets, the DEM), the WebRTC libraries' and Godot's licence notices are shown
+  nowhere. A Credits page reading an included file plus `Engine.get_license_text()`.
+- **A-REL-3 · S4 · read · OPEN.** `permissions/access_network_state=true` with nothing using it.
+- **A-REL-4 · S4 · OPEN.** 533 of the 737 warnings are "return value discarded" (`return_value_discarded=1`), which
+  hides the kinds that point at bugs (39 incompatible ternaries, 59 integer divisions); compare.sh ignores the count.
+- **A-HEALTH-1 · S4 · read · OPEN.** `app.gd:883` `intro_cars`: 4 of 6 ids are the web game's, not in cars.json; the
+  intro only ever shows two cars.
+- **A-SCALE-1 · S3 · read · FIXED (27af299).** Valle Serena showed Germany's flag and "Nürburg, Germany" (no entry in
+  LobbyScreen's tables). Also `weather.gd:139` silently uses the Nürburgring's climate for it (deliberate enough: the
+  look profile says the same climate).
+- **A-SCALE-2 · S4 (risk) · read · OPEN.** A new car not in `CarsDb.BRAND_FREE` keeps its real brand name, and
+  `Garage.rarity` defaults silently; compare.sh only checks cars that have a simtest baseline. A headless check that
+  every selectable car has both entries.
+
+**What a change touches today (A-SCALE):**
+- A circuit: `data/tracks.json` entry, `data/tracks/<id>.json`, `assets/maps/<id>/`, `data/racelines`,
+  `data/ai_learned`, `<id>_look.gd` and a branch in `SpaLook.use`, LobbyScreen's four tables, `Weather.CLIMATE`,
+  optionally the cups (progression), `Career.all_circuits`, `PIT_SURFACE_MAPS`, packs and export presets,
+  baseline.sh's loops. Moving country / location / year / climate into the tracks.json entry would cut four files.
+- A car: `cars.json`, `assets/cars/<id>/`, `CarsDb.BRAND_FREE`, `Garage.CARS`, the steering lock table, car_paint's
+  material tables, car_visual's glass list, interior_look, dash_display, a simtest baseline.
+- A setting: settings.gd's defaults, a row on the PC page and the phone page, the preset exclusions, quality.json for
+  a quality setting, TouchPrefs for a phone-only one.
+- Where changes collide: race_session.gd (24 commits since f55c9e6) and app.gd (22): the top layer and the shell take
+  the phone, performance and feature work. room_core, lobby_screen, car_visual change rarely: no split is justified.
 
 ## More findings
 
