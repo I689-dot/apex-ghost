@@ -110,6 +110,10 @@ static func build(app: App, error: String = "") -> Control:
 	# (a lambda captures by value: it reaches itself through this dictionary, else it calls an empty Callable)
 	var _self := {}
 	_self.render = func() -> void:
+		# a store answer that comes after this menu was left (StoreScreen.refresh): nothing to draw (the shared labels
+		# were freed with it: a script error, menu_buttons_test)
+		if not is_instance_valid(frame):
+			return
 		# the error line, the code box and the nickname are shared by the tabs: detach them before the old tab is freed
 		for shared: Control in [err, code, nick_label]:
 			if shared.get_parent() != null:
