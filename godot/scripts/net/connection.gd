@@ -244,11 +244,16 @@ func _schedule_reconnect() -> void:
 		_set_state("reconnecting")
 	if _now_ms() - _reconnect_start > Const.RECONNECT_GRACE_MS:
 		_set_state("closed")
-		message.emit({"t": "error", "code": "kicked", "message": "Connection lost for too long. You were removed from the room.", "fatal": true})
+		message.emit({"t": "error", "code": "kicked", "message": _device_problem("Connection lost for too long. You were removed from the room."), "fatal": true})
 		return
 	var delay := minf(4000.0, 400.0 * pow(2.0, _reconnect_attempt))
 	_reconnect_attempt += 1
 	_reconnect_at = _now_ms() + delay
+
+## What to tell the player when the connection is given up: for a race hosted on a device, what its link was waiting
+## for (the server is not to blame there: the audit, A-NET-9); `online` otherwise.
+func _device_problem(online: String) -> String:
+	return _local.problem if _local is P2p.P2pSocket else online
 
 func _set_state(s: String) -> void:
 	state = s
@@ -325,7 +330,7 @@ func _process(_delta: float) -> void:
 	if _connect_deadline > 0.0 and now > _connect_deadline:
 		_connect_deadline = -1.0
 		if not _welcomed:
-			connect_failed.emit("timeout", "Connection timed out. The server may be unreachable.")
+			connect_failed.emit("timeout", _device_problem("Connection timed out. The server may be unreachable."))
 			close_connection()
 	if _ping_at >= 0.0 and now >= _ping_at:
 		send_json({"t": "ping", "c": now})

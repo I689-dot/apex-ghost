@@ -7,12 +7,18 @@ extends Node
 ## host at no latency at all, as in a LAN game. One reliable, ordered channel per player. Web guests and hosts interoperate.
 
 const ICE := {"iceServers": [{"urls": ["stun:stun.l.google.com:19302"]}]}
+## The most a link may take to open (s), on both sides: a guest that went away after its offer, or one this device cannot
+## be reached by, was polled for ever (the audit, A-NET-9). The slowest one that works takes about 9: two gatherings of
+## 3 s, the relay's polls, the connection.
+const LINK_S := 20.0
 
 static var instance: P2p = null
 static var _known := {}
 
 var code := ""
-var _peers: Array = []   # {pc: WebRTCPeerConnection, dc: WebRTCDataChannel, conn: RoomConn, id: String}
+## {pc: WebRTCPeerConnection, dc: WebRTCDataChannel (null until the guest's comes), conn: RoomConn, id: String,
+## since: when its offer came (ms), open: it has been a link}
+var _peers: Array = []
 var _seen := {}
 var _poll_in := 0.0
 var _hosting := false
@@ -47,14 +53,23 @@ class Handshake:
 	func _init() -> void:
 		pc = WebRTCPeerConnection.new()
 		pc.initialize(P2p.ICE)
-		pc.session_description_created.connect(func(t: String, s: String) -> void:
-			type = t
-			sdp = s
-			pc.set_local_description(t, s)
-			created = true)
-		pc.ice_candidate_created.connect(func(_media: String, _index: int, name: String) -> void: candidates.append("a=%s" % name))
+		# (methods, not lambdas: a lambda here holds this object, which holds the connection that holds the lambda:
+		# neither was ever freed, and the game hung when it was closed after a race hosted on a device)
+		var err := pc.session_description_created.connect(_on_description)
+		err = pc.ice_candidate_created.connect(_on_candidate)
+		if err != OK:
+			push_warning("[p2p] handshake signals: %s" % error_string(err))
 
-	## Waits for the local description and the candidates.
+	func _on_description(t: String, s: String) -> void:
+		type = t
+		sdp = s
+		pc.set_local_description(t, s)
+		created = true
+
+	func _on_candidate(_media: String, _index: int, name: String) -> void:
+		candidates.append("a=%s" % name)
+
+	## Waits for the local description and the candidates; `created` is still false when there is none.
 	func complete() -> String:
 		var tree := Engine.get_main_loop() as SceneTree
 		var t0 := Time.get_ticks_msec()
@@ -98,11 +113,24 @@ static func stop_hosting() -> void:
 
 func _shutdown() -> void:
 	_hosting = false
-	for p: Dictionary in _peers:
-		p.pc.close()
-		if LocalRoom.room != null:
-			LocalRoom.room.on_close(p.conn)
-	_peers.clear()
+	for p: Dictionary in _peers.duplicate():
+		_drop(p)
+
+## A guest's link is over: out of the room (if it got that far), closed and forgotten.
+func _drop(peer: Dictionary) -> void:
+	_peers.erase(peer)
+	var pc: WebRTCPeerConnection = peer.pc
+	pc.close()
+	if LocalRoom.room != null:
+		LocalRoom.room.on_close(peer.conn)
+	# (the room's way to send and the connection's signal hold this dictionary, which holds both: emptied, or the
+	# connection is never freed, and a game with one left does not close)
+	(peer.conn as RoomConn).on_send = Callable()
+	peer.clear()
+
+## The game closed while it hosts: the links go with it (see _drop).
+func _exit_tree() -> void:
+	_shutdown()
 
 func _process(dt: float) -> void:
 	if not _hosting:
@@ -112,10 +140,9 @@ func _process(dt: float) -> void:
 		var pc: WebRTCPeerConnection = peer.pc
 		pc.poll()
 		var dc: WebRTCDataChannel = peer.dc
-		if dc == null:
-			continue
-		var st := dc.get_ready_state()
+		var st := dc.get_ready_state() if dc != null else WebRTCDataChannel.STATE_CONNECTING
 		if st == WebRTCDataChannel.STATE_OPEN:
+			peer.open = true
 			while dc.get_available_packet_count() > 0:
 				var pkt := dc.get_packet()
 				var data: Variant = pkt.get_string_from_utf8() if dc.was_string_packet() else pkt
@@ -126,11 +153,12 @@ func _process(dt: float) -> void:
 				elif LocalRoom.room != null:
 					LocalRoom.room.on_message(peer.conn, data)
 		elif st == WebRTCDataChannel.STATE_CLOSED:
-			if LocalRoom.room != null:
-				LocalRoom.room.on_close(peer.conn)
+			gone.append(peer)
+		elif not peer.open and (Time.get_ticks_msec() - int(peer.since) > LINK_S * 1000.0 or pc.get_connection_state() == WebRTCPeerConnection.STATE_FAILED):
+			# it never opened (a guest whose link works asks again by itself: Connection)
 			gone.append(peer)
 	for g: Dictionary in gone:
-		_peers.erase(g)
+		_drop(g)
 	# the server's relay: guests' offers are answered (every poll also keeps the code listed)
 	_poll_in -= dt
 	if _poll_in <= 0.0:
@@ -149,7 +177,7 @@ func _poll_offers() -> void:
 ## A guest's offer: answered, and its data channel becomes a connection to the room here.
 func _accept(id: String, sdp: String) -> void:
 	var hs := Handshake.new()
-	var peer := {"pc": hs.pc, "dc": null, "id": id}
+	var peer := {"pc": hs.pc, "dc": null, "id": id, "since": Time.get_ticks_msec(), "open": false}
 	peer.conn = RoomConn.new("p2p-" + id, func(data: Variant) -> void:
 		var dc: WebRTCDataChannel = peer.dc
 		if dc != null and dc.get_ready_state() == WebRTCDataChannel.STATE_OPEN:
@@ -160,10 +188,11 @@ func _accept(id: String, sdp: String) -> void:
 				dc.write_mode = WebRTCDataChannel.WRITE_MODE_BINARY
 				dc.put_packet(data), func(_c: int, _r: String) -> void: hs.pc.close())
 	_peers.append(peer)
-	hs.pc.data_channel_received.connect(func(ch: WebRTCDataChannel) -> void: peer.dc = ch)
+	hs.pc.data_channel_received.connect(func(ch: WebRTCDataChannel) -> void: peer.dc = ch, CONNECT_ONE_SHOT)
 	hs.pc.set_remote_description("offer", sdp)
 	var answer := await hs.complete()
-	if not _hosting:
+	# (no answer to an offer that was none, nor for a link dropped meanwhile)
+	if not _hosting or not hs.created or not _peers.has(peer):
 		return
 	await JsonHttp.request(_api(code, "/answer"), {"id": id, "sdp": answer})
 
@@ -179,37 +208,54 @@ class P2pSocket:
 	var _pc: WebRTCPeerConnection = null
 	var _dc: WebRTCDataChannel = null
 	var _opened := false
+	var _since := Time.get_ticks_msec()
+	## What the player is told when this link does not open: what it was waiting for last (an English text for I18n.t).
+	var problem := "Cannot reach the game server. Check your connection."
 
 	func _init(room_code: String) -> void:
-		_connect.call_deferred(room_code)
+		P2pSocket._connect.call_deferred(self, room_code)
 
-	func _connect(room_code: String) -> void:
+	## (static, the socket its argument: Connection lets go of a socket it closes, and the call waiting here was cut off
+	## with an error. Closed meanwhile, `_pc` is null: looked at after every wait.)
+	static func _connect(s: P2pSocket, room_code: String) -> void:
+		if s.ready_state == 3:
+			return
 		if not P2p.available():
-			_shut()
+			s._shut()
 			return
 		var hs := P2p.Handshake.new()
-		_pc = hs.pc
-		_dc = _pc.create_data_channel("race", {"ordered": true})
-		_pc.create_offer()
+		s._pc = hs.pc
+		s._dc = hs.pc.create_data_channel("race", {"ordered": true})
+		hs.pc.create_offer()
 		var offer := await hs.complete()
-		var r := await JsonHttp.request(P2p._api(room_code, "/offer"), {"sdp": offer})
-		if r.status != 200:
-			_shut()
+		if s.ready_state == 3:
 			return
-		var id: String = r.data.id
-		for i in 40:
-			if ready_state == 3:
-				return
+		var r := await JsonHttp.request(P2p._api(room_code, "/offer"), {"sdp": offer})
+		if s.ready_state == 3:
+			return
+		if r.status != 200:
+			if r.sent:
+				s.problem = "The device hosting this race is gone: the race was closed, or that device is offline."
+			s._shut()
+			return
+		s.problem = "The device hosting this race does not answer. Check that the game is open on it, then join again."
+		var id := str(r.data.get("id", ""))
+		# (until poll's LINK_S shuts the socket)
+		while true:
 			await (Engine.get_main_loop() as SceneTree).create_timer(0.5).timeout
+			if s.ready_state == 3:
+				return
 			var a := await JsonHttp.request(P2p._api(room_code, "/answer/" + id))
+			if s.ready_state == 3:
+				return
 			if a.status == 204:
 				continue
 			if a.status != 200:
-				_shut()
+				s._shut()
 				return
-			_pc.set_remote_description("answer", a.data.sdp)
+			s.problem = "No connection to the device hosting this race. Join the same Wi-Fi as that device, then try again."
+			s._pc.set_remote_description("answer", str(a.data.get("sdp", "")))
 			return
-		_shut()
 
 	## Called every frame by Connection.
 	func poll() -> void:
@@ -229,6 +275,9 @@ class P2pSocket:
 		if _dc != null and _dc.get_ready_state() == WebRTCDataChannel.STATE_CLOSED and _opened:
 			_shut()
 		if _pc != null and _pc.get_connection_state() == WebRTCPeerConnection.STATE_FAILED:
+			_shut()
+		# a link that never opens nor fails: given up, so Connection tries again or tells the player
+		if not _opened and ready_state != 3 and Time.get_ticks_msec() - _since > P2p.LINK_S * 1000.0:
 			_shut()
 
 	func send(data: Variant) -> void:
