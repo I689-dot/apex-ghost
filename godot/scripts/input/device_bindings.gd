@@ -46,6 +46,18 @@ static func joy_axis(d: int, a: int) -> float:
 static func joy_button(d: int, b: int) -> bool:
 	return bool(fake.buttons.get("%d/%d" % [d, b], false)) if fake.has("buttons") else Input.is_joy_button_pressed(d, b)
 
+## The functions that press the game's actions (the handbrake button is read with the lever), and the H-pattern's
+## forward gears: lists made once, not searched for or built as text every frame.
+static var _action_buttons: Array[String] = _list_action_buttons()
+const GEAR_KEYS: Array[String] = ["gear1", "gear2", "gear3", "gear4", "gear5", "gear6", "gear7"]
+
+static func _list_action_buttons() -> Array[String]:
+	var out: Array[String] = []
+	for f: Array in FUNCTIONS:
+		if f[1] == "button" and f[0] != "handbrake":
+			out.append(f[0])
+	return out
+
 var _prev_buttons := {}
 
 static func bindings() -> Dictionary:
@@ -55,13 +67,7 @@ static func bindings() -> Dictionary:
 
 ## The connected device a binding means: by its name, the n-th of that name.
 static func device_of(b: Dictionary) -> int:
-	var n := 0
-	for d: int in joypads():
-		if PadMap.pad_key(joy_name(d)) == b.get("dev", ""):
-			if n == int(b.get("nth", 0)):
-				return d
-			n += 1
-	return -1
+	return JoyDevices.find(b.get("dev", ""), int(b.get("nth", 0)))
 
 ## A bound axis as 0..1 from its calibrated ends (min: released, max: pressed; turned round when max < min).
 static func axis_01(b: Dictionary) -> float:
@@ -102,15 +108,13 @@ static func pressed(b: Dictionary) -> bool:
 		return (v - float(b.get("min", 0.0))) / maxf(1e-4, float(b.get("max", 1.0)) - float(b.get("min", 0.0))) > 0.5
 	return joy_button(d, int(b.index))
 
+## Every frame: nothing here builds an array, a dictionary or a string (measured by tests/input_read_test.gd).
 func _process(_dt: float) -> void:
+	JoyDevices.check_simulated()
 	var bs := bindings()
 	var rig: Dictionary = InputState.rig
 	var drive_bound: bool = bs.has("steer") or bs.has("throttle") or bs.has("brake")
-	var any_connected := false
-	for k: String in ["steer", "throttle", "brake"]:
-		if bs.has(k) and device_of(bs[k]) >= 0:
-			any_connected = true
-	rig.active = drive_bound and any_connected
+	rig.active = drive_bound and (_connected(bs, "steer") or _connected(bs, "throttle") or _connected(bs, "brake"))
 	rig.steer = steer_value(bs.steer) if bs.has("steer") else 0.0
 	rig.throttle = axis_01(bs.throttle) if bs.has("throttle") else 0.0
 	rig.brake = pow(axis_01(bs.brake), float(Settings.data.wheel.get("brakeCurve", 1.0))) if bs.has("brake") else 0.0
@@ -122,30 +126,32 @@ func _process(_dt: float) -> void:
 	# the H-pattern: the gear whose position is held, else neutral when any gear is bound
 	var gear := -99
 	var h_bound := false
-	for i in range(1, 8):
-		var key := "gear%d" % i
-		if bs.has(key):
+	for i in GEAR_KEYS.size():
+		if bs.has(GEAR_KEYS[i]):
 			h_bound = true
-			if pressed(bs[key]):
-				gear = i
+			if pressed(bs[GEAR_KEYS[i]]):
+				gear = i + 1
 	if bs.has("gearR"):
 		h_bound = true
 		if pressed(bs.gearR):
 			gear = -1
 	rig.gear = (0 if gear == -99 else gear) if h_bound else -99
 	# buttons: the game's actions, tapped or held
-	for f: Array in FUNCTIONS:
-		if f[1] != "button" or f[0] == "handbrake" or not bs.has(f[0]):
+	for action in _action_buttons:
+		if not bs.has(action):
 			continue
-		var on := pressed(bs[f[0]])
-		var was: bool = _prev_buttons.get(f[0], false)
-		_prev_buttons[f[0]] = on
-		if HOLD.has(f[0]):
+		var on := pressed(bs[action])
+		var was: bool = _prev_buttons.get(action, false)
+		_prev_buttons[action] = on
+		if HOLD.has(action):
 			if on != was:
-				_press_action(f[0], on)
+				_press_action(action, on)
 		elif on and not was:
-			_press_action(f[0], true)
-			_press_action(f[0], false)
+			_press_action(action, true)
+			_press_action(action, false)
+
+static func _connected(bs: Dictionary, function: String) -> bool:
+	return bs.has(function) and device_of(bs[function]) >= 0
 
 ## Presses or releases the first key bound to a game action (the game reads actions from the keys).
 func _press_action(action: String, down: bool) -> void:
