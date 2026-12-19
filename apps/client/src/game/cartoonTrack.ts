@@ -281,7 +281,9 @@ export function buildCartoonTrack(data: TrackData, shape: CartoonData | null, ki
     ground.add(mesh);
   };
   layer(L.terrain, mown(lambert('grass_cartoon')), 'terrain', true);
-  layer(L.shoulder, layered(mown(lambert('grass_verge_cartoon')), 1), 'shoulder', true);
+  const vergeMat = layered(mown(lambert('grass_verge_cartoon')), 1);
+  layer(L.shoulder, vergeMat, 'shoulder', true);
+  layer(L.verge, vergeMat, 'verge', true);
   const gravelMat = layered(lambert('gravel_cartoon'), 2);
   layer(L.gravel, gravelMat, 'gravel');
   // the real map's other roads, run-offs, paddocks, gravel traps and sand

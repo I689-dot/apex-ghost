@@ -1997,3 +1997,45 @@ assumes the old peak; retune AI_GRIP if needed).
 - **Tools.** `tour.mjs` culls the scenery by its own camera (the session culled by the parked car's every frame: far
   shots had no trees or fences).
 
+## Website: Spa's road, lines and walls after the user's chase-camera review (2026-12-05)
+
+- **Why.** The user's screenshots: light grey smudges on the road, the right-hand line after La Source vanishing and
+  bending away, fences and walls missing, plain buildings. Found with `tour.mjs --eye 2.6 --back 7` (the chase
+  camera's view) every 200 m round Spa.
+- **Smudges.** The run-off patches lie under the road and are capped 5 cm below it, from the nearest lap point's
+  cross-section: on Spa's 17 % grades the road between two points is up to 20 cm off that, and the patches came up
+  through it (invisible while they were road-coloured). `LapModel.surfaceAt` blends the two cross-sections either
+  side, as the road's own quads; the ground's cap uses it too.
+- **Lines.** The pit lane, flat at its own height, covered the lap's edge and line where it merges: its vertices on
+  the lap's asphalt now lie under the lap. A measured line is drawn averaged over ±15 m (it jogged 0.8 m in 5 m); a
+  rate limit (as the unmeasured lines) held the line 2-3 m outside the real one for 200 m after La Source's
+  widening. The camber and the asphalt's extent keep the measured line: computed from the smoothed one, Zandvoort's
+  banking came out steeper and a parked car slid 6 m down it.
+- **Walls.** Where the real map has no wall within 30 m (6 km of Spa's lap), the synthetic barrier stands past the
+  measured run-off (3 m beyond its asphalt, gravel or sand, up to the first 4 m of grass), within 42 m of the asphalt,
+  over gaps of 20 m or more, with the catch fence on it.
+- **Buildings.** A dark plinth, storeys of 3.5 m with a window band each, a pitched roof with gables on the smaller
+  ones (under 18 m wide, 14 m high), a parapet on large flat roofs; the collision is the same box.
+- **Bots** (0.88 / 0.97): see the commit; the 24h's 16.85 km incident is as before, the bot now scraping the new
+  barrier there before its reset instead of dropping down the slope.
+
+## Website: Spa's surroundings designed instead of traced; back to the pits (2026-12-19)
+
+- **Why.** The user, after three rounds of fixes: "badly recreated, do it from scratch if needed". Seen from above the
+  cause was one thing: run-offs, gravel, other roads and walls were traced cell by cell from the real map's 2.5 m grid,
+  so they came out as blobs, dotted fragments, walls across the gravel and walls in pieces, and a 100 m building stood
+  on Raidillon's run-off.
+- **Designed strips** (`game/cartoonDesign.ts`, `styleOf().designed`, Spa only for now): the measurements only say how
+  wide each thing is. Per side: asphalt run-off, gravel, grass, a continuous barrier, a bank behind it; widths by a
+  median and two averages (~70 m), runs under 45 m or 2.5 m wide dropped, at most 3 m of asphalt beside a straight;
+  half way to another road at most; the real ground's height, at most 10 % from the road's edge. The ground grid lies
+  under them; no traced patches. The centreline's small kinks are eased (2S - S²), the line's widths over ~60 m.
+  Buildings and trees only behind the barriers; one paddock apron behind the garages.
+- **Pit lane** (`tools/asset-pipeline/pit_fair.mjs`, the layout file's points): 21.8 m from the start straight all
+  along (it wandered 18-22 m) and 14 m on the exit road, which had run over the lap's asphalt for 100 m. Six columns
+  across, under the lap where they overlap.
+- **Measured:** bots 2:28.4 / 2:26.4, 0 resets, 0 contacts; the ride's worst jolt 24 -> 9 m/s²; parked cars <= 3 cm.
+- **Back to the pits** (pause menu; `RaceSession.requestPits`): the car stands in its own box with the service menu
+  open. At once in practice and qualifying (the next lap an out lap); in the race after the time of driving there at
+  108 km/h, at least 30 s (`towCostMs`, the bots' tow): the server keeps the time itself, leaving earlier adds the
+  rest as a penalty. Needs the server deployed: an older one ignores the tow. `tools/e2e/pits.mjs` tries it in the game.

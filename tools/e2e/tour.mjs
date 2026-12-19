@@ -6,6 +6,7 @@
  * spot, the lap running up the frame (lines, kerbs, colours and the ground's shape at a glance: tour-<track>-<s>-top.png).
  *
  *   [CHROME=/path/to/chrome] node tools/e2e/tour.mjs --track zandvoort [--url http://127.0.0.1:5173] [--step 300 | --at 1500,2700] [--aerial]
+ *     [--eye 2.6 --back 7: the chase camera's view]
  */
 import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
@@ -23,6 +24,9 @@ const STEP = Number(opt('step', '300'));
 const AERIAL = args.includes('--aerial');
 const AT = opt('at', '');
 const TOP = Number(opt('top', '0'));
+/** Eye height (m) and how far behind the spot (m): 1.4 and 0 the driver's eye, ~2.6 and 7 the chase camera. */
+const EYE = Number(opt('eye', '1.4'));
+const BACK = Number(opt('back', '0'));
 
 const browser = await chromium.launch({ executablePath: process.env.CHROME || undefined, args: ['--use-angle=gl', '--enable-gpu', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
@@ -108,7 +112,7 @@ if (TOP > 0) {
   process.exit(0);
 }
 for (const s of spots) {
-  await place(s, 1.4, 0, 60, 70);
+  await place(s, EYE, BACK, 60, 70);
   await page.waitForTimeout(900);
   await page.screenshot({ path: path.join(out, `tour-${id}-${String(Math.round(s)).padStart(4, '0')}.png`) });
   if (AERIAL) {

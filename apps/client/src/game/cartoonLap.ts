@@ -32,6 +32,8 @@ export const LAP = {
    *  moves at most this much per point. */
   LINE_MEDIAN: 4,
   LINE_RATE_M: 0.05,
+  /** A measured line as drawn: averaged over ± this many points. */
+  LINE_EASE: 6,
   /** A measured painted line further than this past the real asphalt (m) is an opening, not a line. */
   LINE_OVER_ASPHALT_M: 0.5,
   /** Synthetic kerbs: corners tighter than this (m) get them, this wide from the line (m). */
@@ -92,6 +94,7 @@ export class LapModel {
   constructor(
     readonly td: TrackData,
     data: CartoonData | null,
+    designed = false,
   ) {
     const UP = LAP.UP;
     const cl = td.centerline;
@@ -139,6 +142,15 @@ export class LapModel {
       }
     }
     const { X, Z } = this;
+    if (designed) {
+      // a fair line: the traced centreline's small kinks eased out over ±10 m (smoothed twice over, 2S - S²: the
+      // corners keep their place to a few centimetres, where a plain average cut La Source by a metre)
+      for (const a of [X, Z]) {
+        const s = loopAverage(a, 4);
+        const ss = loopAverage(s, 4);
+        for (let i = 0; i < n; i++) a[i] = 2 * s[i] - ss[i];
+      }
+    }
     this.TX = new Float64Array(n);
     this.TZ = new Float64Array(n);
     for (let i = 0; i < n; i++) {
@@ -181,11 +193,20 @@ export class LapModel {
     };
     const limL = line(up(td.limitL ?? td.widthL), asphL);
     const limR = line(up(td.limitR ?? td.widthR), asphR);
+    // what is drawn (the painted line, the kerbs on it, the dark road's edge) follows the measured line averaged over
+    // ±15 m: it jogged 0.8 m in 5 m where Spa's pit exit merges. (Rate-limited as the unmeasured lines, a widening let
+    // the line down 2 cm a metre: 2-3 m outside the real one for 200 m after La Source, under the pit lane.) The
+    // asphalt and the camber keep the line as measured (the camber is the edge's height over its offset: smoothed,
+    // Zandvoort's banking came out steeper and a parked car slid 6 m down it).
+    const drawn = (lim: Float64Array, asph: Float64Array | null) =>
+      designed ? loopAverage(loopAverage(median(lim, 12), 12), 12) : asph ? loopAverage(lim, LAP.LINE_EASE) : lim;
+    const drawL = drawn(limL, asphL);
+    const drawR = drawn(limR, asphR);
     // the dark road's edges from the lines (the real asphalt where measured, within EDGE_MIN..EDGE_EXTRA past the line)
     const edgeRaw = (lim: Float64Array, asph: Float64Array | null) =>
       lim.map((l, i) => (asph ? Math.max(l + LAP.EDGE_MIN_M, Math.min(asph[i], l + LAP.EDGE_EXTRA_M)) : l + LAP.EDGE_SYNTH_M));
-    const eL = rateLimited(edgeRaw(limL, asphL), LAP.EDGE_RATE_M, true);
-    const eR = rateLimited(edgeRaw(limR, asphR), LAP.EDGE_RATE_M, true);
+    const eL = rateLimited(edgeRaw(drawL, asphL), LAP.EDGE_RATE_M, true);
+    const eR = rateLimited(edgeRaw(drawR, asphR), LAP.EDGE_RATE_M, true);
     // the inside edge short of the corner's centre (an offset past it folds the road over itself), by the sharpest
     // local curvature (a junction can turn 120° in two points); the asphalt's too
     const capL = new Float64Array(n).fill(Infinity);
@@ -203,15 +224,16 @@ export class LapModel {
     }
     this.dL = loopAverage(rateLimited(eL, LAP.EDGE_RATE_M, false), 1);
     this.dR = loopAverage(rateLimited(eR, LAP.EDGE_RATE_M, false), 1);
-    this.lL = limL.map((l, i) => Math.min(l, this.dL[i] - 0.15));
-    this.lR = limR.map((l, i) => Math.min(l, this.dR[i] - 0.15));
+    this.lL = drawL.map((l, i) => Math.min(l, this.dL[i] - 0.15));
+    this.lR = drawR.map((l, i) => Math.min(l, this.dR[i] - 0.15));
     // the asphalt: as the dark road, within RUNOFF_MIN..RUNOFF_MAX past the line, never inside the dark road
     const outer = (lim: Float64Array, asph: Float64Array | null, cap: Float64Array, e: Float64Array) => {
       const raw = lim.map((l, i) => Math.min(cap[i], asph ? Math.max(l + LAP.RUNOFF_MIN_M, Math.min(asph[i], l + LAP.RUNOFF_MAX_M)) : l + LAP.RUNOFF_MAX_M));
       return loopAverage(rateLimited(rateLimited(raw, LAP.EDGE_RATE_M, true), LAP.EDGE_RATE_M, false), 1).map((v, i) => Math.max(e[i], v));
     };
-    this.eL = outer(limL, asphL, capL, this.dL);
-    this.eR = outer(limR, asphR, capR, this.dR);
+    // (a designed circuit: the same widths past its own even line)
+    this.eL = outer(designed ? drawL : limL, designed ? null : asphL, capL, this.dL);
+    this.eR = outer(designed ? drawR : limR, designed ? null : asphR, capR, this.dR);
 
     // camber and banking: the measured edge height over the line's offset, a single odd measurement ignored (one at
     // Zandvoort's last corner put a 7 cm ridge across the road and spun the fastest bot)
@@ -320,6 +342,25 @@ export class LapModel {
   heightAt(i: number, side: number, o: number): number {
     const s = side > 0 ? this.slopeL[i] : this.slopeR[i];
     return this.Y[i] + s * Math.min(Math.max(0, o), this.edge(i, side) + 2);
+  }
+
+  /**
+   * The road surface's height at (x, z) near point i: its cross-section there and the next one towards (x, z),
+   * blended by how far along it lies (the road's own quads). The cross-section at i alone was up to 20 cm off on
+   * Spa's 17 % grades, and the run-off patches capped under it came up through the road in light grey blobs.
+   */
+  surfaceAt(i: number, x: number, z: number): number {
+    const n = this.n;
+    const dx = x - this.X[i];
+    const dz = z - this.Z[i];
+    const along = dx * this.TX[i] + dz * this.TZ[i];
+    const lateral = dx * this.NX[i] + dz * this.NZ[i];
+    const side = lateral >= 0 ? 1 : -1;
+    const j = (i + (along >= 0 ? 1 : n - 1)) % n;
+    const seg = Math.hypot(this.X[j] - this.X[i], this.Z[j] - this.Z[i]);
+    const f = seg > 1e-6 ? Math.min(1, Math.abs(along) / seg) : 0;
+    const oj = Math.abs((x - this.X[j]) * this.NX[j] + (z - this.Z[j]) * this.NZ[j]);
+    return this.heightAt(i, side, Math.abs(lateral)) * (1 - f) + this.heightAt(j, side, oj) * f;
   }
 
   /** Corner radius (m) at point i. */

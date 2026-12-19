@@ -15,6 +15,7 @@
  */
 import { hashSeed, mulberry32, type Surface, type TrackData } from '@apex/shared';
 import { GROUND, type CartoonBox, type CartoonData } from './cartoonData';
+import { Design } from './cartoonDesign';
 import { Ground } from './cartoonGround';
 import { LAP, LapModel } from './cartoonLap';
 import { MeshBuilder, PALETTE, cleanRuns, hash2, mix3, noise2, shade, styleOf, type CircuitStyle, type PlanMesh } from './cartoonMesh';
@@ -38,6 +39,12 @@ export const CARTOON = {
   RUNOFF_INSIDE_M: 5,
   RUNOFF_CORNER_M: 21,
   MIN_GAP_M: 2.6,
+  /** Where a measured layout has no wall within LAP.WALL_MAX_GAP_M: the synthetic barrier, at least this far past the
+   *  measured run-off, gravel or sand (m), at most this far from the asphalt (m), over gaps of at least this many
+   *  points (Spa's walls stand further out at Kemmel and the Bus Stop: 6 km of it had none). */
+  FILL_PAST_PATCH_M: 3,
+  FILL_MAX_M: 42,
+  FILL_MIN_RUN: 8,
   /** Asphalt before the synthetic gravel on the outside of tight corners (m). */
   APRON_M: 3,
   /** Concrete barrier: height over the road (m), thickness (m). */
@@ -76,6 +83,7 @@ export type LayerName =
   | 'lines'
   | 'gravel'
   | 'shoulder'
+  | 'verge'
   | 'terrain'
   | 'island'
   | 'cliff'
@@ -138,24 +146,40 @@ interface Rect {
 export function planCartoon(td: TrackData, data: CartoonData | null = null): CartoonPlan {
   const seed = hashSeed(td.id);
   const style = styleOf(td.id);
-  const lap = new LapModel(td, data);
+  const lap = new LapModel(td, data, !!style.designed && !!data);
   const roads = new RoadIndex(lap);
   const pit = new PitModel(td, lap, (x, z) => roads.nearestLap(x, z));
   if (pit.n > 1) roads.addPit(pit);
-  const ground = new Ground(td, roads, data, seed);
+  // a designed circuit: everything up to the barriers laid as strips along the lap, the ground under them
+  const design = style.designed && data ? new Design(lap, roads, data) : null;
+  const strips = design?.build(seed) ?? null;
+  if (strips && pit.n > 1) buildPaddock(pit, roads, strips.asphalt);
+  const laid = strips && { asphalt: strips.asphalt.mesh(), gravel: strips.gravel.mesh(), grass: strips.grass.mesh() };
+  const ground = new Ground(td, roads, data, seed, laid && Object.values(laid));
   const b = new Builders();
   const keepOut: Rect[] = [];
 
-  const barrier = [barrierLine(lap, roads, 1), barrierLine(lap, roads, -1)];
+  const barrier = design
+    ? design.walls.map((w, s) => offRoads(lap, roads, s === 0 ? 1 : -1, w))
+    : [barrierLine(lap, roads, ground, 1), barrierLine(lap, roads, ground, -1)];
   buildRoad(lap, b);
-  for (const side of [1, -1]) buildSides(lap, roads, ground, barrier[side > 0 ? 0 : 1], side, b, !data, seed, style);
-  const { tyres, boards, fences } = buildBarriers(lap, ground, barrier, b, seed);
+  for (const side of [1, -1]) buildSides(lap, roads, ground, barrier[side > 0 ? 0 : 1], side, b, !data, seed, style, !!design);
+  const { tyres, boards, fences } = buildBarriers(lap, ground, barrier, b, seed, design);
   const brakeBoards = placeBrakeBoards(lap, roads, ground, barrier);
   const pitParts = pit.n > 1 ? buildPit(pit, roads, b, keepOut) : { lamps: [] };
   const gantry = buildMarks(td, lap, roads, ground, b);
-  if (data) buildBuildings(data.boxes, roads, b, keepOut);
+  if (data) {
+    // (behind the barriers only)
+    const clear = design ? data.boxes.filter((x) => x.overhead || !boxOnCircuit(x, roads, lap, design)) : data.boxes;
+    buildBuildings(clear, roads, b, keepOut);
+  }
   const stands = placeStands(td, lap, roads, ground, barrier, keepOut, seed);
-  const trees = plantTrees(ground, keepOut, seed);
+  const inside = (x: number, z: number) => {
+    if (!design) return false;
+    const { i } = roads.nearestLap(x, z);
+    return design.within(i, (x - lap.X[i]) * lap.NX[i] + (z - lap.Z[i]) * lap.NZ[i], 5);
+  };
+  const trees = plantTrees(ground, keepOut, seed, inside);
   const { mountains, balloons } = farProps(roads, ground, seed);
 
   const collision: PlanCollision[] = [];
@@ -163,12 +187,13 @@ export function planCartoon(td: TrackData, data: CartoonData | null = null): Car
     if (m.indices.length) collision.push({ surface, positions: m.positions, indices: m.indices });
   };
   push('asphalt', b.roadC.mesh());
-  push('asphalt', ground.patches.asphalt);
+  push('asphalt', laid?.asphalt ?? ground.patches.asphalt);
   push('curb', b.kerbC.mesh());
   push('gravel', b.gravelC.mesh());
-  push('gravel', ground.patches.gravel);
+  push('gravel', laid?.gravel ?? ground.patches.gravel);
   push('sand', ground.patches.sand);
   push('grass', b.grassC.mesh());
+  if (laid) push('grass', laid.grass);
   push('grass', ground.terrain);
   push('grass', ground.island);
   push('wall', b.wallC.mesh());
@@ -181,14 +206,15 @@ export function planCartoon(td: TrackData, data: CartoonData | null = null): Car
       lines: b.lines.mesh(),
       gravel: b.gravel.mesh(),
       shoulder: b.shoulder.mesh(),
+      verge: laid?.grass ?? new MeshBuilder().mesh(),
       terrain: ground.terrain,
       island: ground.island,
       cliff: ground.cliffs,
       barrier: b.barrier.mesh(),
       garage: b.garage.mesh(),
       buildings: b.buildings.mesh(),
-      patchAsphalt: ground.patches.asphalt,
-      patchGravel: ground.patches.gravel,
+      patchAsphalt: laid?.asphalt ?? ground.patches.asphalt,
+      patchGravel: laid?.gravel ?? ground.patches.gravel,
       patchSand: ground.patches.sand,
     },
     collision,
@@ -322,6 +348,7 @@ function buildSides(
   synthetic: boolean,
   seed: number,
   style: CircuitStyle,
+  designed: boolean,
 ): void {
   const C = CARTOON;
   const { n, X, Z, NX, NZ } = lap;
@@ -333,7 +360,8 @@ function buildSides(
     const [x, z] = point(i, edge(i) + o);
     return !roads.onRoad(x, z) && ground.surface(x, z) === GROUND.grass;
   };
-  const verge = new Uint8Array(n).map((_, i) => (grassAt(i, C.VERGE_W_M / 2) && grassAt(i, C.VERGE_W_M) ? 1 : 0));
+  // (a designed circuit's verges are its strips')
+  const verge = new Uint8Array(n).map((_, i) => (!designed && grassAt(i, C.VERGE_W_M / 2) && grassAt(i, C.VERGE_W_M) ? 1 : 0));
   const slope = new Uint8Array(n).map((_, i) => (verge[i] && grassAt(i, C.VERGE_W_M + C.SHOULDER_W_M / 2) && grassAt(i, C.VERGE_W_M + C.SHOULDER_W_M) ? 1 : 0));
   const vergeCol = (i: number) => shade(PALETTE.verge, 0.97 + 0.06 * noise2(lap.S[i] / 30, side, seed + 3));
   sideStrip(
@@ -439,18 +467,18 @@ function buildSides(
 }
 
 /**
- * Where a side's barrier stands (m from the centreline, the wall's middle; NaN: none): the measured wall, or the
- * synthetic run-off (or half way to another road that is closer, none where it is too close). Never on a road: at a
- * sharp junction the road leaving it passes where the barrier of the road before it would stand.
+ * Where a side's barrier stands (m from the centreline, the wall's middle; NaN: none): the measured wall; where none
+ * was measured (or the layout has no measurements), the synthetic run-off's (or half way to another road that is
+ * closer, none where it is too close), past any measured run-off. Never on a road: at a sharp junction the road
+ * leaving it passes where the barrier of the road before it would stand.
  */
-function barrierLine(lap: LapModel, roads: RoadIndex, side: number): Float64Array {
+function barrierLine(lap: LapModel, roads: RoadIndex, ground: Ground, side: number): Float64Array {
   const C = CARTOON;
   const { n } = lap;
   const s = side > 0 ? 0 : 1;
   let line: Float64Array;
   const measured = lap.walls?.[s] ?? null;
-  if (measured) line = measured.map((w) => w + C.BARRIER_T_M / 2);
-  else {
+  {
     const want = new Float64Array(n);
     for (let i = 0; i < n; i++) {
       const r = lap.radius(i);
@@ -492,7 +520,20 @@ function barrierLine(lap: LapModel, roads: RoadIndex, side: number): Float64Arra
       line[i] = Math.min(raw[i], v / c);
     }
   }
-  const { X, Z, NX, NZ } = lap;
+  if (measured)
+    line = withMeasured(
+      lap,
+      ground,
+      side,
+      measured.map((w) => w + C.BARRIER_T_M / 2),
+      line,
+    );
+  return offRoads(lap, roads, side, line);
+}
+
+/** The line without the points (and the pieces after them) that stand on a road. */
+function offRoads(lap: LapModel, roads: RoadIndex, side: number, line: Float64Array): Float64Array {
+  const { n, X, Z, NX, NZ } = lap;
   for (let i = 0; i < n; i++) {
     const w = line[i];
     if (Number.isNaN(w)) continue;
@@ -512,6 +553,7 @@ function buildBarriers(
   barrier: Float64Array[],
   b: Builders,
   seed: number,
+  design: Design | null,
 ): { tyres: number[]; boards: number[]; fences: number[] } {
   const C = CARTOON;
   const { n, X, Y, Z, NX, NZ } = lap;
@@ -534,10 +576,10 @@ function buildBarriers(
       const az = Z[i] + NZ[i] * side * wi;
       const bx = X[j] + NX[j] * side * wj;
       const bz = Z[j] + NZ[j] * side * wj;
-      const ga = ground.heightAt(ax, az);
-      const gb = ground.heightAt(bx, bz);
-      const ra = lap.heightAt(i, side, wi);
-      const rb = lap.heightAt(j, side, wj);
+      const ra = design ? design.heightAt(i, side, wi) : lap.heightAt(i, side, wi);
+      const rb = design ? design.heightAt(j, side, wj) : lap.heightAt(j, side, wj);
+      const ga = design ? ra : ground.heightAt(ax, az);
+      const gb = design ? rb : ground.heightAt(bx, bz);
       const topA = Math.max(ra, ga) + C.BARRIER_H_M;
       const topB = Math.max(rb, gb) + C.BARRIER_H_M;
       const botA = Math.min(ra - 0.6, ga - 0.3);
@@ -557,7 +599,7 @@ function buildBarriers(
           const f = (k + 0.5) / m;
           const x = ax + (bx - ax) * f - onx * (t + 0.45);
           const z = az + (bz - az) * f - onz * (t + 0.45);
-          tyres.push(x, Math.max(ground.heightAt(x, z), Y[i] - 0.3), z);
+          tyres.push(x, design ? design.heightAt(i, side, wi - t - 0.45) : Math.max(ground.heightAt(x, z), Y[i] - 0.3), z);
         }
       }
       // chevrons behind the tightest corners, boards along the straights (every ~60 m)
@@ -612,6 +654,47 @@ function placeBrakeBoards(lap: LapModel, roads: RoadIndex, ground: Ground, barri
   return out;
 }
 
+/**
+ * The measured wall, and in its gaps of FILL_MIN_RUN points or more the synthetic one, moved out past the measured
+ * run-off (its end eased along the gap), within FILL_MAX_M of the asphalt.
+ */
+function withMeasured(lap: LapModel, ground: Ground, side: number, wall: Float64Array, synth: Float64Array): Float64Array {
+  const C = CARTOON;
+  const { n, X, Z, NX, NZ } = lap;
+  const out = Float64Array.from(wall);
+  // where the measured run-off beside the lap ends (m from the centreline): its asphalt, gravel or sand up to the
+  // first 4 m of grass (past that, another road or a car park is not this corner's run-off)
+  const past = new Float64Array(n);
+  for (let i = 0; i < n; i++) {
+    const e = lap.edge(i, side);
+    let last = e;
+    for (let o = e + 1; o <= e + C.FILL_MAX_M && o - last <= 4; o += 1) {
+      const t = ground.surface(X[i] + NX[i] * side * o, Z[i] + NZ[i] * side * o);
+      if (t === GROUND.asphalt || t === GROUND.curb || t === GROUND.gravel || t === GROUND.sand) last = o;
+    }
+    past[i] = last + C.FILL_PAST_PATCH_M;
+  }
+  const want = new Float64Array(n).map((_, i) => {
+    if (Number.isNaN(synth[i])) return NaN;
+    const w = Math.max(synth[i], past[i]);
+    return w > lap.edge(i, side) + C.FILL_MAX_M ? NaN : w;
+  });
+  // eased over ±4 points (the run-off's end moves cell by cell)
+  const eased = want.map((w, i) => {
+    if (Number.isNaN(w)) return NaN;
+    let m = w;
+    for (let j = -4; j <= 4; j++) {
+      const v = want[(i + j + n) % n];
+      if (!Number.isNaN(v)) m = Math.max(m, v);
+    }
+    return m;
+  });
+  const gap = new Uint8Array(n).map((_, i) => (Number.isNaN(wall[i]) && !Number.isNaN(eased[i]) ? 1 : 0));
+  const fill = cleanRuns(gap, C.FILL_MIN_RUN);
+  for (let i = 0; i < n; i++) if (fill[i]) out[i] = eased[i];
+  return out;
+}
+
 /* ---------------------------------------------------------------------------------------------- pit lane --- */
 
 /** The pit lane, its shoulders and line, the garages (their front a wall: the boxes are measured against it). */
@@ -621,25 +704,32 @@ function buildPit(pit: PitModel, roads: RoadIndex, b: Builders, keepOut: Rect[])
   const lamps: number[] = [];
   const first = b.pit.count;
   const firstC = b.roadC.count;
+  // where the lane lies on the lap's asphalt (its entry and exit) it runs under the lap, rising again past the edge:
+  // drawn flat at its own height it covered the lap's edge and its painted line (after La Source the line vanished in
+  // stretches), and with only two points across it came up through the road in a wedge at the Bus Stop
+  const COLS = 6;
   for (let k = 0; k < n; k++) {
     const tint = 0.97 + 0.05 * noise2(k / 15, 9, 0);
-    const [ax, az] = pit.at(k, -pit.inner());
-    const [bx, bz] = pit.at(k, pit.outer(k));
-    b.pit.v(ax, Y[k], az, shade(PALETTE.pit, tint));
-    b.pit.v(bx, Y[k], bz, shade(PALETTE.pit, tint));
-    b.roadC.v(ax, Y[k] - 0.004, az);
-    b.roadC.v(bx, Y[k] - 0.004, bz);
+    for (let c = 0; c <= COLS; c++) {
+      const [x, z] = pit.at(k, -pit.inner() + ((pit.inner() + pit.outer(k)) * c) / COLS);
+      const r = roads.lapSurface(x, z);
+      const y = r.fromEdge < 6 ? Math.min(Y[k], r.y - 0.04 + 0.1 * Math.max(0, r.fromEdge - 0.5)) : Y[k];
+      b.pit.v(x, y, z, shade(PALETTE.pit, tint));
+      b.roadC.v(x, y - 0.004, z);
+    }
   }
   for (let k = 0; k < n - 1; k++)
     for (const [m, f] of [
       [b.pit, first],
       [b.roadC, firstC],
-    ] as const) {
-      const a = f + k * 2;
-      // up-facing whichever side the garages are on
-      if (away > 0) m.quad(a, a + 2, a + 3, a + 1);
-      else m.quad(a, a + 1, a + 3, a + 2);
-    }
+    ] as const)
+      for (let c = 0; c < COLS; c++) {
+        const a = f + k * (COLS + 1) + c;
+        const d = a + COLS + 1;
+        // up-facing whichever side the garages are on
+        if (away > 0) m.quad(a, d, d + 1, a + 1);
+        else m.quad(a, a + 1, d + 1, d);
+      }
   // shoulders where the lane is off the circuit, never over the circuit's asphalt (a ceiling over it where the lane
   // runs higher)
   for (let k = 0; k < n - 1; k++) {
@@ -768,6 +858,46 @@ function buildPit(pit: PitModel, roads: RoadIndex, b: Builders, keepOut: Rect[])
   return { lamps };
 }
 
+/** A designed circuit's paddock: one clean apron of asphalt behind the garages, the length of the service zone. */
+function buildPaddock(pit: PitModel, roads: RoadIndex, m: MeshBuilder): void {
+  const PADDOCK_M = 30;
+  const COLS = 12;
+  const from = PIT.BOX_M;
+  const first = m.count;
+  const k0 = Math.max(0, pit.boxFrom - 4);
+  const k1 = Math.min(pit.n - 1, pit.boxTo + 4);
+  for (let k = k0; k <= k1; k++) {
+    // short of any other road behind the garages (after La Source the pit exit closes in on them)
+    let depth = CARTOON.GARAGE_DEPTH_M + PADDOCK_M;
+    for (let o = from + 2; o < from + depth; o += 1) if (roads.onRoad(...pit.at(k, o), 9)) depth = o - from;
+    for (let c = 0; c <= COLS; c++) {
+      const [x, z] = pit.at(k, from + (depth * c) / COLS);
+      m.v(x, Math.min(pit.Y[k] - 0.02, roads.capNear(x, z, 0.05, 0.1)), z, PALETTE.apron);
+    }
+  }
+  for (let k = 0; k < k1 - k0; k++)
+    for (let c = 0; c < COLS; c++) {
+      const a = first + k * (COLS + 1) + c;
+      const b = a + COLS + 1;
+      if (pit.away > 0) m.quad(a, b, b + 1, a + 1);
+      else m.quad(a, a + 1, b + 1, b);
+    }
+}
+
+/** Does a building stand on the circuit (inside the barriers)? */
+function boxOnCircuit(box: CartoonBox, roads: RoadIndex, lap: LapModel, design: Design): boolean {
+  const ax = Math.sin(box.yaw);
+  const az = Math.cos(box.yaw);
+  for (let u = -1; u <= 1; u += 0.25)
+    for (const w of [-1, 0, 1]) {
+      const x = box.x + ax * u * box.len * 0.5 - az * w * box.wid * 0.5;
+      const z = box.z + az * u * box.len * 0.5 + ax * w * box.wid * 0.5;
+      const { i } = roads.nearestLap(x, z);
+      if (roads.onRoad(x, z, 5) || design.within(i, (x - lap.X[i]) * lap.NX[i] + (z - lap.Z[i]) * lap.NZ[i], 3)) return true;
+    }
+  return false;
+}
+
 /* --------------------------------------------------------------------------- lines, grid, gantry, stands --- */
 
 /** The chequered finish line, the start line, the grid marks and the start gantry. */
@@ -876,7 +1006,10 @@ function buildBuildings(boxes: CartoonBox[], roads: RoadIndex, b: Builders, keep
     const h = hash2(Math.round(box.x), Math.round(box.z), 77);
     const wall = box.overhead ? PALETTE.barrierDark : PALETTE.walls[Math.floor(h * PALETTE.walls.length)];
     const roof = box.overhead ? PALETTE.barrierTop : PALETTE.roofs[Math.floor(((h * 7) % 1) * PALETTE.roofs.length)];
-    const tall = box.y1 - box.y0 > 5.5;
+    const height = box.y1 - box.y0;
+    // a pitched roof on the smaller ones (its ridge along the length), a flat one with a parapet on the large
+    const pitched = !box.overhead && box.wid <= 18 && height < 14;
+    const ridgeH = pitched ? Math.min(5, box.wid * 0.32) : 0;
     for (let e = 0; e < 4; e++) {
       const [x0, z0] = pts[e];
       const [x1, z1] = pts[(e + 1) % 4];
@@ -892,12 +1025,23 @@ function buildBuildings(boxes: CartoonBox[], roads: RoadIndex, b: Builders, keep
           col,
           true,
         );
-      if (tall && !box.overhead) {
-        const wy = box.y1 - 2.2;
-        face(box.y0, wy, wall);
-        face(wy, wy + 1.1, PALETTE.window);
-        face(wy + 1.1, box.y1, wall);
-      } else face(box.y0, box.y1, wall);
+      if (box.overhead) face(box.y0, box.y1, wall);
+      else {
+        // a dark plinth, then storeys of 3.5 m, each a wall with a window band (none on short walls)
+        const plinth = Math.min(0.6, height * 0.1);
+        face(box.y0, box.y0 + plinth, shade(wall, 0.6));
+        const long = Math.hypot(x1 - x0, z1 - z0) > 3.5;
+        let y = box.y0 + plinth;
+        while (y < box.y1 - 0.01) {
+          const top = Math.min(box.y1, y + 3.5);
+          if (long && top - y > 2.4) {
+            face(y, y + 1.1, wall);
+            face(y + 1.1, y + 2.3, PALETTE.window);
+            face(y + 2.3, top, wall);
+          } else face(y, top, wall);
+          y = top;
+        }
+      }
       if (!box.overhead)
         b.wallC.face(
           [
@@ -909,11 +1053,77 @@ function buildBuildings(boxes: CartoonBox[], roads: RoadIndex, b: Builders, keep
           [1, 1, 1],
         );
     }
-    b.buildings.face(
-      pts.map(([x, z]) => [x, box.y1, z]),
-      roof,
-      true,
-    );
+    if (pitched) {
+      // the ridge along the length, gables at the ends, eaves 0.5 m out
+      const eave = 0.5;
+      const out = (u: number, w: number): [number, number] => [
+        box.x + ax * u * (box.len * 0.5 + eave) - az * w * (box.wid * 0.5 + eave),
+        box.z + az * u * (box.len * 0.5 + eave) + ax * w * (box.wid * 0.5 + eave),
+      ];
+      const ridge = (u: number): [number, number] => [box.x + ax * u * (box.len * 0.5 + eave), box.z + az * u * (box.len * 0.5 + eave)];
+      const yE = box.y1 - 0.25;
+      const yR = box.y1 + ridgeH;
+      const [a0, a1, a2, a3] = [out(-1, -1), out(1, -1), out(1, 1), out(-1, 1)];
+      const [r0, r1] = [ridge(-1), ridge(1)];
+      // the two slopes (each seen from above), double-sided by drawing both windings
+      for (const [p, q] of [
+        [a0, a1],
+        [a2, a3],
+      ] as const) {
+        const rp = p === a0 ? r0 : r1;
+        const rq = q === a1 ? r1 : r0;
+        const quad = [
+          [p[0], yE, p[1]],
+          [q[0], yE, q[1]],
+          [rq[0], yR, rq[1]],
+          [rp[0], yR, rp[1]],
+        ];
+        b.buildings.face(quad, roof, false);
+        b.buildings.face(quad, roof, true);
+      }
+      // gables: the wall's triangle under each end of the ridge
+      for (const u of [-1, 1]) {
+        const [g0, g1] = [corner(u, -1), corner(u, 1)];
+        const r = [box.x + ax * u * box.len * 0.5, box.z + az * u * box.len * 0.5];
+        const v0 = b.buildings.v(g0[0], box.y1, g0[1], wall);
+        const v1 = b.buildings.v(g1[0], box.y1, g1[1], wall);
+        const v2 = b.buildings.v(r[0], yR - 0.2, r[1], wall);
+        b.buildings.tri(v0, v1, v2);
+        b.buildings.tri(v0, v2, v1);
+      }
+    } else {
+      b.buildings.face(
+        pts.map(([x, z]) => [x, box.y1, z]),
+        roof,
+        true,
+      );
+      if (!box.overhead && box.len > 8 && box.wid > 8)
+        // a parapet round the flat roof
+        for (let e = 0; e < 4; e++) {
+          const [x0, z0] = pts[e];
+          const [x1, z1] = pts[(e + 1) % 4];
+          b.buildings.face(
+            [
+              [x0, box.y1, z0],
+              [x1, box.y1, z1],
+              [x1, box.y1 + 0.6, z1],
+              [x0, box.y1 + 0.6, z0],
+            ],
+            shade(wall, 0.85),
+            true,
+          );
+          b.buildings.face(
+            [
+              [x0, box.y1, z0],
+              [x1, box.y1, z1],
+              [x1, box.y1 + 0.6, z1],
+              [x0, box.y1 + 0.6, z0],
+            ],
+            shade(wall, 0.75),
+            false,
+          );
+        }
+    }
     if (box.overhead)
       b.buildings.face(
         pts.map(([x, z]) => [x, box.y0, z]),
@@ -928,7 +1138,7 @@ function buildBuildings(boxes: CartoonBox[], roads: RoadIndex, b: Builders, keep
 /* ------------------------------------------------------------------------------------------ trees, far props --- */
 
 /** Trees in clusters on the grass, clear of the roads, the buildings and the stands; sparser far out. */
-function plantTrees(ground: Ground, keepOut: Rect[], seed: number): number[] {
+function plantTrees(ground: Ground, keepOut: Rect[], seed: number, inside: (x: number, z: number) => boolean): number[] {
   const C = CARTOON;
   const r = mulberry32(seed + 61);
   const trees: number[] = [];
@@ -947,7 +1157,7 @@ function plantTrees(ground: Ground, keepOut: Rect[], seed: number): number[] {
         const px = x + (r() - 0.5) * step * 0.9;
         const pz = z + (r() - 0.5) * step * 0.9;
         if (ground.near(px, pz) === far || blocked(px, pz)) continue;
-        if (far ? !ground.onIsland(px, pz, 1) : ground.fromRoad(px, pz) < C.TREE_CLEAR_M || ground.surface(px, pz) !== GROUND.grass) continue;
+        if (far ? !ground.onIsland(px, pz, 1) : ground.fromRoad(px, pz) < C.TREE_CLEAR_M || ground.surface(px, pz) !== GROUND.grass || inside(px, pz)) continue;
         add(px, pz, far);
       }
   }

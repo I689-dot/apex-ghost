@@ -218,7 +218,7 @@ export class RoadIndex {
     const lateral = dx * lap.NX[bi] + dz * lap.NZ[bi];
     const side = lateral >= 0 ? 1 : -1;
     const o = Math.abs(lateral);
-    return { y: lap.heightAt(bi, side, o), fromEdge: o - lap.edge(bi, side) };
+    return { y: lap.surfaceAt(bi, x, z), fromEdge: o - lap.edge(bi, side) };
   }
 
   /** The lap's surface at its point nearest (x, z): the cross-section's height there, and how far (x, z) is from the
@@ -229,7 +229,7 @@ export class RoadIndex {
     const lateral = (x - lap.X[i]) * lap.NX[i] + (z - lap.Z[i]) * lap.NZ[i];
     const side = lateral >= 0 ? 1 : -1;
     const o = Math.abs(lateral);
-    return { y: lap.heightAt(i, side, o), fromEdge: o - lap.edge(i, side) };
+    return { y: lap.surfaceAt(i, x, z), fromEdge: o - lap.edge(i, side) };
   }
 
   /** The pit lane's surface nearest (x, z) within its buckets (NaN height where none): height, distance from its edge. */
@@ -278,6 +278,19 @@ export class RoadIndex {
         return hit;
       });
       if (hit) return r;
+    }
+    return Infinity;
+  }
+
+  /** How far from the centreline (m, along the normal on `side`) lap point i meets the pit lane's asphalt. */
+  pitAt(i: number, side: number, from: number, max: number): number {
+    if (!this.pit) return Infinity;
+    const lap = this.lap;
+    for (let r = from; r <= max; r += 0.5) {
+      const x = lap.X[i] + lap.NX[i] * side * r;
+      const z = lap.Z[i] + lap.NZ[i] * side * r;
+      const p = this.pitSurface(x, z);
+      if (p.fromEdge < 0.6) return r;
     }
     return Infinity;
   }

@@ -105,11 +105,13 @@ export const PALETTE = {
 
 /** What differs between circuits: Spa's kerbs are red and yellow (as the cartoon Spa the user pointed to). */
 export interface CircuitStyle {
+  /** Its surroundings designed as strips along the lap (cartoonDesign.ts) instead of traced from the map's grid. */
+  designed?: boolean;
   kerb: readonly [RGB, RGB];
 }
 
 export function styleOf(layoutId: string): CircuitStyle {
-  if (layoutId.startsWith('spa')) return { kerb: [PALETTE.kerbRed, PALETTE.kerbYellow] };
+  if (layoutId.startsWith('spa')) return { kerb: [PALETTE.kerbRed, PALETTE.kerbYellow], designed: true };
   return { kerb: [PALETTE.kerbRed, PALETTE.kerbWhite] };
 }
 

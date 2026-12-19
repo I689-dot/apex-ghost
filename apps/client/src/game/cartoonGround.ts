@@ -66,6 +66,8 @@ export class Ground {
     private readonly roads: RoadIndex,
     private readonly data: CartoonData | null,
     private readonly seed: number,
+    /** Surfaces laid over the ground (a designed circuit's strips): no patches then, the ground stays under them. */
+    over: PlanMesh[] | null = null,
   ) {
     const G = GROUND_PLAN;
     const b = roads.bounds;
@@ -149,8 +151,11 @@ export class Ground {
       this.gh[v] = this.heightFor(x, z);
     }
 
-    this.patches = { asphalt: this.patchMesh('asphalt'), gravel: this.patchMesh('gravel'), sand: this.patchMesh('sand') };
-    for (const m of Object.values(this.patches)) this.sinkUnder(m);
+    const none = () => new MeshBuilder().mesh();
+    this.patches = over
+      ? { asphalt: none(), gravel: none(), sand: none() }
+      : { asphalt: this.patchMesh('asphalt'), gravel: this.patchMesh('gravel'), sand: this.patchMesh('sand') };
+    for (const m of over ?? Object.values(this.patches)) this.sinkUnder(m);
     this.terrain = this.terrainMesh();
     const { island, cliffs } = this.islandMeshes();
     this.island = island;
