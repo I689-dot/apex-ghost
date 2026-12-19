@@ -133,7 +133,7 @@ func tear_parts(visual: CarVisual, zones: PackedFloat32Array, before: PackedFloa
 
 ## No car contact in the pit lane (the user, 2026-11-16): a car simulated here that is in the pit lane passes
 ## through the others, and they through it; it is solid again once out of the lane and clear of every car (it never
-## turns solid inside another).
+## turns solid inside another). So is a car just put back on the track (Vehicle.place).
 func pit_lane_contact() -> void:
 	for sv: Array in simulated():
 		var id: String = sv[0]

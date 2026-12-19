@@ -31,6 +31,11 @@ const SURFACE_PROPS := {
 ## What one step of car-to-car contact may do to a car.
 const CAR_CONTACT := {"maxDvy": 0.6, "maxDwTilt": 0.5, "maxDv": 16.0}
 
+## What a wall may do to a car touching it: it turns it, slows it and scrapes along it, but does not lift it or tip it over
+## (a corner of the body under a barrier's edge was pushed up a little every step: 1 hit in 30 at speed ended on the
+## roof). Upward speed a step (m/s), roll and pitch a step and at most (rad/s).
+const WALL_CONTACT := {"maxDvy": 0.05, "maxDwTilt": 0.15, "maxTilt": 1.0}
+
 const TYRE_TEMP := {
 	"optimumC": 85.0, "windowC": 6.0, "coldPenalty": 0.12, "coldSpanC": 30.0, "hotPenalty": 0.1, "hotSpanC": 25.0,
 	"heatCapacity": 6000.0, "coolBase": 13.0, "coolPerMs": 1.2, "rolling": 0.0075, "flex": 0.006, "road": 50.0,

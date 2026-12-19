@@ -2145,8 +2145,22 @@ slopes, launch, downshift; `HZ=60` for a phone), the old car's numbers first.
   braking's turn-in +22 / +12 % at 120 / 60 Hz -> +57 / +56 (a car slowing that much at the same cornering force turns
   43 % faster: the old one pushed on); on the keys, lifting off at 180 with full lock slid 19 deg, now 4.5. Bot laps
   1-5 s faster (Spa 2:29.2 -> 2:26.8). The ten cars' spread at Spa as before (4.5 s), at Barcelona half.
-- **Cost**: 206 us a bot's step (191 before); the kerb rays add about 75 us to the player's car only.
+- **Cost**: 206 us a bot's step (191 before); the kerb rays add 84 us to the player's car only.
 - Lap records set before this day were driven on the slower car.
 - **Left out, on purpose:** finite-element and soft-soil tyres and a flexing chassis (Chrono runs them slower than real
   time; a GT3 tub's twist is far under what its springs do), bump steer (designed out of a racing car), force feedback
   (Godot has no wheel interface). Rigs of Rods is GPL: no code from it.
+
+## Godot: walls that do not tip a car, cars put back that are not solid (2026-12-19)
+
+Found while the new physics was checked in full races; both were there before it.
+
+- **Walls** (`WALL_CONTACT`, `Vehicle.limit_wall_contact`; `tests/wall_test.gd`): a barrier's edge under a corner of the
+  body pushed it up a little every step, and at 150 km/h one hit in 30 ended on the roof. While it touches a wall a car
+  gains no upward speed and at most 1 rad/s of roll or pitch; the wall still turns and slows it. 1,256 runs at the walls
+  of six circuits: 44 rollovers -> 11, those left where there is no wall and the model ends.
+- **A car put back on the track** (`Vehicle.place`; `tests/overlap_test.gd`): a stuck bot goes back to the last gate, also
+  when another car stands there. The solver pushed it up onto the other's roof: no road under its wheels, the car below
+  held down, both there to the end of the race (two or three of twelve, in some races). It is now not solid until clear
+  of the others, the pit lane's rule. That rule itself was half a rule: a car that is not solid kept its collision layer,
+  so the solid ones still hit it; it leaves the layer too.

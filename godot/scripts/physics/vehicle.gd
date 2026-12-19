@@ -239,7 +239,9 @@ func _apply_groups() -> void:
 		m |= C.LAYER_WALL
 	if _contact_on:
 		m |= C.LAYER_CAR | C.LAYER_PROXY
-	collision_layer = C.LAYER_CAR
+	# (off its own layer too: a body meets another when either looks for the other, so the solid cars still hit a car
+	# that was not)
+	collision_layer = C.LAYER_CAR if _contact_on else 0
 	collision_mask = m
 
 ## Grip left in the tyres from wear and temperature, of the weaker axle (for the AI's speed profile).
@@ -278,6 +280,11 @@ func place(x: float, y: float, z: float, yaw: float) -> void:
 	var gh: Dictionary = ground.cast(Vector3(x, y + 1.2, z), Vector3.DOWN, 3.0)
 	var gy: float = gh.pos.y + 0.005 if not gh.is_empty() else y + 0.05
 	_teleport(Transform3D(Basis(Vector3.UP, yaw), Vector3(x, gy, z)), Vector3.ZERO, Vector3.ZERO)
+	# another car may stand here (the last gate, where every stuck car is put back): not solid until it is clear of it
+	# (SessionContact.pit_lane_contact). Two bots solid inside each other could not move, were put back on the same spot
+	# every 4 s, and never finished the race
+	if _contact_on:
+		set_contact(false)
 	for w in wheels:
 		w.omega = 0.0
 		w.settle()
@@ -325,6 +332,20 @@ func limit_car_contact() -> void:
 	var pitch := clampf(dw.dot(b.x), -cc.maxDwTilt, cc.maxDwTilt)
 	angular_velocity = _pre_ang + up * b.y + roll * b.z + pitch * b.x
 
+## The same after a step in which it touched a wall (WALL_CONTACT).
+func limit_wall_contact() -> void:
+	var wc := C.WALL_CONTACT
+	var v := linear_velocity
+	v.y = minf(v.y, maxf(_pre_vel.y, 0.0) + wc.maxDvy)
+	linear_velocity = v
+	var b := global_transform.basis
+	var w := angular_velocity
+	var roll0 := _pre_ang.dot(b.z)
+	var pitch0 := _pre_ang.dot(b.x)
+	var roll := clampf(clampf(w.dot(b.z), roll0 - wc.maxDwTilt, roll0 + wc.maxDwTilt), -wc.maxTilt, wc.maxTilt)
+	var pitch := clampf(clampf(w.dot(b.x), pitch0 - wc.maxDwTilt, pitch0 + wc.maxDwTilt), -wc.maxTilt, wc.maxTilt)
+	angular_velocity = b.y * w.dot(b.y) + b.z * roll + b.x * pitch
+
 func consume_impacts() -> Array:
 	var out := impacts
 	impacts = []
@@ -348,6 +369,12 @@ func _touching_car() -> bool:
 			return true
 	return false
 
+func _touching_wall() -> bool:
+	for b in get_colliding_bodies():
+		if b is CollisionObject3D and (b.collision_layer & C.LAYER_WALL) != 0:
+			return true
+	return false
+
 func _physics_process(dt: float) -> void:
 	Prof.b("vehicle")
 	_phys_inner(dt)
@@ -358,6 +385,8 @@ func _phys_inner(dt: float) -> void:
 		return
 	if _touching_car():
 		limit_car_contact()
+	if _touching_wall():
+		limit_wall_contact()
 	step(dt, controls)
 	_pre_vel = linear_velocity
 	_pre_ang = angular_velocity
