@@ -37,6 +37,20 @@ def ew(o):
     return 'W' if o < 0 else 'E'
 
 
+def ns(a):
+    """A tile name's latitude letter (south of the equator: Interlagos, Albert Park)."""
+    return 'S' if a < 0 else 'N'
+
+
+def spacing(path):
+    """A GeoTIFF's degrees per pixel (latitude, longitude), from its own tag. The DEM's longitude spacing follows the
+    latitude (1.5" from 50 degrees, 1" below it): taken as 1.5" everywhere, every circuit south of 50 degrees read its
+    hills from the wrong longitude (Imola's road at 340 m, its DEM 39 m)."""
+    with Image.open(path) as im:
+        dlo, dla = im.tag_v2[33550][:2]
+    return float(dla), float(dlo)
+
+
 class Geo:
     def __init__(self, fit):
         f = json.load(open(fit))
@@ -238,11 +252,13 @@ def main():
     span = max(R1, COVER_HALF) * 1.5
     la_c, lo_c = G.latlon(np.array([cx - span, cx + span, cx - span, cx + span]), np.array([cz - span, cz - span, cz + span, cz + span]))
     box = (la_c.min(), la_c.max(), lo_c.min(), lo_c.max())
-    # (the tiles' longitude spacing is 1.5" between 50 and 60 degrees north)
     lats = range(int(np.floor(box[0])), int(np.floor(box[1])) + 1)
     lons = range(int(np.floor(box[2])), int(np.floor(box[3])) + 1)
-    dem_tiles = [(os.path.join(dl, f'Copernicus_DSM_COG_10_N{a:02d}_00_{ew(o)}{abs(o):03d}_00_DEM.tif'), a + 1.0, float(o), 1 / 3600, 1.5 / 3600) for a in lats for o in lons]
-    dem = Raster([t for t in dem_tiles if os.path.exists(t[0])], box)
+    dem_tiles = [(os.path.join(dl, f'Copernicus_DSM_COG_10_{ns(a)}{abs(a):02d}_00_{ew(o)}{abs(o):03d}_00_DEM.tif'), a + 1.0, float(o)) for a in lats for o in lons]
+    dem_tiles = [t for t in dem_tiles if os.path.exists(t[0])]
+    if not dem_tiles:
+        raise SystemExit(f'[far] no DEM tile of {dl} covers the circuit')
+    dem = Raster([(*t, *spacing(t[0])) for t in dem_tiles], box)
     # the real heights in the game frame (vertical scale as the horizontal: the game frame is the model at 1.0103)
     la, lo = G.latlon(cl[:, 0], cl[:, 2])
     e0 = float(np.nanmedian(dem.sample(la, lo) - G.s * cl[:, 1]))
@@ -321,7 +337,7 @@ def main():
     cov_tiles = []
     for a in sorted({int(np.floor(v / 3) * 3) for v in (box[0], box[1])}):
         for o in sorted({int(np.floor(v / 3) * 3) for v in (box[2], box[3])}):
-            cov_tiles.append((os.path.join(dl, f'ESA_WorldCover_10m_2021_v200_N{a:02d}{ew(o)}{abs(o):03d}_Map.tif'), a + 3.0, float(o), 1 / 12000, 1 / 12000))
+            cov_tiles.append((os.path.join(dl, f'ESA_WorldCover_10m_2021_v200_{ns(a)}{abs(a):02d}{ew(o)}{abs(o):03d}_Map.tif'), a + 3.0, float(o), 1 / 12000, 1 / 12000))
     cov = Raster([t for t in cov_tiles if os.path.exists(t[0])], box, nearest=True)
     px = 2 * COVER_HALF / COVER_PX
     acc = np.zeros((COVER_PX, COVER_PX, 4), np.float32)
