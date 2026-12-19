@@ -199,6 +199,13 @@ export class PitLaneMonitor {
     return null;
   }
 
+  /** Put in a box without driving in (a tow): in the lane at point k, its stop already begun. */
+  towedTo(k: number): void {
+    this.index = k;
+    this.inLane = true;
+    this.inBoxStop = true;
+  }
+
   get limitMs(): number {
     return this.lane.speedLimitKmh / 3.6;
   }

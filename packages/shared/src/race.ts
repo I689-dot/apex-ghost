@@ -152,6 +152,16 @@ export function driveThroughCostMs(track: TrackRaceData): number {
   return Math.round(Math.min(45, Math.max(15, s))) * 1000;
 }
 
+/**
+ * How long a driver's own tow to the pits takes in the race (ms): the rest of the way to the pit entry and half the
+ * lane at 108 km/h, at least 30 s (never quicker than driving there; as the bots' tow).
+ */
+export function towCostMs(track: TrackRaceData, s: number): number {
+  const toEntry = wrapDelta(s, track.pitEntryS ?? 0, track.length);
+  const ahead = toEntry < 0 ? toEntry + track.length : toEntry;
+  return Math.round(Math.max(30, (ahead + (track.pitLaneM ?? 0) / 2) / 30)) * 1000;
+}
+
 export interface PlayerRaceState {
   id: string;
   /** Laps completed, the out lap included. */
@@ -195,6 +205,8 @@ export interface PlayerRaceState {
   pitLap: number;
   pitInMs: number;
   stoppedMs: number;
+  /** A driver's own tow in the race: leaving the lane before this costs the rest of the wait (ms; 0: no tow). */
+  towReadyMs: number;
   /** Pit-window rule: the mandatory stop is done. */
   stopDone: boolean;
   /** Drive-throughs to serve, with the lap count when each was given. */
@@ -330,14 +342,17 @@ export class RaceTracker {
   /**
    * A tow to the pits (iRacing's, after a wreck): the car is put in its box from wherever it was, as a pit in. Its
    * lap ends at the pit exit as for any stop; whoever tows holds it in the box for the time the tow takes (at least
-   * the time to drive there), so it gains nothing.
+   * the time to drive there), so it gains nothing. `own`: a driver towing their own car: in the race the tracker
+   * holds them to that time itself (towCostMs; leaving earlier adds the rest as a penalty).
    */
-  tow(id: string, t: number, out: RaceEvent[] = []): RaceEvent[] {
+  tow(id: string, t: number, out: RaceEvent[] = [], own = false): RaceEvent[] {
     const p = this.players.get(id);
     if (!p || p.dnf || p.finishedMs !== null || p.inPit) return out;
     // it is somewhere else now: found again by a full search (not near where it was)
     p.hasPos = false;
-    return this.enterPit(p, t, out);
+    this.enterPit(p, t, out);
+    if (own && this.isRace) p.towReadyMs = t + towCostMs(this.track, p.progressS);
+    return out;
   }
 
   private enterPit(p: PlayerRaceState, t: number, out: RaceEvent[]): RaceEvent[] {
@@ -347,6 +362,7 @@ export class RaceTracker {
     p.pitLap = p.laps + 1;
     p.pitInMs = t;
     p.stoppedMs = 0;
+    p.towReadyMs = 0;
     p.servingDt = this.isRace && p.driveThroughs.length > 0;
     if (!this.isRace) {
       // qualifying: the lap in progress is lost, the next one is an out lap
@@ -365,6 +381,9 @@ export class RaceTracker {
   pitOut(id: string, exitS: number, t?: number, out: RaceEvent[] = []): void {
     const p = this.players.get(id);
     if (!p || !p.inPit) return;
+    // (2 s of grace for the messages' way)
+    if (t !== undefined && p.towReadyMs - t > 2000) this.addPenalty(p, 'reset', p.towReadyMs - t, out);
+    p.towReadyMs = 0;
     if (!this.near(p, exitS, -450, 60)) {
       // left the lane before its end (back onto the track): no lap through the pits, the gates go on from here
       p.inPit = false;
@@ -491,6 +510,7 @@ export class RaceTracker {
       pitLap: 0,
       pitInMs: 0,
       stoppedMs: 0,
+      towReadyMs: 0,
       stopDone: false,
       driveThroughs: [],
       servingDt: false,

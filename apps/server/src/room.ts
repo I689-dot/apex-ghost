@@ -655,9 +655,12 @@ export class RoomCore {
         const ev = this.events;
         ev.length = 0;
         const now = this.env.now();
-        // a tow (a wrecked bot put in its box: the host holds it there for the tow's time)
-        if (msg.in && msg.tow && msg.id !== undefined) this.tracker.tow(who.id, now, ev);
-        else if (msg.in) this.tracker.pitIn(who.id, now, ev);
+        // a tow: a wrecked bot put in its box (the host holds it there for the tow's time), or a driver's own car (the
+        // tracker holds them to it); not before the green light
+        if (msg.in && msg.tow) {
+          if (now < this.tracker.startMs) return;
+          this.tracker.tow(who.id, now, ev, msg.id === undefined);
+        } else if (msg.in) this.tracker.pitIn(who.id, now, ev);
         else this.tracker.pitOut(who.id, this.tracker.track.pitExitS ?? 0, now, ev);
         this.broadcast({ t: 'pit', playerId: who.id, in: msg.in });
         this.handleRaceEvents(ev, who, now);
@@ -975,7 +978,8 @@ export class RoomCore {
       const p = this.players.get(e.type === 'flag' ? sender.id : e.playerId) ?? sender;
       if (e.type === 'lap' || e.type === 'penalty') this.lastStandingsAt = 0; // the timing screen updates at once
       // the Safety Rating's off-track points (one an excursion or deleted lap; forced off by a hit: the contact counts)
-      if (e.type === 'penalty' && (e.reason === 'track-limits' || e.reason === 'shortcut') && !e.contact) this.addIncident(e.playerId, INCIDENT_POINTS.offTrack);
+      if (e.type === 'penalty' && (e.reason === 'track-limits' || e.reason === 'shortcut') && !e.contact)
+        this.addIncident(e.playerId, INCIDENT_POINTS.offTrack);
       // a signed-in driver's valid timed lap: their records (practice and qualifying laps too, the race's as well)
       if (e.type === 'lap' && e.valid && !e.outLap && p.account && p.carId && this.race && this.env.record) {
         const wet = weatherAt(this.race.weather, Math.max(0, (now - (this.startAt ?? now)) / 1000)).wetness > 0.3;

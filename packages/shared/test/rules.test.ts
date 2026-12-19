@@ -9,6 +9,7 @@ import {
   finishGraceMs,
   parseClientMsg,
   pitWindowLaps,
+  towCostMs,
   safetyCarAt,
   safetyCarPath,
   safetyCarReaches,
@@ -288,6 +289,7 @@ describe('rules messages', () => {
     expect(parseClientMsg(JSON.stringify({ t: 'setRules', rules: { nitro: true } }))).toEqual({ t: 'setRules', rules: {} });
     expect(parseClientMsg(JSON.stringify({ t: 'pit', in: true, id: 'botabc' }))).toEqual({ t: 'pit', in: true, id: 'botabc' });
     expect(parseClientMsg(JSON.stringify({ t: 'pit', in: true }))).toEqual({ t: 'pit', in: true });
+    expect(parseClientMsg(JSON.stringify({ t: 'pit', in: true, tow: true }))).toEqual({ t: 'pit', in: true, tow: true });
     expect(parseClientMsg(JSON.stringify({ t: 'pit', in: true, id: 5 }))).toBeNull();
   });
 });
@@ -345,5 +347,36 @@ describe('timed race (GT3 style)', () => {
     expect(parseClientMsg(JSON.stringify({ t: 'setRaceMinutes', minutes: 30 }))).toEqual({ t: 'setRaceMinutes', minutes: 30 });
     expect(parseClientMsg(JSON.stringify({ t: 'setPractice', minutes: 20 }))).toEqual({ t: 'setPractice', minutes: 20 });
     expect(parseClientMsg(JSON.stringify({ t: 'setRaceMinutes', minutes: 7 }))).toBeNull();
+  });
+});
+
+describe("a driver's own tow to the pits", () => {
+  /** Towed at 600 m, 20 s into a race: the tow's own time from there, then out of the lane `waitMs` after it began. */
+  const towed = (waitMs: number) => {
+    const tr = new RaceTracker(track, 0, { raceLaps: 3 });
+    tr.addPlayer('a');
+    const out: RaceEvent[] = [];
+    const t = drive(tr, 'a', 0, -5, 600, 30, 0, out);
+    tr.tow('a', t, out, true);
+    tr.ingest('a', t + 1000, ...ovalPos(R, 0, 25), true, out);
+    tr.ingest('a', t + waitMs, ...ovalPos(R, 150, 25), false, out);
+    tr.pitOut('a', 150, t + waitMs, out);
+    return { tr, out };
+  };
+
+  it('costs the rest of the way to the pits, at least 30 s', () => {
+    expect(towCostMs(track, 1000)).toBe(30_000);
+    expect(towCostMs({ ...track, length: 7000, pitEntryS: 6800 }, 800)).toBe(205_000);
+  });
+
+  it('waited for: the lap ends at the pit exit, no penalty', () => {
+    const { tr, out } = towed(40_000);
+    expect(out.filter((e) => e.type === 'penalty')).toHaveLength(0);
+    expect(tr.players.get('a')?.laps).toBe(1);
+  });
+
+  it('left early: the rest of the wait is added', () => {
+    const { tr } = towed(10_000);
+    expect(tr.players.get('a')?.penaltyMs).toBe(20_000);
   });
 });

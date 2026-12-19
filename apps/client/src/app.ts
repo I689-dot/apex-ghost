@@ -2304,6 +2304,7 @@ export class App {
     this.overlay = null;
     if (!open) return;
     const close = () => this.session?.togglePause(false);
+    const wait = this.session?.towWaitMs() ?? 0;
     this.overlay = h(
       'div.modal.pause',
       {},
@@ -2320,6 +2321,15 @@ export class App {
             this.session?.requestReset();
           },
         }),
+        this.session?.canGoToPits
+          ? h('button', {
+              text: wait > 0 ? t('Back to the pits (tow: {s} s)', { s: Math.round(wait / 1000) }) : t('Back to the pits'),
+              onclick: () => {
+                close();
+                this.session?.requestPits();
+              },
+            })
+          : null,
         h('button', { text: t('Settings'), onclick: () => this.openSettings() }),
         h('button.danger', { text: t('Leave race'), onclick: () => this.leave() }),
       ),

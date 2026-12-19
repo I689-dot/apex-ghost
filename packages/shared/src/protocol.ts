@@ -63,7 +63,18 @@ export function cleanLivery(v: unknown): Livery | null {
   if (!finish || !design || !aero) return null;
   if (typeof o.number !== 'number' || !Number.isInteger(o.number) || o.number < 0 || o.number > 99) return null;
   if (typeof o.showNumber !== 'boolean') return null;
-  return { base: o.base, accent: o.accent, numberColor: o.numberColor, rims: o.rims, calipers: o.calipers, finish, design, aero, number: o.number, showNumber: o.showNumber };
+  return {
+    base: o.base,
+    accent: o.accent,
+    numberColor: o.numberColor,
+    rims: o.rims,
+    calipers: o.calipers,
+    finish,
+    design,
+    aero,
+    number: o.number,
+    showNumber: o.showNumber,
+  };
 }
 
 export type TyreChoice = 'soft' | 'medium' | 'hard' | 'wet';
@@ -250,7 +261,8 @@ export type ClientMsg =
   /** Host: the session rules (only the ones given change). */
   | { t: 'setRules'; rules: Partial<RaceRules> }
   /** Pit lane: in (true) and back out (false). `id`: a bot of the host's. */
-  /** `id`: a bot of the host's; `tow`: put in its box after a wreck (RaceTracker.tow) instead of driving in. */
+  /** `id`: a bot of the host's; `tow`: put in its box (RaceTracker.tow) instead of driving in: a wrecked bot, or the
+   *  sender's own car ("Back to the pits"). */
   | { t: 'pit'; in: boolean; id?: string; tow?: boolean }
   /**
    * Contact rule: my car hit `to` here (impulse on it, N·s, world; `ty`: yaw torque impulse, N·m·s), for its owner
@@ -398,7 +410,7 @@ export function parseClientMsg(raw: string): ClientMsg | null {
       return num(v.laps) && Number.isInteger(v.laps) && v.laps >= 0 && v.laps <= 50 ? { t: 'setRaceLaps', laps: v.laps } : null;
     case 'pit':
       if (typeof v.in !== 'boolean' || (v.id !== undefined && !str(v.id, 32)) || (v.tow !== undefined && typeof v.tow !== 'boolean')) return null;
-      if (v.id === undefined) return { t: 'pit', in: v.in };
+      if (v.id === undefined) return v.tow ? { t: 'pit', in: v.in, tow: true } : { t: 'pit', in: v.in };
       return v.tow ? { t: 'pit', in: v.in, id: v.id, tow: true } : { t: 'pit', in: v.in, id: v.id };
     case 'bump': {
       const ok = (x: unknown, max: number): x is number => num(x) && Math.abs(x) <= max;

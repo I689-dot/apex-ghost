@@ -545,6 +545,30 @@ describe('race rules', () => {
     expect(b.conn.last('pit')).toMatchObject({ playerId: bot?.id, in: true });
   });
 
+  it("back to the pits: a driver's own tow puts them in the lane, only once the session runs", () => {
+    const { room, join, send, advance } = makeRoom(['car_a', 'car_b']);
+    const a = join('Ana');
+    const b = join('Ben');
+    for (const [p, car] of [
+      [a, 'car_a'],
+      [b, 'car_b'],
+    ] as const) {
+      send(p.conn, { t: 'selectCar', carId: car });
+      send(p.conn, { t: 'ready', ready: true });
+    }
+    send(a.conn, { t: 'start' });
+    send(a.conn, { t: 'loaded', raceId: room.raceId });
+    send(b.conn, { t: 'loaded', raceId: room.raceId });
+    send(a.conn, { t: 'pit', in: true, tow: true });
+    expect(room.tracker?.players.get(a.id)?.inPit).toBe(false);
+    advance((room.startAt as number) - 1_000_000 + 5000);
+    room.tick();
+    send(a.conn, { t: 'pit', in: true, tow: true });
+    expect(room.tracker?.players.get(a.id)?.inPit).toBe(true);
+    expect(room.tracker?.players.get(b.id)?.inPit).toBe(false);
+    expect(b.conn.last('pit')).toMatchObject({ playerId: a.id, in: true });
+  });
+
   it('contact rule: a bump goes to whoever simulates the car that was hit', () => {
     const { room, join, send, advance } = makeRoom();
     const a = join('Ana');
@@ -626,7 +650,18 @@ describe('setLivery', () => {
     const { room, join, send } = makeRoom();
     const a = join('Ana');
     const b = join('Ben');
-    const lv = { base: '#112233', accent: '#ffd60a', numberColor: '#ffffff', rims: '#1c1c1e', calipers: '#c8102e', finish: 'gloss', design: 'stripes', aero: 'carbon', number: 7, showNumber: true };
+    const lv = {
+      base: '#112233',
+      accent: '#ffd60a',
+      numberColor: '#ffffff',
+      rims: '#1c1c1e',
+      calipers: '#c8102e',
+      finish: 'gloss',
+      design: 'stripes',
+      aero: 'carbon',
+      number: 7,
+      showNumber: true,
+    };
     send(a.conn, { t: 'setLivery', livery: lv } as never);
     expect(b.conn.last('room')?.room.players.find((p) => p.id === a.id)?.livery).toEqual(lv);
     expect(a.conn.last('error')).toBeUndefined();

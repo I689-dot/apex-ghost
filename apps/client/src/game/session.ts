@@ -33,6 +33,7 @@ import {
   makeCarState,
   nearestCenterlineIndex,
   progressAt,
+  towCostMs,
   planWeather,
   temperatures,
   weatherAt,
@@ -367,6 +368,8 @@ export class RaceSession {
   private pitMenu: PitMenu | null = null;
   /** Stopped in the pit box (menu open or service running): the car is held. */
   private pitHold = false;
+  /** Towed to the box: the service opens then (server time, ms; 0: no tow). */
+  private towEndsAt = 0;
   private service: { plan: ServicePlan; start: number; end: number; events: StopEvent[]; fired: number } | null = null;
   /** The crews at the boxes (one per entrant), which crew is whose, and what each is doing this frame. */
   private crews: PitCrews | null = null;
@@ -1169,6 +1172,50 @@ export class RaceSession {
     // the time penalty (if any) is announced by the lap logic's penalty event
     if (this.contact) this.flash(t('Rejoining as a ghost until the road around you is clear'), 3500);
     else if (this.myLaps === 0) this.flash(t('Reset to the track'));
+  }
+
+  /** A tow to the box takes this long from here (ms): in the race as long as driving there, otherwise none. */
+  towWaitMs(): number {
+    const p = this.localTracker?.players.get(this.me);
+    const lane = this.trackData.pitLane;
+    if (this.race.kind !== 'race' || !p || !lane) return 0;
+    return towCostMs({ ...this.trackData, pitEntryS: lane.entryS, pitLaneM: lane.length }, p.progressS);
+  }
+
+  /** Can the car be put back in its box now (a pit lane, driving, not in it already)? */
+  get canGoToPits(): boolean {
+    return !this.spectator && !!this.pit && !this.pit.inLane && this.startAt !== null && this.conn.serverNow() >= this.startAt && this.finishedMs === null;
+  }
+
+  /**
+   * Back to the pits (pause menu): the car stands in its own box, the service menu open, and drives out from there.
+   * In the race it waits for the tow first (towWaitMs), which the server checks.
+   */
+  requestPits(): void {
+    const pit = this.pit;
+    if (!pit || !this.canGoToPits) return;
+    const now = this.conn.serverNow();
+    const wait = this.towWaitMs();
+    pit.measureBoxes(this.wallProbe);
+    const [a, b] = pit.boxes()[pit.boxOf(this.race.slots[this.me] ?? 0)];
+    const k = Math.round((a + b) / 2);
+    const pts = pit.lane.points;
+    const [ax, az] = pit.awayAt(k);
+    const shift = pit.shiftAt(k);
+    this.conn.sendJson({ t: 'pit', in: true, tow: true });
+    this.localTracker?.tow(this.me, now, [], true);
+    pit.towedTo(k);
+    this.vehicle.place(pts[k][0] + ax * shift, pts[k][1] + 0.3, pts[k][2] + az * shift, Math.atan2(pts[k + 1][0] - pts[k][0], pts[k + 1][2] - pts[k][2]));
+    this.vehicle.frozen = true;
+    this.pitHold = true;
+    this.towEndsAt = now + wait;
+    this.smoother.reset();
+    this.snapshotPose();
+    this.prevPos.copy(this.currPos);
+    this.prevRot.copy(this.currRot);
+    this.resetFlagSamples = 2; // the others' screens jump to it instead of sliding it across the map
+    this.track.resetHint();
+    this.limits.reset();
   }
 
   private flash(msg: string, ms = 2500): void {
@@ -2834,6 +2881,13 @@ export class RaceSession {
     if (!pit || this.startAt === null || serverNow < this.startAt) return;
     const v = this.vehicle;
     const edge = this.loc.lateral >= 0 ? this.trackData.widthL[this.loc.index] : this.trackData.widthR[this.loc.index];
+    if (this.towEndsAt) {
+      const left = this.towEndsAt - serverNow;
+      if (left > 0) return this.flash(t('Towed to the pits · {s} s', { s: Math.ceil(left / 1000) }), 300);
+      this.towEndsAt = 0;
+      if (this.finishedMs === null) this.openPitMenu();
+      else this.releaseFromBox();
+    }
     const ev = pit.update(this.currPos.x, this.currPos.z, Math.abs(this.loc.lateral) - (edge ?? 6), v.telemetry.speed);
     if (ev === 'enter') {
       this.radio?.say('pit_limiter', 2, { cooldown: 30, ttl: 3 });
