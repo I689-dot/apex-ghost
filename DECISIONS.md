@@ -2145,6 +2145,9 @@ slopes, launch, downshift; `HZ=60` for a phone), the old car's numbers first.
   braking's turn-in +22 / +12 % at 120 / 60 Hz -> +57 / +56 (a car slowing that much at the same cornering force turns
   43 % faster: the old one pushed on); on the keys, lifting off at 180 with full lock slid 19 deg, now 4.5. Bot laps
   1-5 s faster (Spa 2:29.2 -> 2:26.8). The ten cars' spread at Spa as before (4.5 s), at Barcelona half.
+- **Rain** (`WET=` in `ailap.gd`): nine wet laps on eight circuits, none off the road, 1-10 s faster than the old car's
+  (Barcelona 1.2 s slower). **Setups** (`SETUP=` in the rig): the softest, stiffest, lowest and highest are stable at
+  60 Hz; the loosest spins when the throttle is lifted on full lock at 180 km/h, the tightest slides 2 deg there.
 - **Cost**: 206 us a bot's step (191 before); the kerb rays add 84 us to the player's car only.
 - Lap records set before this day were driven on the slower car.
 - **Left out, on purpose:** finite-element and soft-soil tyres and a flexing chassis (Chrono runs them slower than real

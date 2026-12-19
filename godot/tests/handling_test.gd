@@ -4,12 +4,15 @@ extends SceneTree
 ## lifting off and braking in a corner, pitch and roll, a kerb at speed (the tyres' load, the body's jolt), standing on
 ## slopes, a launch, and gear changes.
 ##   godot --headless --path godot --fixed-fps 120 -s tests/handling_test.gd -- [carId]      (HZ=60: a phone's step)
+## SETUP='{"springs": [1.27, 1.27], "ride": [-0.03, -0.03], "arb": [1.6, 1.6]}': with a garage setup, as
+## CarSetup.vehicle_setup gives it to the car (VehicleConsts.neutral_setup's fields; arb: x the anti-roll bars).
 
 var HZ := int(OS.get_environment("HZ")) if OS.get_environment("HZ") != "" else 120
 var DT := 1.0 / HZ
 var car: Dictionary
 var v: Vehicle
 var world: Node3D
+var setup: Variant = null
 
 func _initialize() -> void:
 	Engine.physics_ticks_per_second = HZ
@@ -38,6 +41,8 @@ func _fresh(tilt: float = 0.0) -> void:
 	v = Vehicle.new()
 	v.auto_step = false
 	v.setup_car(car, GroundQuery.new(root.world_3d), {"tc": 0, "abs": true, "stability": false, "steering": false}, DamageState.new())
+	if setup != null:
+		v.apply_setup(setup)
 	world.add_child(v)
 	await physics_frame
 	v.place(0, 0, 0, 0)
@@ -80,6 +85,13 @@ func _to_speed(ms: float) -> void:
 func _run() -> void:
 	var id := OS.get_cmdline_user_args()[0] if OS.get_cmdline_user_args().size() > 0 else "2024_porsche_992_gt3_r"
 	car = CarsDb.by_id(id)
+	if OS.get_environment("SETUP") != "":
+		setup = VehicleConsts.neutral_setup()
+		setup.merge(JSON.parse_string(OS.get_environment("SETUP")), true)
+		car = car.duplicate(true)
+		var arb: Array = setup.get("arb", [1.0, 1.0])
+		car.specs.antiRollFront *= arb[0]
+		car.specs.antiRollRear *= arb[1]
 	print("%s (%d kg, %s), %d Hz" % [car.name, car.specs.massKg, car.specs.drivetrain, HZ])
 	# the skidpads: the lock wound on slowly at a held speed
 	for kmh: int in [60, 120, 200]:

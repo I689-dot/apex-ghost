@@ -48,9 +48,11 @@ func _run() -> void:
 	var g: Dictionary = track.grid[0]
 	v.place(g.p[0], g.p[1], g.p[2], g.yaw)
 	v.set_air(20.0, 32.0, 1.225)
-	v.fit_tyres(Tyres.COMPOUNDS.medium, 32.0)
-	v.wetness = 0.0
-	v.weather_grip = Tyres.compound_grip(v.compound, 0.0, 0.0)
+	# (WET=0..1: rain, on the tyres the bots take for it; the line's puddles are the session's, not here)
+	var wet := float(OS.get_environment("WET"))
+	v.fit_tyres(Tyres.COMPOUNDS[Tyres.compound_for_weather(wet)], 32.0)
+	v.wetness = wet
+	v.weather_grip = Tyres.compound_grip(v.compound, wet, wet)
 	var tr := RaceTracker.new(track, 0.0, 1)
 	tr.add_player("ai")
 	var ai := AiDriver.new(track, v, skill, 0.0)
