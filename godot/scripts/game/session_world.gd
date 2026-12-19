@@ -45,6 +45,25 @@ func _apply_weather() -> void:
 	if tyre_smoke != null:
 		tyre_smoke.set_wetness(w.wetness)
 
+func _add_spray(vis: CarVisual) -> CarSpray:
+	var sp := CarSpray.new(float(vis.entry.dims.length), float(vis.entry.dims.width))
+	vis.add_child(sp)
+	sprays[vis] = sp
+	return sp
+
+## Every car's spray, made while loading when the race's weather (known from its start) has rain in it: made as the
+## road got wet, a ten-car grid's took 19 ms of one frame. A dry race makes none.
+func _prepare_sprays() -> void:
+	var plan: Dictionary = race.weather
+	var rain: float = maxf(plan.initialWetness, Weather.PARAMS[plan.kind].rain)
+	if plan.change != null:
+		rain = maxf(rain, Weather.PARAMS[plan.change.to].rain)
+	if rain <= 0.0:
+		return
+	_add_spray(my_visual)
+	for r: Remote in remotes.values():
+		_add_spray(r.visual)
+
 ## Spray behind every car near the camera on a wet track, and a splash (with its sound) where my wheels hit a puddle.
 func _update_spray(dt: float, cam_pos: Vector3) -> void:
 	if wet_fx == null:
@@ -60,9 +79,7 @@ func _update_spray(dt: float, cam_pos: Vector3) -> void:
 		if sp == null:
 			if wet < 0.08:
 				continue
-			sp = CarSpray.new(float(vis.entry.dims.length), float(vis.entry.dims.width))
-			vis.add_child(sp)
-			sprays[vis] = sp
+			sp = _add_spray(vis)
 		sp.update(dt, wet, cam_pos.distance_to(vis.global_position) < 160.0)
 	if my_visual == null or vehicle == null or not sprays.has(my_visual):
 		return

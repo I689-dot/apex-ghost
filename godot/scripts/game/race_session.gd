@@ -193,6 +193,7 @@ func load_session(progress: Callable) -> void:
 	if LocalRoom.is_local_code(conn.code):
 		boss_name = Progression.current_boss()
 	_create_local_bots(entries)
+	_prepare_sprays()
 	# contact rule: a collision box for every car not simulated here (the bots I simulate are real vehicles)
 	if contact:
 		for r: Remote in remotes.values():

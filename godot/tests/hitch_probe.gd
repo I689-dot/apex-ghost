@@ -79,6 +79,8 @@ func _run() -> void:
 	race.raceMs = 0
 	race.rules = race.rules.duplicate()
 	race.rules.merge({"contact": true, "pitWindow": true, "raceControl": true}, true)
+	# rain in its plan from the start, as the server draws it, brought on below
+	race.weather.change = {"to": "heavy_rain", "atSec": 1e6, "durationSec": 2.0}
 	var welcome: Dictionary = _find("welcome")[0]
 	var room: Dictionary = _find("room").back().room if not _find("room").is_empty() else welcome.room
 	var audio := GameAudio.new()
@@ -145,6 +147,7 @@ func _run() -> void:
 	for mode: String in ["chase", "far", "cockpit"]:
 		await _event("camera: " + mode, func() -> void: s.cycle_camera())
 	await _event("TV cameras", func() -> void: s.toggle_tv())
+	print("TV towers: ", hash(s.tv._stations))
 	await _event("back from TV", func() -> void: s.toggle_tv())
 	await _event("replay", func() -> void: s.open_replay())
 	await _event("replay, TV camera", func() -> void: s.replay_change_camera())
@@ -158,7 +161,7 @@ func _run() -> void:
 	# a downpour inside two seconds: the road is wet enough for spray after about four
 	await _event("rain", func() -> void:
 		var t := maxf(0.0, (s.conn.server_now() - float(s.start_at)) / 1000.0)
-		s.race.weather.change = {"to": "heavy_rain", "atSec": t, "durationSec": 2.0}, 12.0)
+		s.race.weather.change.atSec = t, 12.0)
 	print("wet %.2f, %d cars spraying" % [s.weather.wetness, s.sprays.size()])
 	await _event("puddle", func() -> void: s.sprays[s.my_visual].splash(1.0))
 	await _event("thunder", func() -> void: audio.burst("lowpass", 160.0, 0.5, 3.5, 0.5))
