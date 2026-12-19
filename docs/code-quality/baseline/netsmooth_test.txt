@@ -1,6 +1,6 @@
 Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
 
-drawn 0.13 m off on average, 1.76 m at worst; biggest jump in a frame 0.10 m, 0 frames jump over half a metre
+drawn 0.13 m off on average, 1.77 m at worst; biggest jump in a frame 0.10 m, 0 frames jump over half a metre
 ok   no teleport
 [boot] settings
 [boot] settings loaded

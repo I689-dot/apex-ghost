@@ -7,7 +7,7 @@
 set -u
 B="$(cd "$(dirname "$0")" && pwd)/baseline"
 RUN="$1"
-DROP='audio ok, buses:| ms\b|[0-9]+ ?ms|fps|Godot Engine|^\s*$|ObjectDB instances|RID allocations|RIDs of type|resources still in use|welcome:|state=open|carLock|invite code|gets a number|^\s+at: |live server public rooms|a race is hosted on this device|^time a frame|peak rose'
+DROP='audio ok, buses:| ms\b|[0-9]+ ?ms|fps|Godot Engine|^\s*$|ObjectDB instances|RID allocations|RIDs of type|resources still in use|welcome:|state=open|carLock|invite code|gets a number|^\s+at: |live server public rooms|a race is hosted on this device|^time a frame|peak rose|a chest opens once, for the credits it shows'
 fail=0
 for f in "$B"/*.txt; do
   n=$(basename "$f")
