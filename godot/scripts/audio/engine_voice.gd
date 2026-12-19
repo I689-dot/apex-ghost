@@ -141,7 +141,7 @@ func _process(dt: float) -> void:
 			_overrun = 0.0
 		elif now >= _next_pop and not stopped:
 			var strength := float(p.get("pops", 0.6)) * (0.5 + 0.5 * rn) * randf_range(0.4, 1.0)
-			a.burst("bandpass", randf_range(700.0, 2200.0), 1.4, randf_range(0.02, 0.05), 0.2 * _gain * strength, "Engine", _pan)
+			a.pop(randf_range(GameAudio.POP_HZ.x, GameAudio.POP_HZ.y), randf_range(GameAudio.POP_S.x, GameAudio.POP_S.y), 0.2 * _gain * strength, _pan)
 			_next_pop = now + randf_range(40.0, 220.0) / maxf(0.3, float(p.get("pops", 0.6)))
 	if not bank.is_empty():
 		_update_engine(cut)

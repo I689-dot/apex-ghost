@@ -4,18 +4,61 @@ extends Node
 ## the shared noise loops and recordings, and the one-shots (tones, noise bursts, crashes, pit tools, chimes).
 ## The web game builds these with Web Audio nodes; here the shaped noise and tones are rendered once into
 ## AudioStreamWAV buffers (cached) and played through panning buses, which costs no per-frame DSP.
+## Every sound a race can ask for is rendered ahead in a thread (_render_ahead): rendered at its first use, on the main
+## thread, it held a frame for 2 ms (a pop of the exhaust) to 110 ms (thunder).
 
 const RATE := 44100
 const SAMPLE_NAMES := ["gravel", "kerb", "grass", "squeal", "scrape", "crash_light", "crash_medium", "crash_heavy", "crash_debris", "grass_tyre", "sand", "road", "wet_road", "splash"]
 const LOOPED := ["gravel", "kerb", "grass", "squeal", "scrape", "grass_tyre", "sand", "road", "wet_road"]
 const PAN_STEPS := 8
 
-var settled := true
+## The seamless noise loops: key -> [filter chain [[type, hz, q], ...], from the integrated (brown) noise, chopped at Hz].
+const LOOPS := {
+	"amb_bed": [[["lowpass", 420.0, 0.5]], true, 0.0],
+	"amb_crowd": [[["bandpass", 750.0, 0.6]], false, 0.0],
+	"cs_squeal": [[["bandpass", 900.0, 6.0]], false, 0.0],
+	"cs_road": [[["lowpass", 260.0, 0.7]], true, 0.0],
+	"cs_kerb": [[["lowpass", 140.0, 1.0]], true, 20.0],
+	"cs_gravel": [[["bandpass", 2800.0, 0.8]], false, 0.0],
+	"cs_grass": [[["lowpass", 700.0, 0.7]], false, 0.0],
+	"cs_wind": [[["bandpass", 500.0, 0.6]], false, 0.0],
+	"cs_rain": [[["lowpass", 7000.0, 0.5], ["highpass", 1800.0, 0.5]], false, 0.0],
+}
+## The bursts with fixed values that the race plays, [type, Hz, q, seconds], to render ahead (synth_ahead_test finds one
+## that is missing). Not impact's: they only stand in for a missing recording.
+const BURSTS := [
+	["lowpass", 420.0, 0.9, 0.06],   # an upshift's bark
+	["highpass", 3500.0, 0.8, 0.03], # the gear lever's click in the cockpit
+	["highpass", 2600.0, 0.7, 0.35], # the blow-off valve
+	["lowpass", 160.0, 0.5, 3.5],    # thunder
+	["highpass", 2600.0, 0.6, 0.55], ["highpass", 1800.0, 0.6, 0.4], ["lowpass", 320.0, 0.9, 0.18], # the air jacks
+	["lowpass", 650.0, 1.1, 0.12],   # the refuelling coupling
+]
+## The countdown's and the chimes' tones, [type, Hz, seconds].
+const TONES := [
+	["square", 880.0, 0.22], ["square", 1320.0, 0.6], ["sawtooth", 196.0, 0.25], ["sawtooth", 147.0, 0.35],
+	["triangle", 659.0, 0.35], ["triangle", 784.0, 0.35], ["triangle", 880.0, 0.35], ["triangle", 988.0, 0.35],
+	["triangle", 1175.0, 0.35], ["triangle", 1320.0, 0.35], ["triangle", 1568.0, 0.35],
+]
+## Overrun pops: noise around a pitch and of a length, both drawn at random by the engine. The nearest of 24 pitches
+## (even steps of 5 %) by 4 lengths plays: 96 pops, 1.4 MB, where every whole Hz had its own (6,000, up to 125 MB). The
+## band is two thirds of an octave wide, so being 2.5 % off changes no part of the spectrum by more than 0.35 dB (the
+## ear needs about 1); the lengths are the 10 ms steps the cache always had.
+const POP_HZ := Vector2(700.0, 2200.0)
+const POP_PITCHES := 24
+const POP_S := Vector2(0.02, 0.05)
+const POP_STEP_S := 0.01
+const POP_Q := 1.4
+
+## False until the sounds rendered ahead are there: the race's sound starts after that (RaceSession.update_audio).
+var settled := false
 var samples := {}
 var noise: PackedFloat32Array
 var brown: PackedFloat32Array
 var _cache := {}
 var _pan_buses := {}
+var _ahead := Thread.new()
+var _stop_ahead := false
 
 func _init(levels: Dictionary = {}) -> void:
 	_setup_buses()
@@ -46,6 +89,21 @@ func _init(levels: Dictionary = {}) -> void:
 				s.loop_begin = 0
 				s.loop_end = s.data.size() / (2 * (2 if s.stereo else 1))
 			samples[name] = s
+	# a thread of its own, not the WorkerThreadPool's: there it would hold one of the few places the model loads use
+	_ahead.start(_render_ahead, Thread.PRIORITY_LOW)
+
+func _process(_dt: float) -> void:
+	if _ahead.is_alive():
+		return
+	_cache.merge(_ahead.wait_to_finish())
+	settled = true
+	set_process(false)
+
+func _notification(what: int) -> void:
+	# the thread runs a method of this object: it ends (after the sound it is at) before the object goes
+	if what == NOTIFICATION_PREDELETE and _ahead.is_started():
+		_stop_ahead = true
+		_ahead.wait_to_finish()
 
 func _setup_buses() -> void:
 	var comp := AudioEffectCompressor.new()
@@ -79,6 +137,32 @@ func resume() -> void:
 	pass
 
 # ------------------------------------------------------------ rendering ---
+
+## Every sound of a race by its cache key. Runs in the thread: it reads the two noises, which never change after _init,
+## and writes no member (the main thread may be rendering a sound into _cache meanwhile, before the first race).
+func _render_ahead() -> Dictionary:
+	var jobs := {}
+	for key: String in LOOPS:
+		jobs[key] = _render_loop.bind(key)
+	for type: String in ["sine", "triangle", "sawtooth"]:
+		jobs["cycle_" + type] = _render_cycle.bind(type)
+	for b: Array in BURSTS:
+		jobs[_burst_key(b[0], b[1], b[2], b[3])] = _render_burst.bind(b[0], b[1], b[2], b[3])
+	for t: Array in TONES:
+		jobs[_tone_key(t[0], t[1], t[2])] = _render_tone.bind(t[0], t[1], t[2])
+	jobs["thump"] = _render_thump
+	jobs["gun"] = _render_gun
+	for k in POP_PITCHES:
+		for j in roundi((POP_S.y - POP_S.x) / POP_STEP_S) + 1:
+			var hz := _pop_hz(POP_HZ.x * pow(POP_HZ.y / POP_HZ.x, float(k) / (POP_PITCHES - 1)))
+			var dur := _pop_s(POP_S.x + j * POP_STEP_S)
+			jobs[_burst_key("bandpass", hz, POP_Q, dur)] = _render_burst.bind("bandpass", hz, POP_Q, dur)
+	var out := {}
+	for key: String in jobs:
+		if _stop_ahead:
+			break
+		out[key] = (jobs[key] as Callable).call()
+	return out
 
 static func to_stream(data: PackedFloat32Array, rate: int = RATE, loop: bool = false) -> AudioStreamWAV:
 	var bytes := PackedByteArray()
@@ -140,11 +224,16 @@ static func biquad(type: String, f: float, q: float, x: PackedFloat32Array, rate
 		y1 = y
 	return out
 
-## A seamless looping noise through a filter chain: [[type, hz, q], ...]; brown: from the integrated noise.
-func filtered_loop(key: String, chain: Array, use_brown: bool = false, am_hz: float = 0.0) -> AudioStreamWAV:
-	if _cache.has(key):
-		return _cache[key]
-	var x: PackedFloat32Array = brown if use_brown else noise
+## One of LOOPS.
+func filtered_loop(key: String) -> AudioStreamWAV:
+	if not _cache.has(key):
+		_cache[key] = _render_loop(key)
+	return _cache[key]
+
+func _render_loop(key: String) -> AudioStreamWAV:
+	var chain: Array = LOOPS[key][0]
+	var am_hz: float = LOOPS[key][2]
+	var x: PackedFloat32Array = brown if LOOPS[key][1] else noise
 	for c: Array in chain:
 		# two passes over the loop; the second one has the filter already settled, so the loop point is clean
 		var y := biquad(c[0], c[1], c[2], x + x)
@@ -153,23 +242,22 @@ func filtered_loop(key: String, chain: Array, use_brown: bool = false, am_hz: fl
 		# chopped like a square LFO of the same depth: 0 … 2× the level
 		for i in x.size():
 			x[i] *= 2.0 if fposmod(float(i) / RATE * am_hz, 1.0) < 0.5 else 0.0
-	var s := to_stream(x, RATE, true)
-	_cache[key] = s
-	return s
+	return to_stream(x, RATE, true)
 
 ## One cycle-exact loop of a waveform at 1 kHz: pitch it with pitch_scale = Hz / 1000.
 func cycle_stream(type: String) -> AudioStreamWAV:
 	var key := "cycle_" + type
-	if _cache.has(key):
-		return _cache[key]
+	if not _cache.has(key):
+		_cache[key] = _render_cycle(type)
+	return _cache[key]
+
+func _render_cycle(type: String) -> AudioStreamWAV:
 	var n := 480
 	var d := PackedFloat32Array()
 	d.resize(n)
 	for i in n:
 		d[i] = _wave(type, fposmod(i / 48.0, 1.0))
-	var s := to_stream(d, 48000, true)
-	_cache[key] = s
-	return s
+	return to_stream(d, 48000, true)
 
 static func _wave(type: String, ph: float) -> float:
 	match type:
@@ -240,32 +328,57 @@ func play_stream(stream: AudioStream, vol: float, rate: float, bus: String, pan:
 
 ## Short tone with an envelope (beeps, chimes).
 func tone(freq: float, dur: float, vol: float, type: String = "sine", when: float = 0.0, bus: String = "Sfx") -> void:
-	var key := "tone_%s_%d_%.2f" % [type, int(freq), dur]
+	var key := _tone_key(type, freq, dur)
 	if not _cache.has(key):
-		var n := int((dur + 0.3) * RATE)
-		var d := PackedFloat32Array()
-		d.resize(n)
-		for i in n:
-			var t := float(i) / RATE
-			var env := minf(1.0, t / 0.008)
-			if t > dur * 0.6:
-				env *= exp(-(t - dur * 0.6) / (dur * 0.25))
-			d[i] = _wave(type, fposmod(t * freq, 1.0)) * env
-		_cache[key] = to_stream(d)
+		_cache[key] = _render_tone(type, freq, dur)
 	play_stream(_cache[key], vol, 1.0, bus, 0.0, when)
 
-## Filtered noise burst.
+static func _tone_key(type: String, freq: float, dur: float) -> String:
+	return "tone_%s_%d_%.2f" % [type, int(freq), dur]
+
+func _render_tone(type: String, freq: float, dur: float) -> AudioStreamWAV:
+	var n := int((dur + 0.3) * RATE)
+	var d := PackedFloat32Array()
+	d.resize(n)
+	for i in n:
+		var t := float(i) / RATE
+		var env := minf(1.0, t / 0.008)
+		if t > dur * 0.6:
+			env *= exp(-(t - dur * 0.6) / (dur * 0.25))
+		d[i] = _wave(type, fposmod(t * freq, 1.0)) * env
+	return to_stream(d)
+
+## Filtered noise burst. With values that vary, round them first (see pop): each set of values stays in the cache.
 func burst(type: String, f: float, q: float, dur: float, vol: float, bus: String = "Sfx", pan: float = 0.0) -> void:
-	var key := "burst_%s_%d_%.2f_%.2f" % [type, int(f), q, dur]
+	var key := _burst_key(type, f, q, dur)
 	if not _cache.has(key):
-		var n := int((dur * 2.0 + 0.1) * RATE)
-		var x := PackedFloat32Array()
-		x.resize(n)
-		for i in n:
-			var t := float(i) / RATE
-			x[i] = noise[i % noise.size()] * (1.0 if t < 0.005 else exp(-(t - 0.005) / (dur / 3.0)))
-		_cache[key] = to_stream(biquad(type, f, q, x))
+		_cache[key] = _render_burst(type, f, q, dur)
 	play_stream(_cache[key], vol, 1.0, bus, pan)
+
+static func _burst_key(type: String, f: float, q: float, dur: float) -> String:
+	return "burst_%s_%d_%.2f_%.2f" % [type, int(f), q, dur]
+
+func _render_burst(type: String, f: float, q: float, dur: float) -> AudioStreamWAV:
+	var n := int((dur * 2.0 + 0.1) * RATE)
+	var x := PackedFloat32Array()
+	x.resize(n)
+	for i in n:
+		var t := float(i) / RATE
+		x[i] = noise[i % noise.size()] * (1.0 if t < 0.005 else exp(-(t - 0.005) / (dur / 3.0)))
+	return to_stream(biquad(type, f, q, x))
+
+## An exhaust pop: the one rendered ahead that is nearest to this pitch (within POP_HZ) and length (within POP_S).
+func pop(hz: float, dur: float, vol: float, pan: float) -> void:
+	burst("bandpass", _pop_hz(hz), POP_Q, _pop_s(dur), vol, "Engine", pan)
+
+## A whole number of Hz, which is what the cache key holds.
+static func _pop_hz(hz: float) -> float:
+	var span := POP_HZ.y / POP_HZ.x
+	var k := clampi(roundi(log(hz / POP_HZ.x) / log(span) * (POP_PITCHES - 1)), 0, POP_PITCHES - 1)
+	return roundf(POP_HZ.x * pow(span, float(k) / (POP_PITCHES - 1)))
+
+static func _pop_s(dur: float) -> float:
+	return clampf(snappedf(dur, POP_STEP_S), POP_S.x, POP_S.y)
 
 ## A recording once (a crash), at a gain and a playback rate, panned.
 func play_sample(name: String, vol: float, rate: float = 1.0, pan: float = 0.0, when: float = 0.0) -> bool:
@@ -287,22 +400,25 @@ func impact(severity: float, pan: float = 0.0) -> void:
 	else:
 		recorded = play_sample("crash_heavy", 1.1, rate, pan) and play_sample("crash_debris", 0.6, 1.0, pan, 0.15)
 	if not _cache.has("thump"):
-		var n := int(0.6 * RATE)
-		var d := PackedFloat32Array()
-		d.resize(n)
-		var ph := 0.0
-		for i in n:
-			var t := float(i) / RATE
-			var fr := 90.0 * pow(38.0 / 90.0, minf(t / 0.25, 1.0))
-			ph += fr / RATE
-			d[i] = sin(TAU * ph) * (1.0 if t < 0.02 else exp(-(t - 0.02) / 0.09))
-		_cache["thump"] = to_stream(d)
+		_cache["thump"] = _render_thump()
 	play_stream(_cache["thump"], 0.9 * v, 1.0, "Sfx", 0.0)
 	if recorded:
 		return
 	burst("lowpass", 1800.0, 0.7, 0.18 + 0.2 * v, 0.7 * v, "Sfx", pan)
 	if v > 0.35:
 		burst("bandpass", 3800.0, 1.5, 0.35, 0.25 * v, "Sfx", pan)
+
+func _render_thump() -> AudioStreamWAV:
+	var n := int(0.6 * RATE)
+	var d := PackedFloat32Array()
+	d.resize(n)
+	var ph := 0.0
+	for i in n:
+		var t := float(i) / RATE
+		var fr := 90.0 * pow(38.0 / 90.0, minf(t / 0.25, 1.0))
+		ph += fr / RATE
+		d[i] = sin(TAU * ph) * (1.0 if t < 0.02 else exp(-(t - 0.02) / 0.09))
+	return to_stream(d)
 
 ## Air jacks: the hiss of the lance going in and the car rising (up), or the dump valve (down).
 func air_jack(up: bool, pan: float = 0.0) -> void:
@@ -316,15 +432,18 @@ func clunk(pan: float = 0.0) -> void:
 ## Pneumatic wheel gun: a fast rattling whirr (noise amplitude-modulated at ~60 Hz).
 func wheel_gun(pan: float = 0.0) -> void:
 	if not _cache.has("gun"):
-		var n := int(0.75 * RATE)
-		var x := noise.slice(0, n)
-		for i in n:
-			var t := float(i) / RATE
-			var env := 0.3 if t < 0.55 else (maxf(0.0, 0.3 * (0.7 - t) / 0.15) if t < 0.7 else 0.0)
-			var am := 0.25 if fposmod(t * 62.0, 1.0) < 0.5 else -0.25
-			x[i] *= (env + (am if t < 0.75 else 0.0))
-		_cache["gun"] = to_stream(biquad("bandpass", 2200.0, 1.2, x))
+		_cache["gun"] = _render_gun()
 	play_stream(_cache["gun"], 1.0, 1.0, "Sfx", pan)
+
+func _render_gun() -> AudioStreamWAV:
+	var n := int(0.75 * RATE)
+	var x := noise.slice(0, n)
+	for i in n:
+		var t := float(i) / RATE
+		var env := 0.3 if t < 0.55 else (maxf(0.0, 0.3 * (0.7 - t) / 0.15) if t < 0.7 else 0.0)
+		var am := 0.25 if fposmod(t * 62.0, 1.0) < 0.5 else -0.25
+		x[i] *= (env + (am if t < 0.75 else 0.0))
+	return to_stream(biquad("bandpass", 2200.0, 1.2, x))
 
 func countdown_beep(go: bool) -> void:
 	if go:

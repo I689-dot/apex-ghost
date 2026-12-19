@@ -18,18 +18,10 @@ func _init(audio: GameAudio) -> void:
 	a = audio
 	_root = Node.new()
 	a.add_child(_root)
-	_mk("squeal", [["bandpass", 900.0, 6.0]], false, 0.0)
-	_mk("road", [["lowpass", 260.0, 0.7]], true, 0.0)
-	_mk("kerb", [["lowpass", 140.0, 1.0]], true, 20.0)
-	_mk("gravel", [["bandpass", 2800.0, 0.8]], false, 0.0)
-	_mk("grass", [["lowpass", 700.0, 0.7]], false, 0.0)
-	_mk("wind", [["bandpass", 500.0, 0.6]], false, 0.0)
-	_mk("rain", [["lowpass", 7000.0, 0.5], ["highpass", 1800.0, 0.5]], false, 0.0)
+	for name: String in ["squeal", "road", "kerb", "gravel", "grass", "wind", "rain"]:
+		_proc[name] = a.loop_player(a.filtered_loop("cs_" + name), "Sfx", _root)
+		_cur[name] = 0.0
 	_last_t = Time.get_ticks_msec() / 1000.0
-
-func _mk(name: String, chain: Array, brown: bool, am: float) -> void:
-	_proc[name] = a.loop_player(a.filtered_loop("cs_" + name, chain, brown, am), "Sfx", _root)
-	_cur[name] = 0.0
 
 ## The tyres-and-surfaces level (0..1, Settings → Sound).
 func level(v: float) -> void:
