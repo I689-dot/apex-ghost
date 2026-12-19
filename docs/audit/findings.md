@@ -295,7 +295,7 @@ measured on the old code (a scratch worktree at `c307458`, the same scenario) an
   against ~3.7 for the bare ray). Returning the engine's dictionary with our keys added measured 6.0-6.1 us against
   6.1-6.7 before (vehicle_bench, twice each): within noise, reverted. The cost is elsewhere (the meta lookup, the
   patches); a typed out-parameter filled in place would be the next try.
-- **A-PHYS-2 · S2 · suspected (maths) · OPEN.** `slip_angle * stiff` passes pi/2 above ~82-87 degrees of slip when
+- **A-PHYS-2 · S2 · reproduced · FIXED (2026-12-19, `tests/tyre_test.gd`: 390 of 10,860 cases pushed with the slide, now none).** `slip_angle * stiff` passes pi/2 above ~82-87 degrees of slip when
   the hot pressure is over 29 psi; past it the tangent flips and the lateral force pushes the wrong way in a fast
   spin. Clamp to +-(pi/2 - 0.05), then the baselines. (The web game has the same line.)
 - **S4:** `vehicle.gd:362` names `SessionBots.step_bot_physics` (gone), `_threaded` is never set. Rain starting
