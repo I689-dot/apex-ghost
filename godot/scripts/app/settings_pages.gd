@@ -6,6 +6,7 @@ extends RefCounted
 ##            the account
 ##   Presets: every setting saved under a name and loaded again (this device), and ready-made starting points for a
 ##            keyboard, a controller or a wheel
+##   About:   the credits and licences (CreditsScreen)
 ## and the assist levels at the top of the Driving page (F1's Casual / Standard / Expert).
 
 ## One click for the assists and aids (F1's levels; "Custom" whenever they differ).
@@ -27,6 +28,14 @@ const STARTERS := [
 
 ## What a saved preset leaves out: who you are, your car and its paint, your saved car setups and the presets themselves.
 const NOT_IN_PRESETS := ["profiles", "nickname", "livery", "lastCar", "savedSetups", "carSetup", "introSeen", "lastTrack", "newsSeen"]
+
+# ------------------------------------------------------------------ about ---
+
+static func about(col: Control, app: App) -> void:
+	SettingsPanel._head(col, I18n.t("About"))
+	col.add_child(SettingsPanel._row(I18n.t("Credits and licences"), UIKit.button(I18n.t("Open"), func() -> void: CreditsScreen.open(app)),
+		I18n.t("The people whose models, sounds, data and software are in the game, and the licences in full.")))
+	col.add_child(SettingsPanel._row(I18n.t("Game engine"), UIKit.label("Godot %s" % Engine.get_version_info().string, 16, UIKit.SOFT), I18n.t("Free and open source, under the MIT licence.")))
 
 # ---------------------------------------------------------------- assists ---
 

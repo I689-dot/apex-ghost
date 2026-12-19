@@ -4,6 +4,31 @@ Outside assets and data used by the Godot app's own content (the Spa rebuild: `d
 The source files stay outside the repo; the built files are under the git-ignored `godot/assets/`. This is a private
 game: some licences below (CC-BY-NC, Fab Standard) allow that use only.
 
+**The game's Credits page (Settings › Account › About) is made from this file.** After editing it, run
+`tools/godot/gd.sh tests/build_credits.gd`, which writes `assets_static/credits.json` (this file is not in the export;
+`tests/credits_test.gd` fails when the two differ). What reaches the player: the Notices, every table with the columns
+What / Source / Author / Licence (but "Used for"), and the licences' addresses. A row whose licence says "user's own"
+and any other table or text stays here. A licence's file in backticks in the Licence column is shown in full in the
+game: it must be in the include filters of `export_presets.cfg` (the test checks).
+
+## Notices
+
+- The models, textures, sounds and data credited here were adapted for the game: converted, simplified, recoloured, cut or combined.
+- The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30.
+
+## Software
+
+| What | Source | Author | Licence | Used for |
+|---|---|---|---|---|
+| Godot Engine | [Godot Engine](https://godotengine.org) | Juan Linietsky, Ariel Manzur and the Godot Engine contributors | MIT | the engine (its licence and its components' are shown from `Engine.get_license_text()` and `get_copyright_info()`) |
+| WebRTC extension for Godot | [webrtc-native](https://github.com/godotengine/webrtc-native) | Godot Engine contributors | MIT (`addons/webrtc_native/LICENSE.webrtc-native`) | races hosted on a device (`addons/webrtc_native`, 1.2.2) |
+| WebRTC data channels | [libdatachannel](https://github.com/paullouisageneau/libdatachannel) | Paul-Louis Ageneau and contributors | MPL 2.0 (`addons/webrtc_native/LICENSE.libdatachannel`) | inside the WebRTC extension |
+| Connections between players (ICE) | [libjuice](https://github.com/paullouisageneau/libjuice) | Paul-Louis Ageneau and contributors | MPL 2.0 (`addons/webrtc_native/LICENSE.libjuice`) | inside the WebRTC extension |
+| SCTP transport | [usrsctp](https://github.com/sctplab/usrsctp) | Randall Stewart, Michael Tuexen and contributors | BSD-3 (`addons/webrtc_native/LICENSE.usrsctp`) | inside the WebRTC extension |
+| SRTP transport | [libSRTP](https://github.com/cisco/libsrtp) | Cisco Systems, Inc. | BSD-3 (`addons/webrtc_native/LICENSE.libsrtp`) | inside the WebRTC extension |
+| Encryption | [Mbed TLS](https://github.com/Mbed-TLS/mbedtls) | The Mbed TLS Contributors | Apache 2.0 (`addons/webrtc_native/LICENSE.mbedtls`) | inside the WebRTC extension |
+| Logging | [plog](https://github.com/SergiusTheBest/plog) | Sergey Podobry | MIT (`addons/webrtc_native/LICENSE.plog`) | inside the WebRTC extension |
+
 ## Physics
 
 | What | Source | Author | Licence | Used for |
@@ -15,7 +40,34 @@ game: some licences below (CC-BY-NC, Fab Standard) allow that use only.
 | What | Source | Author | Licence | Used for |
 |---|---|---|---|---|
 | Smoke puff flipbook "Cloud02" (8 x 8 frames, TGA sheet saved as PNG) | [Unity Labs: free VFX image sequences and flipbooks](https://unity.com/blog/engine-platform/free-vfx-image-sequences-flipbooks) | Unity Technologies | CC0 | tyre smoke and dust (`assets_static/fx/smoke_puff_8x8.png`, `TyreSmoke`) |
+| Asphalt031, Concrete034 (surface grain) | [ambientCG](https://ambientcg.com) | ambientCG (Lennart Demes) | CC0 | fine grain on roads and walls (`assets/textures`) |
+
+## Interface
+
+| What | Source | Author | Licence | Used for |
+|---|---|---|---|---|
+| Barlow and Barlow Condensed (fonts) | [Barlow](https://github.com/jpt/barlow) | Jeremy Tribby and the Barlow Project Authors | OFL 1.1 (`assets_static/fonts/OFL-Barlow.txt`) | every text of the game, the ad boards' lettering (`assets_static/fonts`) |
 | Interface icons (19, the "fill" and "bold" weights, made white; the light car profile on the blueprint) | [Phosphor Icons 2.1.1](https://phosphoricons.com) (npm `@phosphor-icons/core`) | Phosphor Icons | MIT (`assets_static/ui/icons/LICENSE-phosphor.txt`) | the phone's icons (`assets_static/ui/icons`, `MobileUI.Icon`) |
+| Country flags | [Flagpedia](https://flagpedia.net) | Flagpedia | Public domain | the driver profile (`assets_static/flags`, `tools/godot/fetch-flags.mjs`) |
+
+## Sound
+
+Which recording is which sound, one by one: `assets/audio/CREDITS.md` (the 14 Freesound pages were checked on
+2026-12-19: every one is CC0).
+
+| What | Source | Author | Licence | Used for |
+|---|---|---|---|---|
+| Engine recordings | [Sonniss GDC Game Audio Bundles](https://gdc.sonniss.com) | Pole Position Production | Royalty-free (Sonniss GDC bundle) | the engines (`assets/audio/engine_*.bin`) |
+| Surface and contact recordings | [Freesound](https://freesound.org) | TRP, bsumusictech, felix.blume, johnnydekk, Pól, magnuswaker, Logicogonist, squareal, orlandorizo, videofueralle, cookies+policy | CC0 | tyres on each surface, kerbs, crashes (`assets/audio/surface`) |
+
+## Land and maps (every circuit)
+
+| What | Source | Author | Licence | Used for |
+|---|---|---|---|---|
+| Copernicus GLO-30 DEM (elevation, 30 m) | [Copernicus / AWS open data](https://registry.opendata.aws/copernicus-dem/) | produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved | Copernicus DEM licence | the hills around the circuits (`build_far.py`; Spa: tiles N50 E005, N50 E006) |
+| ESA WorldCover 10 m 2021 v200 (land cover) | [ESA WorldCover](https://esa-worldcover.org) | © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium | CC-BY 4.0 | the hills' land cover (Spa: tiles N48E003, N48E006) |
+| Circuit outlines (highway=raceway) | [OpenStreetMap](https://www.openstreetmap.org/copyright) | © OpenStreetMap contributors | ODbL 1.0 | placing the circuits on the map (`geofit.json`), the Nordschleife's line (`build_nordschleife.py`) |
+| EU-DEM v1.1 (elevation, 25 m) | [Copernicus Land Monitoring Service](https://land.copernicus.eu) | © European Union, Copernicus Land Monitoring Service, European Environment Agency (EEA) | Copernicus data policy | the Nordschleife's heights (`build_nordschleife.py`, through opentopodata.org) |
 
 ## Spa-Francorchamps
 
@@ -33,9 +85,6 @@ game: some licences below (CC-BY-NC, Fab Standard) allow that use only.
 | Mei Posed 001 | [Sketchfab](https://sketchfab.com/3d-models/mei-posed-001-female-walking-business-model-07f308b81bc045c8917104a72ce2ffe4) | Renderpeople | CC-BY 4.0 | spectator sprites |
 | Sophia Animated 003 | [Sketchfab](https://sketchfab.com/3d-models/sophia-animated-003-animated-3d-woman-dc448c3be0e74f96a55fb475a13433cf) | Renderpeople | CC-BY 4.0 | spectator sprites |
 | Angry Mob of Protesters posed | [Sketchfab](https://sketchfab.com/3d-models/angry-mob-of-protesters-posed-and-animated-dca0708b0944428386c83b875d7e5547) | Jungle Jim | CC-BY 4.0 | spectator sprites (seven of its people, no signs) |
-| Copernicus GLO-30 DEM (tiles N50 E005, N50 E006) | [Copernicus / AWS open data](https://registry.opendata.aws/copernicus-dem/) | © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA | Copernicus DEM licence (free, attribution) | the hills around the circuit (`build_far.py`) |
-| ESA WorldCover 10 m 2021 v200 (tiles N48E003, N48E006) | [ESA WorldCover](https://esa-worldcover.org) | © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium | CC-BY 4.0 | the hills' land cover |
-| Circuit outline (highway=raceway) | [OpenStreetMap](https://www.openstreetmap.org/copyright) | © OpenStreetMap contributors | ODbL 1.0 | placing the circuit on the map (`geofit.json`) |
 | PaintedMetal001, Plastic007, Plastic011, Fabric032, Metal032, Rubber004, Wicker005, CorrugatedSteel005 | [ambientCG](https://ambientcg.com) | ambientCG (Lennart Demes) | CC0 | the props' materials (`build_props.py`), metal grain on the model's steel |
 | concrete_wall_008, painted_concrete | [Poly Haven](https://polyhaven.com/textures) | Dario Barresi, Charlotte Baglioni, Dimitrios Savva | CC0 | grain on the model's walls and buildings (`build_detail_textures.py`) |
 
@@ -79,5 +128,14 @@ Sources in `RESOURCES/SKETCHFAB/<uid>/` (git-ignored). Their real brands' ads ar
 | Starting Line | [Sketchfab](https://sketchfab.com/3d-models/starting-line-ecb35b3e5b424f9dbf54174e6c5907de) | Yanez-Designs | CC-BY 4.0 | the start gantry over the finish line |
 | Low-poly Billboard Pack | [Sketchfab](https://sketchfab.com/3d-models/low-poly-billboard-pack-f5da73b8050a4e7d9fce53b6171ccbc7) | staticcc | CC-BY 4.0 | the ad towers |
 | Low Poly Reflector | [Sketchfab](https://sketchfab.com/3d-models/low-poly-reflector-920292e13f6445db8c66cd62cdf13755) | AstorMilanese | CC-BY 4.0 | the floodlights |
-| Barlow Condensed (fonts) | the game's own (`godot/assets_static/fonts`) | Jeremy Tribby | OFL 1.1 | the ad boards' lettering |
 | Control Tower Low Poly | [Sketchfab](https://sketchfab.com/3d-models/control-tower-low-poly-a9c07d507e504adc85cf5c5dbdbcf597) | chricraft4100 | CC-BY 4.0 | race control behind the garages |
+
+## Licence addresses
+
+| Licence | Address |
+|---|---|
+| CC-BY 4.0 | https://creativecommons.org/licenses/by/4.0/ |
+| CC0 | https://creativecommons.org/publicdomain/zero/1.0/ |
+| ODbL 1.0 | https://opendatacommons.org/licenses/odbl/1-0/ |
+| Copernicus DEM licence | https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM |
+| Copernicus data policy | https://land.copernicus.eu/en/data-policy |

@@ -1,0 +1,351 @@
+{
+	"notices": [
+		"The models, textures, sounds and data credited here were adapted for the game: converted, simplified, recoloured, cut or combined.",
+		"The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30."
+	],
+	"groups": [
+		{
+			"title": "Software",
+			"rows": [
+				{
+					"what": "Godot Engine",
+					"source": "Godot Engine",
+					"url": "https://godotengine.org",
+					"author": "Juan Linietsky, Ariel Manzur and the Godot Engine contributors",
+					"licence": "MIT",
+					"file": ""
+				},
+				{
+					"what": "WebRTC extension for Godot",
+					"source": "webrtc-native",
+					"url": "https://github.com/godotengine/webrtc-native",
+					"author": "Godot Engine contributors",
+					"licence": "MIT",
+					"file": "res://addons/webrtc_native/LICENSE.webrtc-native"
+				},
+				{
+					"what": "WebRTC data channels",
+					"source": "libdatachannel",
+					"url": "https://github.com/paullouisageneau/libdatachannel",
+					"author": "Paul-Louis Ageneau and contributors",
+					"licence": "MPL 2.0",
+					"file": "res://addons/webrtc_native/LICENSE.libdatachannel"
+				},
+				{
+					"what": "Connections between players (ICE)",
+					"source": "libjuice",
+					"url": "https://github.com/paullouisageneau/libjuice",
+					"author": "Paul-Louis Ageneau and contributors",
+					"licence": "MPL 2.0",
+					"file": "res://addons/webrtc_native/LICENSE.libjuice"
+				},
+				{
+					"what": "SCTP transport",
+					"source": "usrsctp",
+					"url": "https://github.com/sctplab/usrsctp",
+					"author": "Randall Stewart, Michael Tuexen and contributors",
+					"licence": "BSD-3",
+					"file": "res://addons/webrtc_native/LICENSE.usrsctp"
+				},
+				{
+					"what": "SRTP transport",
+					"source": "libSRTP",
+					"url": "https://github.com/cisco/libsrtp",
+					"author": "Cisco Systems, Inc.",
+					"licence": "BSD-3",
+					"file": "res://addons/webrtc_native/LICENSE.libsrtp"
+				},
+				{
+					"what": "Encryption",
+					"source": "Mbed TLS",
+					"url": "https://github.com/Mbed-TLS/mbedtls",
+					"author": "The Mbed TLS Contributors",
+					"licence": "Apache 2.0",
+					"file": "res://addons/webrtc_native/LICENSE.mbedtls"
+				},
+				{
+					"what": "Logging",
+					"source": "plog",
+					"url": "https://github.com/SergiusTheBest/plog",
+					"author": "Sergey Podobry",
+					"licence": "MIT",
+					"file": "res://addons/webrtc_native/LICENSE.plog"
+				}
+			]
+		},
+		{
+			"title": "Physics",
+			"rows": [
+				{
+					"what": "Ideas and formulas of the vehicle models (the tread's bristles at a standstill, the pneumatic trail, the engine as a shaft behind a clutch); rewritten in GDScript, no file copied",
+					"source": "Project Chrono",
+					"url": "https://github.com/projectchrono/chrono",
+					"author": "Project Chrono Development Team",
+					"licence": "BSD-3",
+					"file": "res://assets_static/physics/LICENSE-chrono.txt"
+				}
+			]
+		},
+		{
+			"title": "Effects",
+			"rows": [
+				{
+					"what": "Smoke puff flipbook \"Cloud02\" (8 x 8 frames, TGA sheet saved as PNG)",
+					"source": "Unity Labs: free VFX image sequences and flipbooks",
+					"url": "https://unity.com/blog/engine-platform/free-vfx-image-sequences-flipbooks",
+					"author": "Unity Technologies",
+					"licence": "CC0",
+					"file": ""
+				},
+				{
+					"what": "Asphalt031, Concrete034 (surface grain)",
+					"source": "ambientCG",
+					"url": "https://ambientcg.com",
+					"author": "ambientCG (Lennart Demes)",
+					"licence": "CC0",
+					"file": ""
+				}
+			]
+		},
+		{
+			"title": "Interface",
+			"rows": [
+				{
+					"what": "Barlow and Barlow Condensed (fonts)",
+					"source": "Barlow",
+					"url": "https://github.com/jpt/barlow",
+					"author": "Jeremy Tribby and the Barlow Project Authors",
+					"licence": "OFL 1.1",
+					"file": "res://assets_static/fonts/OFL-Barlow.txt"
+				},
+				{
+					"what": "Interface icons (19, the \"fill\" and \"bold\" weights, made white; the light car profile on the blueprint)",
+					"source": "Phosphor Icons 2.1.1",
+					"url": "https://phosphoricons.com",
+					"author": "Phosphor Icons",
+					"licence": "MIT",
+					"file": "res://assets_static/ui/icons/LICENSE-phosphor.txt"
+				},
+				{
+					"what": "Country flags",
+					"source": "Flagpedia",
+					"url": "https://flagpedia.net",
+					"author": "Flagpedia",
+					"licence": "Public domain",
+					"file": ""
+				}
+			]
+		},
+		{
+			"title": "Sound",
+			"rows": [
+				{
+					"what": "Engine recordings",
+					"source": "Sonniss GDC Game Audio Bundles",
+					"url": "https://gdc.sonniss.com",
+					"author": "Pole Position Production",
+					"licence": "Royalty-free (Sonniss GDC bundle)",
+					"file": ""
+				},
+				{
+					"what": "Surface and contact recordings",
+					"source": "Freesound",
+					"url": "https://freesound.org",
+					"author": "TRP, bsumusictech, felix.blume, johnnydekk, Pól, magnuswaker, Logicogonist, squareal, orlandorizo, videofueralle, cookies+policy",
+					"licence": "CC0",
+					"file": ""
+				}
+			]
+		},
+		{
+			"title": "Land and maps",
+			"rows": [
+				{
+					"what": "Copernicus GLO-30 DEM (elevation, 30 m)",
+					"source": "Copernicus / AWS open data",
+					"url": "https://registry.opendata.aws/copernicus-dem/",
+					"author": "produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved",
+					"licence": "Copernicus DEM licence",
+					"file": ""
+				},
+				{
+					"what": "ESA WorldCover 10 m 2021 v200 (land cover)",
+					"source": "ESA WorldCover",
+					"url": "https://esa-worldcover.org",
+					"author": "© ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium",
+					"licence": "CC-BY 4.0",
+					"file": ""
+				},
+				{
+					"what": "Circuit outlines (highway=raceway)",
+					"source": "OpenStreetMap",
+					"url": "https://www.openstreetmap.org/copyright",
+					"author": "© OpenStreetMap contributors",
+					"licence": "ODbL 1.0",
+					"file": ""
+				},
+				{
+					"what": "EU-DEM v1.1 (elevation, 25 m)",
+					"source": "Copernicus Land Monitoring Service",
+					"url": "https://land.copernicus.eu",
+					"author": "© European Union, Copernicus Land Monitoring Service, European Environment Agency (EEA)",
+					"licence": "Copernicus data policy",
+					"file": ""
+				}
+			]
+		},
+		{
+			"title": "Spa-Francorchamps",
+			"rows": [
+				{
+					"what": "asphalt_track (diffuse, normal, ARM, 4K)",
+					"source": "Poly Haven",
+					"url": "https://polyhaven.com/a/asphalt_track",
+					"author": "Poly Haven",
+					"licence": "CC0",
+					"file": ""
+				},
+				{
+					"what": "gravel_floor (diffuse, normal, 2K / 4K)",
+					"source": "Poly Haven",
+					"url": "https://polyhaven.com/a/gravel_floor",
+					"author": "Poly Haven",
+					"licence": "CC0",
+					"file": ""
+				},
+				{
+					"what": "Realistic HD Norway spruce (13/43)",
+					"source": "Sketchfab",
+					"url": "https://sketchfab.com/3d-models/realistic-hd-norway-spruce-1343-8bbf8b718c58458dbc8d78d6c6694be6",
+					"author": "PlantCatalog",
+					"licence": "CC-BY 4.0",
+					"file": ""
+				},
+				{
+					"what": "Realistic HD Norway spruce (28/43)",
+					"source": "Sketchfab",
+					"url": "https://sketchfab.com/3d-models/realistic-hd-norway-spruce-2843-03dfd6ca5d624753bbf2ef9f78371db3",
+					"author": "PlantCatalog",
+					"licence": "CC-BY 4.0",
+					"file": ""
+				},
+				{
+					"what": "Realistic HD Norway spruce (10/43)",
+					"source": "Sketchfab",
+					"url": "https://sketchfab.com/3d-models/realistic-hd-norway-spruce-1043-dcc2eae5908d44e39eecc1e90bc54f0c",
+					"author": "PlantCatalog",
+					"licence": "CC-BY 4.0",
+					"file": ""
+				},
+				{
+					"what": "Beech tree",
+					"source": "Sketchfab",
+					"url": "https://sketchfab.com/3d-models/beech-tree-0983d8933531491f9be71c669e8a907b",
+					"author": "evolveduk",
+					"licence": "CC-BY 4.0",
+					"file": ""
+				},
+				{
+					"what": "Realistic HD Northern red oak (37/138)",
+					"source": "Sketchfab",
+					"url": "https://sketchfab.com/3d-models/realistic-hd-northern-red-oak-37138-b7ed18f291c3445a8b805da379e3de4f",
+					"author": "PlantCatalog",
+					"licence": "CC-BY 4.0",
+					"file": ""
+				},
+				{
+					"what": "Dennis Posed 004",
+					"source": "Sketchfab",
+					"url": "https://sketchfab.com/3d-models/dennis-posed-004-male-standing-business-model-e211ffd52a96416e89c0cc415a388d61",
+					"author": "Renderpeople",
+					"licence": "CC-BY 4.0",
+					"file": ""
+				},
+				{
+					"what": "Mei Posed 001",
+					"source": "Sketchfab",
+					"url": "https://sketchfab.com/3d-models/mei-posed-001-female-walking-business-model-07f308b81bc045c8917104a72ce2ffe4",
+					"author": "Renderpeople",
+					"licence": "CC-BY 4.0",
+					"file": ""
+				},
+				{
+					"what": "Sophia Animated 003",
+					"source": "Sketchfab",
+					"url": "https://sketchfab.com/3d-models/sophia-animated-003-animated-3d-woman-dc448c3be0e74f96a55fb475a13433cf",
+					"author": "Renderpeople",
+					"licence": "CC-BY 4.0",
+					"file": ""
+				},
+				{
+					"what": "Angry Mob of Protesters posed",
+					"source": "Sketchfab",
+					"url": "https://sketchfab.com/3d-models/angry-mob-of-protesters-posed-and-animated-dca0708b0944428386c83b875d7e5547",
+					"author": "Jungle Jim",
+					"licence": "CC-BY 4.0",
+					"file": ""
+				},
+				{
+					"what": "PaintedMetal001, Plastic007, Plastic011, Fabric032, Metal032, Rubber004, Wicker005, CorrugatedSteel005",
+					"source": "ambientCG",
+					"url": "https://ambientcg.com",
+					"author": "ambientCG (Lennart Demes)",
+					"licence": "CC0",
+					"file": ""
+				},
+				{
+					"what": "concrete_wall_008, painted_concrete",
+					"source": "Poly Haven",
+					"url": "https://polyhaven.com/textures",
+					"author": "Dario Barresi, Charlotte Baglioni, Dimitrios Savva",
+					"licence": "CC0",
+					"file": ""
+				}
+			]
+		},
+		{
+			"title": "Valle Serena",
+			"rows": [
+				{
+					"what": "Starting Line",
+					"source": "Sketchfab",
+					"url": "https://sketchfab.com/3d-models/starting-line-ecb35b3e5b424f9dbf54174e6c5907de",
+					"author": "Yanez-Designs",
+					"licence": "CC-BY 4.0",
+					"file": ""
+				},
+				{
+					"what": "Low-poly Billboard Pack",
+					"source": "Sketchfab",
+					"url": "https://sketchfab.com/3d-models/low-poly-billboard-pack-f5da73b8050a4e7d9fce53b6171ccbc7",
+					"author": "staticcc",
+					"licence": "CC-BY 4.0",
+					"file": ""
+				},
+				{
+					"what": "Low Poly Reflector",
+					"source": "Sketchfab",
+					"url": "https://sketchfab.com/3d-models/low-poly-reflector-920292e13f6445db8c66cd62cdf13755",
+					"author": "AstorMilanese",
+					"licence": "CC-BY 4.0",
+					"file": ""
+				},
+				{
+					"what": "Control Tower Low Poly",
+					"source": "Sketchfab",
+					"url": "https://sketchfab.com/3d-models/control-tower-low-poly-a9c07d507e504adc85cf5c5dbdbcf597",
+					"author": "chricraft4100",
+					"licence": "CC-BY 4.0",
+					"file": ""
+				}
+			]
+		}
+	],
+	"licences": {
+		"CC-BY 4.0": "https://creativecommons.org/licenses/by/4.0/",
+		"CC0": "https://creativecommons.org/publicdomain/zero/1.0/",
+		"ODbL 1.0": "https://opendatacommons.org/licenses/odbl/1-0/",
+		"Copernicus DEM licence": "https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM",
+		"Copernicus data policy": "https://land.copernicus.eu/en/data-policy"
+	}
+}

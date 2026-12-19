@@ -2,7 +2,7 @@ class_name SettingsPanel
 extends RefCounted
 ## Settings (port of ui/settingsPanel.ts, reorganised after iRacing's options and laid out as Le Mans Ultimate's):
 ## five top tabs (Graphics, Gameplay, Audio, Controls, Account) with their pages as sub-tabs (Quality, Display, View;
-## Driving, Interface; Keyboard / Touch, Controller; Account, Presets: SettingsPages), each page in big titled sections of hairline rows with ‹ value › steppers,
+## Driving, Interface; Keyboard / Touch, Controller; Account, Presets, About: SettingsPages), each page in big titled sections of hairline rows with ‹ value › steppers,
 ## switches and sliders, and the help for the row under the pointer or the pad on the right. Every change is saved and
 ## `on_change` called after it.
 
@@ -40,8 +40,8 @@ static var _tab := "graphics"
 ## Old page names (a player's last page) and their new ones.
 const RENAMED := {"general": "interface", "camera": "view", "sound": "audio"}
 ## The pages under the five top tabs (Le Mans Ultimate's Gameplay / Controls / Graphics / Sound with sub-tabs, and the
-## account with its presets).
-const GROUPS := [["graphics", "Graphics", ["graphics", "display", "view"]], ["gameplay", "Gameplay", ["driving", "interface"]], ["audio", "Audio", ["audio"]], ["controls", "Controls", ["controls", "controller"]], ["account", "Account", ["account", "presets"]]]
+## account with its presets and the credits).
+const GROUPS := [["graphics", "Graphics", ["graphics", "display", "view"]], ["gameplay", "Gameplay", ["driving", "interface"]], ["audio", "Audio", ["audio"]], ["controls", "Controls", ["controls", "controller"]], ["account", "Account", ["account", "presets", "about"]]]
 ## The help column: the row under the pointer or the pad's focus explains itself there (a phone shows the help in the rows).
 static var _help_title: Label = null
 static var _help_text: Label = null
@@ -86,7 +86,7 @@ static func build(app: App, on_change: Callable) -> Control:
 	var page_label := {
 		"graphics": I18n.t("Quality"), "display": I18n.t("Display"), "view": I18n.t("View"), "driving": I18n.t("Driving"), "interface": I18n.t("Interface"),
 		"audio": I18n.t("Audio"), "controls": I18n.t("Touch") if is_touch else I18n.t("Keyboard"), "controller": I18n.t("Controller"),
-		"account": I18n.t("Account"), "presets": I18n.t("Presets"),
+		"account": I18n.t("Account"), "presets": I18n.t("Presets"), "about": I18n.t("About"),
 	}
 	var holder := MarginContainer.new()
 	holder.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -159,6 +159,8 @@ static func build(app: App, on_change: Callable) -> Control:
 				SettingsPages.account(col, app, changed, func() -> void: _self.show.call("account"))
 			"presets":
 				SettingsPages.presets(col, app, changed, func() -> void: _self.show.call("presets"))
+			"about":
+				SettingsPages.about(col, app)
 		col.add_child(UIW.spacer(false))
 		var sc := UIW.scroll(UIW.margins(col, 0, 0, 14, 12))
 		holder.add_child(sc)
