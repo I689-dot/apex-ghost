@@ -60,6 +60,12 @@ func load_session(progress: Callable) -> void:
 	var q := Settings.quality_config()
 	# the racing line is optimised in a thread meanwhile
 	var line_task := RacingLinePrep.start(track_data)
+	# and every engine of the grid is read in another: heard for the first time in the race, each held a frame
+	var engines: Array = [my_entry]
+	for r: Dictionary in racers:
+		if r.player != null and r.player.carId != null and entries.has(r.player.carId):
+			engines.append(entries[r.player.carId])
+	var engine_task := EngineBank.start(engines)
 	var step := func(label: String) -> void:
 		progress.call(1.0, 1.0, label)
 		await get_tree().process_frame
@@ -182,6 +188,7 @@ func load_session(progress: Callable) -> void:
 	var line: Variant = await RacingLinePrep.finish(line_task)
 	if line != null:
 		AiDriver.prime_racing_line(track_data, line)
+	await EngineBank.finish(engine_task)
 	# a phone career race's rival (a bot of that name in a solo room)
 	if LocalRoom.is_local_code(conn.code):
 		boss_name = Progression.current_boss()
