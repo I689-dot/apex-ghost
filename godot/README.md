@@ -83,6 +83,10 @@ a full page for each; a car is picked automatically (the last one used).
 physics does not survive a faster clock) drives laps with the AI alone and writes `data/ai_learned/<layout>.json`, a grip
 multiplier per 25 m that every bot plans with (AiDriver.learned_grip). Retrain after changing the tyres or the cars.
 
+Where a layout's centreline turns a corner in one or two points, `tools/sim/raceline_refit.py` fits the bots' line again
+over that stretch after `raceline.ts`. The Nürburgring's short link: `python3 tools/sim/raceline_refit.py
+godot/data/tracks/nurburgring_short.json <line from raceline.ts> <out> 1700:1775 1785:1850 1860:1925`.
+
 ## Cars
 
 The line-up is built from the user's models (docs/spa-rebuild/milestone-6-cars.md):
