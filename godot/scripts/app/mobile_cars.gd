@@ -212,7 +212,12 @@ static func upgrades(app: App, id: String, on_change: Callable) -> void:
 		if Garage.stage(id, st.part) >= Garage.MAX_STAGE:
 			acts.add_child(UIKit.label(I18n.t("Fully upgraded"), 22, UIKit.GOOD, true, 800))
 		else:
+			# (the stage this button shows the price of: a second press before the window is drawn again bought the next one
+			# at its own, higher price)
+			var drawn := Garage.stage(id, st.part)
 			acts.add_child(MobileUI.buy_button(I18n.t("Upgrade"), StoreScreen.fmt(Garage.stage_cost(id, st.part)), "credit", func() -> void:
+				if Garage.stage(id, st.part) != drawn:
+					return
 				if Garage.upgrade(id, st.part):
 					_self.render.call()
 				else:
