@@ -23,6 +23,9 @@ the code, the code is right"); the 2026-11 code-quality pass is `docs/prompts/co
   `0 failed`. Untyped declarations are an error in `godot/scripts`.
 - A Stop hook (`.claude/settings.json`, committed although `.claude/` is otherwise git-ignored) runs that compile when a `.gd` file under
   `godot/` changed: a session can't finish with a script that doesn't compile.
+- A physics change: `tests/handling_test.gd` first (the car's handling in numbers, 5 s; `HZ=60` for a phone: the two must
+  agree), then bot laps on every layout (`tests/ailap.gd`), then learn again if the grip moved (`ai_learn_headless.gd`).
+  A circuit that trips the bots: `tests/ground_gaps.gd` (holes), `tests/road_steps.gd` (bumps).
 - `tools/godot/check.sh`: compile_all, every headless test, and their deterministic numbers (simtest, tracktest,
   roomtest, ailap at 120 and 60 Hz, replay, settings...) against `docs/code-quality/baseline/`. PASS or FAIL.
   Physics and AI are deterministic: after a change that should not change behaviour, the numbers match to the last

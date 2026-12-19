@@ -34,32 +34,8 @@ func _init(params: TireParams = SLICK) -> void:
 	cy = _c_for_slide(p.slide_y)
 	by = _b_for_c(cy)
 
-func curve(sigma: float, b: float, c: float) -> float:
-	return sin(c * atan(b * sigma))
-
-## Combined tyre force. Returns Vector2(longitudinal, lateral).
-func force(kappa: float, alpha: float, fz: float, fz0: float, mu: float) -> Vector2:
-	if fz <= 0.0:
-		return Vector2.ZERO
-	# a loaded tyre's carcass deflects more before it slides: its peak slip comes later (cornering stiffness grows
-	# less than the load), a light one peaks earlier
-	var r := clampf(fz / fz0, 0.3, 2.5)
-	var sx := kappa / (p.kappa_peak * pow(r, 0.1))
-	var sy := tan(alpha) / tan(p.alpha_peak * pow(r, 0.25))
-	var sigma := Vector2(sx, sy).length()
-	if sigma < 1e-6:
-		return Vector2.ZERO
-	var load := maxf(0.65, 1.0 - p.load_sens * (fz / fz0 - 1.0))
-	var mu_eff := mu * load
-	var wx := absf(sx) / (absf(sx) + absf(sy))
-	var b := bx * wx + by * (1.0 - wx)
-	var c := cx * wx + cy * (1.0 - wx)
-	var f := mu_eff * fz * curve(sigma, b, c)
-	return Vector2(f * sx / sigma, f * sy / sigma)
-
-# The same force for many slip ratios at one slip angle and load (Vehicle's tyre sub-steps): prepare() once per wheel
-# and step, then force_k(kappa). What depends only on the angle and load is not worked out again each sub-step;
-# the arithmetic is force()'s, in the same order, so the results are the same.
+# The combined force for many slip ratios at one slip angle and load (Vehicle's tyre sub-steps): prepare() once per
+# wheel and step, then force_k(kappa). What depends only on the angle and the load is worked out once.
 var _fz := 0.0
 var _kx_den := 1.0
 var _sy := 0.0
@@ -69,22 +45,30 @@ func prepare(alpha: float, fz: float, fz0: float, mu: float) -> void:
 	_fz = fz
 	if fz <= 0.0:
 		return
+	# a loaded tyre's carcass deflects more before it slides: its peak slip comes later (cornering stiffness grows
+	# less than the load), a light one peaks earlier
 	var r := clampf(fz / fz0, 0.3, 2.5)
 	_kx_den = p.kappa_peak * pow(r, 0.1)
 	_sy = tan(alpha) / tan(p.alpha_peak * pow(r, 0.25))
 	var load := maxf(0.65, 1.0 - p.load_sens * (fz / fz0 - 1.0))
 	_mu_fz = mu * load * fz
 
+## How much later a tyre under this share of its static load peaks (slip angle).
+static func later_peak(load_ratio: float) -> float:
+	return pow(clampf(load_ratio, 0.3, 2.5), 0.25)
+
+## The force as Vector2(longitudinal force per unit of slip ratio, lateral force): the first is what the wheel's spin is
+## solved with (Vehicle), and stays finite where the slip is nothing.
 func force_k(kappa: float) -> Vector2:
 	if _fz <= 0.0:
 		return Vector2.ZERO
 	var sx := kappa / _kx_den
 	var sy := _sy
-	var sigma := Vector2(sx, sy).length()
+	var sigma := sqrt(sx * sx + sy * sy)
 	if sigma < 1e-6:
-		return Vector2.ZERO
+		return Vector2(_mu_fz * bx * cx / _kx_den, 0.0)
 	var wx := absf(sx) / (absf(sx) + absf(sy))
 	var b := bx * wx + by * (1.0 - wx)
 	var c := cx * wx + cy * (1.0 - wx)
-	var f := _mu_fz * curve(sigma, b, c)
-	return Vector2(f * sx / sigma, f * sy / sigma)
+	var f := _mu_fz * sin(c * atan(b * sigma)) / sigma
+	return Vector2(f / _kx_den, f * sy)

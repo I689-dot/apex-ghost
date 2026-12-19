@@ -7,19 +7,19 @@ Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
   racing line built in 3 ms
   quasi-steady-state lap on the racing line: 1:54.749
     t=  0 s  lap distance   -10 m    0 km/h
-    t= 20 s  lap distance   605 m   83 km/h
-    t= 40 s  lap distance  1360 m   63 km/h
-    t= 60 s  lap distance  2196 m  141 km/h
-    t= 80 s  lap distance  2945 m   98 km/h
-    t=100 s  lap distance  3878 m  240 km/h
-    t=120 s  lap distance  4825 m  184 km/h
-  lap 1: 2:12.525 (out)
-    t=140 s  lap distance  5800 m  133 km/h
-    t=160 s  lap distance  6485 m  193 km/h
-    t=180 s  lap distance  7325 m  177 km/h
-    t=200 s  lap distance  8087 m  194 km/h
-    t=220 s  lap distance  8842 m  198 km/h
-    t=240 s  lap distance  9952 m   71 km/h
-  lap 2: 2:06.941
-skill 0.97: lap 2:06.941, resets 0, top 259 km/h, finished=true, off the track 0 times
-exit=0 seconds=12
+    t= 20 s  lap distance   606 m   85 km/h
+    t= 40 s  lap distance  1368 m   66 km/h
+    t= 60 s  lap distance  2221 m  144 km/h
+    t= 80 s  lap distance  2965 m   82 km/h
+    t=100 s  lap distance  3963 m  252 km/h
+    t=120 s  lap distance  4902 m  102 km/h
+  lap 1: 2:10.176 (out)
+    t=140 s  lap distance  5877 m  104 km/h
+    t=160 s  lap distance  6625 m  199 km/h
+    t=180 s  lap distance  7464 m  129 km/h
+    t=200 s  lap distance  8247 m  129 km/h
+    t=220 s  lap distance  9045 m  230 km/h
+    t=240 s  lap distance 10087 m  158 km/h
+  lap 2: 2:04.755
+skill 0.97: lap 2:04.755, resets 0, top 268 km/h, finished=true, off the track 0 times
+exit=0 seconds=11

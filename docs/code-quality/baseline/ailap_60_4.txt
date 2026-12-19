@@ -4,20 +4,20 @@ Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
 [boot] settings loaded
 [boot] packs
 ▶ AI lap: Wrenfeld F6 GT3 R on Circuit Zandvoort
-  racing line built in 2 ms
+  racing line built in 3 ms
   quasi-steady-state lap on the racing line: 1:38.092
     t=  0 s  lap distance   -19 m    0 km/h
-    t= 20 s  lap distance   609 m  143 km/h
-    t= 40 s  lap distance  1371 m  190 km/h
-    t= 60 s  lap distance  2263 m  152 km/h
-    t= 80 s  lap distance  3013 m  200 km/h
-    t=100 s  lap distance  3755 m  155 km/h
-  lap 1: 1:51.955 (out)
-    t=120 s  lap distance  4720 m  100 km/h
-    t=140 s  lap distance  5382 m  141 km/h
-    t=160 s  lap distance  6330 m  179 km/h
-    t=180 s  lap distance  7019 m  122 km/h
-    t=200 s  lap distance  7797 m  165 km/h
-  lap 2: 1:46.659
-skill 0.97: lap 1:46.659, resets 0, top 221 km/h, finished=true, off the track 0 times
-exit=0 seconds=11
+    t= 20 s  lap distance   648 m  155 km/h
+    t= 40 s  lap distance  1467 m  220 km/h
+    t= 60 s  lap distance  2355 m  115 km/h
+    t= 80 s  lap distance  3173 m  144 km/h
+    t=100 s  lap distance  3931 m  196 km/h
+  lap 1: 1:48.261 (out)
+    t=120 s  lap distance  4832 m  128 km/h
+    t=140 s  lap distance  5608 m  205 km/h
+    t=160 s  lap distance  6546 m  148 km/h
+    t=180 s  lap distance  7302 m  202 km/h
+    t=200 s  lap distance  8070 m  167 km/h
+  lap 2: 1:43.223
+skill 0.97: lap 1:43.223, resets 0, top 225 km/h, finished=true, off the track 0 times
+exit=0 seconds=10

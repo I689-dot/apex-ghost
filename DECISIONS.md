@@ -2096,3 +2096,57 @@ assumes the old peak; retune AI_GRIP if needed).
   manages 18: the bots' physics on the host's PC is the limit there (other players' cars cost a fraction of a bot).
   Tried with no GPU at all (everything drawn by the processor): far below 40.
 - **Measuring**: other heavy jobs on the PC halve the numbers; compare versions back to back on a quiet machine.
+
+## Godot: the car's physics after Project Chrono (2026-12-19)
+
+The user asked for the whole of Project Chrono to be read and its best parts brought into the game. Read:
+`chrono_vehicle`'s tyres (TMeasy, Pac02, Fiala), wheel and suspension templates, driveline and `ChEngineShafts`. Taken
+as ideas and formulas, rewritten in GDScript (BSD-3: `godot/assets_static/physics/LICENSE-chrono.txt`). Every step was
+measured with a new rig, `godot/tests/handling_test.gd` (skidpads, step steer, lift, trail braking, pitch, kerbs,
+slopes, launch, downshift; `HZ=60` for a phone), the old car's numbers first.
+
+- **A wheel between two springs.** 45 kg a corner on the suspension's spring above and the tyre's 300 kN/m below. The
+  wheel's speed is solved implicitly, two sub-steps a step: the same numbers as at 1920 Hz. What the road does between
+  two steps comes in over the next one, so 60 and 120 Hz meet a kerb alike.
+- **The tyre's shape over a kerb**: four more rays, at 9 and 18 cm (`ENVELOPE_X`), as a ring of the tyre's radius. The
+  player's car only (`Vehicle.envelope`): the bots keep off such kerbs and their rays are a phone's frame.
+- **Wheel spin, brake and road solved together.** The old step braked the wheel after the road had turned it: at 35 %
+  pedal a front tyre gave the road 4,700 N at 60 Hz and 3,100 N at 120, where its brake makes 3,900; and about 15 % of
+  the engine's torque never reached the road. The driveline loss is now a real one (13 %, was 8): the cars are within
+  2.5 % of their published top speeds.
+- **The wishbones carry load** (`rollFront`, `rollRear`, `antiDive`, `antiLift`, `antiSquat`). The old car lifted the
+  tyres' forces 12 cm to tame its roll, and the web game's anti-dive works the same way: both take the moment off the
+  body without putting it on the tyres, so about 30 % of the weight transfer was missing and the car pushed on under
+  braking. The links' push now goes to the body and, the other way, to the wheel.
+- **Tyres by size** (`gripFront`, `gripRear`): the rears are wider than the fronts. It gives back the cornering grip the
+  full weight transfer costs.
+- **Standing still.** Below 3 m/s the tread holds the road like a spring with a damper, up to its grip (TMeasy's and
+  Pac02's standstill), and the brakes hold a car stopped with nothing pressed. It rolled 68 m down 17 % in 8 s.
+- **The engine is a shaft** (0.09 kg m2) behind a clutch that holds 1.5 x its torque: through first gear it weighs four
+  times the wheels, so wheelspin and lock-ups build slower in low gears; the revs are matched during a change and the
+  clutch takes up the rest; turbo engines need a quarter of a second for their last 30 %.
+- **ABS** works in the tyre's sub-steps, and holds the rears lower, lower still in a turn (as the web game).
+- **The tread's surface** heats and cools in about a second: a slide costs up to 7 % until it ends, cornering at the
+  peak nothing. The first try counted cornering too: the fronts ran 60 C over and the bots ran wide everywhere.
+- **The side force acts behind the footprint's middle** until the peak (pneumatic trail), and **another car's wake**
+  takes more from the front than from the rear.
+- **Holes in the road** (`tests/ground_gaps.gd`): the painted edge line has no collision round nearly all of Interlagos
+  and in places at Zandvoort, Imola and Barcelona. A wheel fell into a 25-50 cm gap and the car tripped over. A wheel
+  over a hole now feels for the road 35 cm to either side (`GroundQuery._span`): a tyre is 30 cm wide.
+- **The junction onto the Nordschleife** (`tests/road_steps.gd`): a 40 cm ramp two metres long, across the road at
+  4,845 m, launched every car, the old ones too. Its `smoothRoad` stretch, lost since the web game, is back
+  (`maps/nordschleife.json`). On the short layout's link the smoothing made new edges: left as it was.
+- **The bots learned again** (`tests/ai_learn_headless.gd`, now with `SKILL`, and less grip straight after a crash: it
+  never reached the lap's end to learn from it). Where two runs each crashed somewhere, the lower grip of the two per
+  stretch is clean. 28 laps (14 layouts, 120 and 60 Hz): no resets, the Nordschleife 2-4 before; 38 of 39 clean over
+  three skills and seven cars.
+- **Results** (old -> new, 992): jolt over a 5 cm kerb at 160 km/h 15 -> 7 m/s2, the tyre's load there 9.1 -> 4.7 x
+  static; on 17 % 68 m in 8 s -> 0; 0-200 11.0 -> 10.3 s; 200-0 68.9 -> 65.9 m; 1.91 -> 1.90 g at 120 km/h; trail
+  braking's turn-in +22 / +12 % at 120 / 60 Hz -> +57 / +56 (a car slowing that much at the same cornering force turns
+  43 % faster: the old one pushed on); on the keys, lifting off at 180 with full lock slid 19 deg, now 4.5. Bot laps
+  1-5 s faster (Spa 2:29.2 -> 2:26.8). The ten cars' spread at Spa as before (4.5 s), at Barcelona half.
+- **Cost**: 206 us a bot's step (191 before); the kerb rays add about 75 us to the player's car only.
+- Lap records set before this day were driven on the slower car.
+- **Left out, on purpose:** finite-element and soft-soil tyres and a flexing chassis (Chrono runs them slower than real
+  time; a GT3 tub's twist is far under what its springs do), bump steer (designed out of a racing car), force feedback
+  (Godot has no wheel interface). Rigs of Rods is GPL: no code from it.

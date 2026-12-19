@@ -4,71 +4,68 @@ Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
 [boot] settings loaded
 [boot] packs
 ▶ AI lap: Wrenfeld F6 GT3 R on Nürburgring Gesamtstrecke (GP + Nordschleife)
-  racing line built in 16 ms
+  racing line built in 15 ms
   quasi-steady-state lap on the racing line: 8:38.042
     t=  0 s  lap distance   248 m    0 km/h
-    t= 20 s  lap distance   818 m  119 km/h
-    t= 40 s  lap distance  1556 m  202 km/h
-    t= 60 s  lap distance  2430 m  114 km/h
-    t= 80 s  lap distance  3287 m  203 km/h
-    t=100 s  lap distance  4149 m  211 km/h
-    t=120 s  lap distance  4887 m   56 km/h
-    t=140 s  lap distance  5214 m  136 km/h
-    t=160 s  lap distance  6088 m  121 km/h
-    t=180 s  lap distance  6760 m  195 km/h
-    t=200 s  lap distance  7889 m  243 km/h
-    t=220 s  lap distance  8897 m  129 km/h
-    t=240 s  lap distance  9973 m  150 km/h
-    t=260 s  lap distance 10643 m  216 km/h
-    t=280 s  lap distance 11360 m  102 km/h
-    t=300 s  lap distance 12105 m  193 km/h
-    t=320 s  lap distance 12807 m  102 km/h
-    t=340 s  lap distance 13656 m  187 km/h
-    t=360 s  lap distance 14588 m  198 km/h
-    t=380 s  lap distance 15769 m  141 km/h
-    t=400 s  lap distance 16552 m  114 km/h
-    t=420 s  lap distance 17116 m  151 km/h
-    t=440 s  lap distance 17955 m  115 km/h
-    t=460 s  lap distance 18755 m  138 km/h
-    t=480 s  lap distance 19387 m  137 km/h
-    t=500 s  lap distance 20237 m  148 km/h
-    t=520 s  lap distance 21333 m  197 km/h
-    t=540 s  lap distance 22065 m  183 km/h
-    t=560 s  lap distance 23187 m  250 km/h
-    t=580 s  lap distance 24616 m  261 km/h
-    t=600 s  lap distance 25638 m  156 km/h
-  lap 1: 10:04.819 (out)
-    t=620 s  lap distance 26607 m  119 km/h
-    t=640 s  lap distance 27283 m  172 km/h
-    t=660 s  lap distance 28128 m  210 km/h
-    t=680 s  lap distance 28937 m  169 km/h
-    t=700 s  lap distance 29748 m  180 km/h
-    t=720 s  lap distance 30622 m  131 km/h
-    t=740 s  lap distance 30927 m   49 km/h
-    t=760 s  lap distance 31149 m   18 km/h
-    t=780 s  lap distance 31910 m  135 km/h
-    t=800 s  lap distance 32607 m  183 km/h
-    t=820 s  lap distance 33710 m  239 km/h
-    t=840 s  lap distance 34755 m  103 km/h
-    t=860 s  lap distance 35779 m  144 km/h
-    t=880 s  lap distance 36518 m  211 km/h
-    t=900 s  lap distance 37293 m  126 km/h
-    t=920 s  lap distance 38059 m  131 km/h
-    t=940 s  lap distance 38680 m  112 km/h
-    t=960 s  lap distance 39539 m  182 km/h
-    t=980 s  lap distance 40441 m  181 km/h
-    t=1000 s  lap distance 41583 m  149 km/h
-    t=1020 s  lap distance 42359 m   95 km/h
-    t=1040 s  lap distance 42959 m  143 km/h
-    t=1060 s  lap distance 43766 m  110 km/h
-    t=1080 s  lap distance 44574 m  146 km/h
-    t=1100 s  lap distance 45273 m  139 km/h
-    t=1120 s  lap distance 46086 m  139 km/h
-    t=1140 s  lap distance 47101 m  212 km/h
-    t=1160 s  lap distance 47843 m  158 km/h
-    t=1180 s  lap distance 48845 m  233 km/h
-    t=1200 s  lap distance 50249 m  257 km/h
-    t=1220 s  lap distance 51353 m  115 km/h
-  lap 2: 10:24.339
-skill 0.97: lap 10:24.339, resets 2, top 262 km/h, finished=true, off the track 27 times
-exit=0 seconds=85
+    t= 20 s  lap distance   841 m   98 km/h
+    t= 40 s  lap distance  1581 m  210 km/h
+    t= 60 s  lap distance  2436 m  104 km/h
+    t= 80 s  lap distance  3311 m  153 km/h
+    t=100 s  lap distance  4153 m  180 km/h
+    t=120 s  lap distance  4885 m   63 km/h
+    t=140 s  lap distance  5278 m  170 km/h
+    t=160 s  lap distance  6136 m  103 km/h
+    t=180 s  lap distance  7052 m  233 km/h
+    t=200 s  lap distance  8292 m  273 km/h
+    t=220 s  lap distance  9319 m  245 km/h
+    t=240 s  lap distance 10226 m  141 km/h
+    t=260 s  lap distance 11193 m  158 km/h
+    t=280 s  lap distance 11966 m  159 km/h
+    t=300 s  lap distance 12766 m   95 km/h
+    t=320 s  lap distance 13639 m  185 km/h
+    t=340 s  lap distance 14590 m  200 km/h
+    t=360 s  lap distance 15762 m  132 km/h
+    t=380 s  lap distance 16612 m  153 km/h
+    t=400 s  lap distance 17247 m  185 km/h
+    t=420 s  lap distance 18063 m  169 km/h
+    t=440 s  lap distance 18907 m  135 km/h
+    t=460 s  lap distance 19631 m  133 km/h
+    t=480 s  lap distance 20580 m  206 km/h
+    t=500 s  lap distance 21606 m  131 km/h
+    t=520 s  lap distance 22461 m  188 km/h
+    t=540 s  lap distance 23738 m  268 km/h
+    t=560 s  lap distance 25183 m  212 km/h
+  lap 1: 9:36.026 (out)
+    t=580 s  lap distance 26130 m  238 km/h
+    t=600 s  lap distance 26923 m  121 km/h
+    t=620 s  lap distance 27683 m  125 km/h
+    t=640 s  lap distance 28441 m  122 km/h
+    t=660 s  lap distance 29326 m  104 km/h
+    t=680 s  lap distance 30229 m  215 km/h
+    t=700 s  lap distance 30892 m  111 km/h
+    t=720 s  lap distance 31705 m  114 km/h
+    t=740 s  lap distance 32413 m  158 km/h
+    t=760 s  lap distance 33511 m  221 km/h
+    t=780 s  lap distance 34652 m  118 km/h
+    t=800 s  lap distance 35741 m  173 km/h
+    t=820 s  lap distance 36579 m  232 km/h
+    t=840 s  lap distance 37365 m  159 km/h
+    t=860 s  lap distance 38134 m   72 km/h
+    t=880 s  lap distance 38871 m  107 km/h
+    t=900 s  lap distance 39745 m  127 km/h
+    t=920 s  lap distance 40765 m  208 km/h
+    t=940 s  lap distance 41806 m  169 km/h
+    t=960 s  lap distance 42629 m  183 km/h
+    t=980 s  lap distance 43228 m  181 km/h
+    t=1000 s  lap distance 44001 m  170 km/h
+    t=1020 s  lap distance 44791 m  131 km/h
+    t=1040 s  lap distance 45489 m  125 km/h
+    t=1060 s  lap distance 46382 m  186 km/h
+    t=1080 s  lap distance 47410 m  106 km/h
+    t=1100 s  lap distance 48189 m  155 km/h
+    t=1120 s  lap distance 49341 m  260 km/h
+    t=1140 s  lap distance 50773 m  232 km/h
+    t=1160 s  lap distance 51689 m  201 km/h
+  lap 2: 9:45.243
+skill 0.97: lap 9:45.243, resets 0, top 274 km/h, finished=true, off the track 6 times
+exit=0 seconds=76

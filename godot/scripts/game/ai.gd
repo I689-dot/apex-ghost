@@ -375,6 +375,8 @@ var lane: float
 func _init(track_data: Dictionary, veh: Vehicle, skill_value: float, lane_offset: float) -> void:
 	track = track_data
 	vehicle = veh
+	# (twenty cars' extra rays are a phone's frame, and the AI keeps off the kerbs that need them)
+	vehicle.envelope = false
 	skill = skill_value
 	lane = lane_offset
 	controls.digital = false
@@ -569,12 +571,14 @@ func update(dt: float, race_started: bool, weather_grip: float, checkpoint_s: fl
 	var v_l := lin.x * lx + lin.z * lz
 	var yaw_rate := v.angular_velocity.y
 	var slide := 0.0
+	# (under downforce a tyre peaks later: the front's limit is its peak now)
 	var alpha_peak: float = v.tire.p.alpha_peak
+	var front_peak := v.peak_slip(true)
 	if v_f > 4.0:
 		var beta_f := atan2(v_l + 0.5 * v.wheelbase * yaw_rate, v_f)
 		var beta_r := atan2(v_l - 0.5 * v.wheelbase * yaw_rate, v_f)
 		slide = clampf((absf(beta_r) - alpha_peak) / alpha_peak, 0.0, 1.0)
-		var lim := 0.9 * alpha_peak * (1.0 - 0.85 * slide)
+		var lim := 0.9 * front_peak * (1.0 - 0.85 * slide)
 		steer_angle = clampf(steer_angle, beta_f - lim, beta_f + lim)
 	var target := clampf(steer_angle / v.max_steer, -1.0, 1.0)
 	c.steer += (target - c.steer) * minf(1.0, dt * (12.0 + 24.0 * slide))

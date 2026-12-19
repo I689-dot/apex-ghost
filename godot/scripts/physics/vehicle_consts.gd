@@ -42,7 +42,52 @@ const CHASSIS := {
 	"balancePerMm": 0.0022, "balanceMax": 0.06, "yawLoss": 10.0, "yawMin": 0.55, "yawDrag": 3.0, "yawRear": 0.35,
 	"camberRoll": 0.4, "camberGrip": 0.005, "camberRollRef": 1.2, "heavePerMm": 0.0015, "heaveMax": 0.05,
 	"diffPreload": 110.0, "diffCoast": 0.55,
+	# a racing ABS (the Bosch M5) holds the rears below their peak slip, lower still as the car turns: the rear keeps
+	# the side grip that holds the car straight on the brakes (share of the peak; share of that removed at the peak angle)
+	"absRear": 0.85, "absRearTurn": 0.4,
+	# grip for the tyres' size (x the car's tyreGrip): a GT3's rears are wider than its fronts (325 against 300 mm), more
+	# rubber for the same load, which is what keeps the tail in line on the brakes and off the throttle
+	"gripFront": 1.1, "gripRear": 1.14,
+	# the wishbones' geometry: what they carry past the springs, from the body straight to the tyre. The heights the
+	# car rolls round at the front and the rear (m: a cornering force x height / half the track goes onto the outer tyre
+	# and off the inner one at once), and the share of a braking or driving wheel's force x centre of mass height /
+	# wheelbase that holds the nose up, the tail down and, on the power, the tail up
+	"rollFront": 0.03, "rollRear": 0.13, "antiDive": 0.5, "antiLift": 0.4, "antiSquat": 0.4,
+	# the front wing and splitter work in the hole a car ahead leaves: its wake takes more from them than from the rear
+	# (share of the balance per share of downforce lost: understeer behind another car)
+	"wakeFront": 0.35,
 }
+
+## Each corner's wheel, upright and brake: a mass between the suspension's spring and the tyre's own (a racing slick's
+## ~300 kN/m, hardly damped). The tyre's load is what its spring carries.
+const UNSPRUNG_KG := 45.0
+const TYRE_RATE_N := 300000.0
+const TYRE_DAMP_NS := 450.0
+const BUMP_STOP_N := 350000.0
+## Steps of the wheel's motion in a physics step. Implicit, so it only has to follow the wheel's ~16 Hz hop: two at a
+## phone's 60 Hz give the kerbs of sixteen.
+const WHEEL_SUBS := 2
+## Where the road is felt under the tyre besides its centre (m along the car), and how much lower the tyre's round
+## shape is there: it meets a kerb's edge as a rise over ~20 cm, not as a step in one point.
+const ENVELOPE_X: Array[float] = [-0.18, -0.09, 0.09, 0.18]
+
+## The tyre standing or creeping (after Chrono's TMeasy and Pac02 tyres, BSD-3: assets_static/physics/LICENSE-chrono.txt): the tread holds the
+## road like a spring with a damper, up to its grip, so a stopped car stays where it is on a slope. A slip ratio and
+## slip angle mean nothing at a standstill: they only gave a force while the car was already creeping. N/m and N s/m
+## at the static load; all bristle below 1 m/s, all slip above 3.
+const BRISTLE := {"k": 200000.0, "c": 7000.0, "full": 1.0, "none": 3.0, "relaxM": 0.3}
+## The brakes hold a stopped car with nothing pressed (Nm a wheel), until the throttle or a real speed (m/s).
+const HOLD := {"torque": 2500.0, "below": 0.25, "above": 1.5}
+
+## The tyre's side force acts behind the middle of its footprint (m at the static load), and moves to the middle as the
+## tyre reaches its peak: the pneumatic trail.
+const TRAIL_M := 0.035
+
+## The tread's surface heats and cools in about a second (TYRE_TEMP is the whole tyre's, a minute): sliding makes it
+## hot and greasy at once, and it comes back as soon as the slide ends. Cornering at the peak stays under "free": only a
+## slide past it costs. J/K, s, C over the tyre before it costs, grip
+## per C past that, the most it takes.
+const TREAD := {"heat": 1000.0, "tau": 1.2, "free": 50.0, "perC": 0.0015, "max": 0.07}
 
 const BRAKE_TEMP := {
 	"heatCapacity": 3000.0, "coolBase": 8.0, "coolPerMs": 0.95, "coldC": 200.0, "fadeC": 700.0, "fadeCarbonC": 1000.0,

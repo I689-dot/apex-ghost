@@ -4,6 +4,12 @@ Outside assets and data used by the Godot app's own content (the Spa rebuild: `d
 The source files stay outside the repo; the built files are under the git-ignored `godot/assets/`. This is a private
 game: some licences below (CC-BY-NC, Fab Standard) allow that use only.
 
+## Physics
+
+| What | Source | Author | Licence | Used for |
+|---|---|---|---|---|
+| Ideas and formulas of the vehicle models (the tread's bristles at a standstill, the pneumatic trail, the engine as a shaft behind a clutch); rewritten in GDScript, no file copied | [Project Chrono](https://github.com/projectchrono/chrono) (`chrono_vehicle`: ChTMeasyTire, ChPac02Tire, ChEngineShafts) | Project Chrono Development Team | BSD-3 (`assets_static/physics/LICENSE-chrono.txt`) | the car (`scripts/physics`) |
+
 ## Effects
 
 | What | Source | Author | Licence | Used for |

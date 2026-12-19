@@ -1,0 +1,27 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+[boot] settings
+[boot] settings loaded
+[boot] packs
+Wrenfeld F6 GT3 R (1405 kg, RWD), 120 Hz
+skidpad  60 km/h   peak 1.69 g at 14.6 deg of lock, body slip 1.2 deg, roll 1.28 deg | understeer 1.33 deg/g at half a g
+skidpad 120 km/h   peak 1.90 g at 6.8 deg of lock, body slip -1.5 deg, roll 1.41 deg | understeer 1.16 deg/g at half a g
+skidpad 200 km/h   peak 2.23 g at 4.2 deg of lock, body slip -2.1 deg, roll 1.59 deg | understeer 0.99 deg/g at half a g
+step steer 130     yaw rate 90 % in 100 ms, overshoot 7 %, settles at 0.43 rad/s
+lift        150    yaw rate 0.465 -> 0.566 rad/s (+22 %), body slip up to 2.5 deg
+trail brake 150    yaw rate 0.465 -> 0.731 rad/s (+57 %), body slip up to 5.1 deg
+pitch              squat 0.45 deg, dive 1.33 deg | 200 -> 0 in 66.0 m, 2.48 s
+kerb 160           body jolt 7 m/s2 (rms 1.8), tyre load up to 4.7 x static, a tyre in the air 31 ms, yaw kick 0.013 rad/s
+edge 160           body jolt 11 m/s2 (rms 3.0), tyre load up to 3.4 x static, a tyre in the air 38 ms, yaw kick 0.000 rad/s
+standing on  0 %   0.000 m in 8 s, 0.0000 m/s at the end
+standing on  8 %   0.000 m in 8 s, 0.0000 m/s at the end
+standing on 17 %   0.000 m in 8 s, 0.0000 m/s at the end
+launch             0-100 3.61 s, 0-200 10.34 s, driven wheels slip up to 3 % (no traction control)
+downshift 170      rear slip to -0.2 %, slows at up to 0.19 g
+keys, lock + throttle from  80 km/h: body slip up to 1.5 deg, 1.81 g, ends at 135 km/h
+keys, lock + throttle from 180 km/h: body slip up to 2.5 deg, 2.23 g, ends at 198 km/h
+keys, lock + nothing  from  80 km/h: body slip up to 1.8 deg, 1.92 g, ends at 53 km/h
+keys, lock + nothing  from 180 km/h: body slip up to 4.5 deg, 2.39 g, ends at 147 km/h
+keys, lock + brake    from  80 km/h: body slip up to 9.7 deg, 1.06 g, ends at 0 km/h
+keys, lock + brake    from 180 km/h: body slip up to 9.6 deg, 1.54 g, ends at 0 km/h
+exit=0 seconds=11

@@ -4,12 +4,12 @@ Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
 [boot] settings loaded
 [boot] packs
 layout: Autódromo José Carlos Pace
-collision bodies: 5 in 285 ms
+collision bodies: 5 in 246 ms
 t= 0  speed   0.0 km/h  y=-0.27  surface=asphalt gear=1
-t= 2  speed  46.7 km/h  y=0.08  surface=asphalt gear=1
-t= 4  speed  92.1 km/h  y=1.39  surface=asphalt gear=2
-t= 6  speed 129.4 km/h  y=2.90  surface=asphalt gear=2
-t= 8  speed 158.1 km/h  y=3.70  surface=asphalt gear=3
-t=10  speed 179.8 km/h  y=4.41  surface=asphalt gear=4
-moved 365 m, centreline index 65, progress 329 m
-exit=0 seconds=2
+t= 2  speed  62.3 km/h  y=0.18  surface=asphalt gear=1
+t= 4  speed 116.0 km/h  y=1.85  surface=asphalt gear=2
+t= 6  speed 151.2 km/h  y=3.38  surface=asphalt gear=3
+t= 8  speed 178.0 km/h  y=3.81  surface=asphalt gear=4
+t=10  speed 143.5 km/h  y=4.86  surface=grass gear=6
+moved 393 m, centreline index 68, progress 343 m
+exit=0 seconds=1

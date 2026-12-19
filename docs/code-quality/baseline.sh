@@ -28,6 +28,9 @@ for i in $LAYOUTS; do run tracktest_$i "$G" --headless --path godot --fixed-fps 
 for c in $(python3 -I -c "import json;d=json.load(open('godot/data/cars.json'));print(' '.join(c['id'] for c in (d['cars'] if isinstance(d,dict) else d) if c.get('role')!='safety'))"); do
   run simtest_$c "$G" --headless --path godot --fixed-fps 120 -s tests/simtest.gd -- $c
 done
+# the handling rig at a PC's and a phone's step: what a physics change did to the car, in numbers
+run handling_120 "$G" --headless --path godot --fixed-fps 120 -s tests/handling_test.gd
+HZ=60 run handling_60 "$G" --headless --path godot --fixed-fps 60 -s tests/handling_test.gd
 # the pack download (a local pack server that cuts the connection part-way)
 PD=$(mktemp -d); python3 -I tools/godot/pack-server.py "$PD" 8765 --drop-after 40000 > "$OUT/pack_server.log" 2>&1 & PS=$!
 sleep 1

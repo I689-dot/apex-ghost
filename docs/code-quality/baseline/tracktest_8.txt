@@ -4,12 +4,12 @@ Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
 [boot] settings loaded
 [boot] packs
 layout: Valle Serena
-collision bodies: 58 in 81 ms
+collision bodies: 58 in 77 ms
 t= 0  speed   0.0 km/h  y=30.04  surface=asphalt gear=1
-t= 2  speed  51.0 km/h  y=30.00  surface=asphalt gear=1
-t= 4  speed  98.9 km/h  y=30.00  surface=asphalt gear=2
-t= 6  speed 135.1 km/h  y=30.16  surface=asphalt gear=3
-t= 8  speed 162.9 km/h  y=30.52  surface=asphalt gear=4
-t=10  speed 185.4 km/h  y=30.97  surface=asphalt gear=4
-moved 411 m, centreline index 80, progress 399 m
+t= 2  speed  67.6 km/h  y=30.00  surface=asphalt gear=1
+t= 4  speed 121.1 km/h  y=30.03  surface=asphalt gear=2
+t= 6  speed 155.8 km/h  y=30.26  surface=asphalt gear=3
+t= 8  speed 181.5 km/h  y=30.70  surface=asphalt gear=4
+t=10  speed 201.4 km/h  y=31.13  surface=asphalt gear=5
+moved 467 m, centreline index 91, progress 455 m
 exit=0 seconds=1

@@ -15,6 +15,7 @@
     }
   },
   "chunkLenM": 1000,
+  "smoothRoad": { "nurburgring_24h": [[4828, 4866]] },
   "forest": true,
   "forestBand": 450,
   "nordschleife": {

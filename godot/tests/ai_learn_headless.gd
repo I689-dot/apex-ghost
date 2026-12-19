@@ -4,6 +4,7 @@ extends SceneTree
 ## physics at a fixed step, as fast as the machine runs it), so every circuit can learn at once. The tyres are new on
 ## each lap: in the session's learner they wore out (a learning car slides), and its last laps taught worn tyres' grip.
 ## Writes data/ai_learned/<layout>.json (OUT=<path>: there instead). Keep it only if ailap.gd is better with it.
+## SKILL=0.97: a bot of that skill (it drives another line: what 1.0 learned threw it off at two corners of Shanghai).
 ##   TRACK=suzuka LAPS=12 godot --headless --path godot --fixed-fps 120 -s tests/ai_learn_headless.gd
 
 const HZ := 120
@@ -45,7 +46,7 @@ func _run() -> void:
 	_new_tyres(v)
 	var tr := RaceTracker.new(track, 0.0, 1)
 	tr.add_player("ai")
-	var ai := AiDriver.new(track, v, 1.0, 0.0)
+	var ai := AiDriver.new(track, v, float(OS.get_environment("SKILL")) if OS.get_environment("SKILL") != "" else 1.0, 0.0)
 	ai.human = false
 	var L: float = track.length
 	var nb := ceili(L / BIN)
@@ -76,7 +77,7 @@ func _run() -> void:
 	var reset_seen := false
 	var cl: Array = track.centerline
 	var n := cl.size() / 3
-	while lap_times.size() < laps and t < 60.0 * 60.0:
+	while lap_times.size() < laps and t < 60.0 * 60.0 * 3.0:
 		var pr: RaceTracker.PlayerRaceState = tr.players["ai"]
 		var cp := -1.0
 		if pr.passed >= 0:
@@ -88,6 +89,17 @@ func _run() -> void:
 			ai.reset_requested = false
 			var q := v.global_position
 			tr.ingest("ai", t * 1000.0 + 1.0, q.x, q.y, q.z, true)
+			# put back after a crash: less grip on the way into it at once, not at the lap's end (it never got there: the
+			# same crash again and again, ten minutes at Shanghai, for good on the Nordschleife)
+			# (and looked for on the whole lap: within 60 points of the crash it was not found again)
+			hint = -1
+			var kr := clampi(int(prev_s / BIN), 0, nb - 1)
+			for back in 8:
+				var kc := posmod(kr + 1 - back, nb)
+				mult[kc] = maxf(0.75, mult[kc] * 0.95)
+				best_mult[kc] = mult[kc]
+				best_cost[kc] = INF
+			ai.set_learned(_per_point(track, mult))
 		v.step(dt, ai.controls)
 		await physics_frame
 		t += dt

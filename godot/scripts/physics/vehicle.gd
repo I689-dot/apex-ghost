@@ -1,6 +1,9 @@
 class_name Vehicle
 extends RigidBody3D
 ## The car: a Jolt rigid body with a custom raycast-wheel model (port of physics/vehicle.ts).
+## Each corner is a wheel on two springs (the suspension's above it, the tyre's below), so the tyre's load, the body's
+## ride and the wheel's hop over kerbs are three different things; the tyre slips by the magic formula at speed and holds
+## by its bristles at a standstill (after Project Chrono's vehicle models, BSD-3: assets_static/physics/LICENSE-chrono.txt).
 ## Local axes are the web game's: +X left, +Y up, +Z forward. Everything is computed in _physics_process, once per
 ## fixed step, before the physics server steps; forces are applied with apply_force (cleared by the server each step).
 
@@ -277,9 +280,10 @@ func place(x: float, y: float, z: float, yaw: float) -> void:
 	_teleport(Transform3D(Basis(Vector3.UP, yaw), Vector3(x, gy, z)), Vector3.ZERO, Vector3.ZERO)
 	for w in wheels:
 		w.omega = 0.0
-		w.compression = w.fz0 / w.k
-		w.prev_compression = w.compression
+		w.settle()
 		w.alpha_relax = 0.0
+	# (held from the start: set down on a steep slope it gathered speed before its wheels were all on the road)
+	_held = true
 	kbd.reset()
 	drivetrain.set_gear(1)
 	drivetrain.rpm = float(specs.idleRpm)
@@ -300,8 +304,7 @@ func rescue_below_ground() -> bool:
 	var v := linear_velocity
 	_teleport(Transform3D(Basis(Vector3.UP, yaw), Vector3(p.x, h.pos.y + 0.05, p.z)), Vector3(v.x, 0, v.z), Vector3(0, angular_velocity.y, 0))
 	for w in wheels:
-		w.compression = w.fz0 / w.k
-		w.prev_compression = w.compression
+		w.settle()
 	return true
 
 ## After a solver step in which this car touched another: cap what the contact did (CAR_CONTACT).
@@ -359,10 +362,6 @@ func _phys_inner(dt: float) -> void:
 	_pre_vel = linear_velocity
 	_pre_ang = angular_velocity
 
-## Cast a ray in world space through the ground query.
-func _cast(origin: Vector3, dir: Vector3, max_dist: float) -> Dictionary:
-	return ground.cast(origin, dir, max_dist)
-
 # ------------------------------------------------------------ the step ---
 # One step in three parts, so the race can compute its cars side by side (SessionBots.step_bot_physics, a phone's
 # frame): gather (the main thread: the body's state from the physics server and the wheels' ground rays), compute (any
@@ -374,14 +373,14 @@ var _g_tf := Transform3D.IDENTITY
 var _g_v := Vector3.ZERO
 var _g_av := Vector3.ZERO
 var _g_com := Vector3.ZERO
-var _g_hits: Array = [{}, {}, {}, {}]
-var _a_wheel := PackedByteArray([0, 0, 0, 0])
-var _a_wheel_f := PackedVector3Array([Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO])
-var _a_wheel_at := PackedVector3Array([Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO])
-var _a_drag := Vector3.ZERO
-var _a_aero := PackedVector3Array([Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO])
+var _a_force := Vector3.ZERO
+var _a_torque := Vector3.ZERO
 var _a_frozen := false
-var _a_park := false
+## The brakes holding the stopped car (VehicleConsts.HOLD).
+var _held := false
+## Feel the road at VehicleConsts.ENVELOPE_X too (four more rays a wheel). Off for the AI's cars: they keep off the
+## kerbs that need it, and twenty cars' rays are a phone's frame.
+var envelope := true
 var _a_mass := false
 ## compute running off the main thread (no profiler marks)
 var _threaded := false
@@ -408,6 +407,8 @@ func step_gather() -> bool:
 		_teleport(Transform3D(g.basis, g.origin + Vector3(0, 0.3, 0)), Vector3.ZERO, Vector3.ZERO)
 		for w in wheels:
 			w.omega = 0.0
+			w.settle()
+			w.tread = 0.0
 			if not is_finite(w.temp):
 				w.temp = track_c
 			if not is_finite(w.brake_temp):
@@ -435,7 +436,20 @@ func step_gather() -> bool:
 	var dmg := damage
 	for i in 4:
 		var w := wheels[i]
-		_g_hits[i] = _cast(p + l * w.hx + u * w.hy + f * w.hz, -u, w.rest_len + w.radius + dmg.ride_drop(i))
+		var drop := dmg.ride_drop(i)
+		var reach := w.rest_len + w.radius + drop + 0.05
+		w.hp = p + l * w.hx + u * w.hy + f * w.hz
+		ground.cast_wheel(w, w.hp, -u, reach, l)
+		w.last_d = w.ground_d
+		w.ground_d = INF
+		if w.hit:
+			var d := w.hit_dist
+			if envelope:
+				var r := w.radius
+				for x in C.ENVELOPE_X:
+					d = minf(d, ground.road_dist(w.hp + f * x, -u, reach) + r - sqrt(r * r - x * x))
+			# (a damaged corner hangs lower)
+			w.ground_d = d - drop
 	return true
 
 ## The last part, on the main thread: what compute left, in the single step's order.
@@ -445,21 +459,13 @@ func step_apply() -> void:
 		linear_velocity = Vector3(v.x * 0.8, v.y, v.z * 0.8)
 	if _a_mass:
 		_update_mass()
-	var p := _g_tf.origin
-	for i in 4:
-		if _a_wheel[i] != 0:
-			apply_force(_a_wheel_f[i], _a_wheel_at[i] - p)
-	apply_central_force(_a_drag)
-	apply_force(_a_aero[0], _a_aero[1])
-	apply_force(_a_aero[2], _a_aero[3])
-	if _a_park:
-		linear_velocity = Vector3(v.x * 0.9, v.y, v.z * 0.9)
+	apply_central_force(_a_force)
+	apply_torque(_a_torque)
 
 ## The middle part, on any thread: the car's model from gather's state, its forces left for apply.
 func step_compute(dt: float, c: Controls) -> void:
 	_a_frozen = false
 	_a_mass = false
-	_a_park = false
 	var gt := _g_tf
 	var bs := gt.basis
 	var l := bs.x
@@ -503,7 +509,7 @@ func step_compute(dt: float, c: Controls) -> void:
 		m.b = com_z - float(car.wheels.RL.position[2])
 		m.wheelbase = wheelbase
 		m.maxLockRad = max_steer
-		m.alphaPeak = tire.p.alpha_peak
+		m.alphaPeak = peak_slip(true)
 		kbd.step(dt, c, m)
 		throttle_in = kbd.throttle
 		brake_in = kbd.brake
@@ -572,54 +578,110 @@ func step_compute(dt: float, c: Controls) -> void:
 	if not _threaded:
 		Prof.mark("v.gear_assist_steer")
 	# ---------------------------------------------------- suspension
-	var contacts := 0
+	var CH := C.CHASSIS
 	var rumble := 0.0
-	for wi in 4:
-		var w := wheels[wi]
-		var h: Dictionary = _g_hits[wi]
-		w.prev_compression = w.compression
-		if not h.is_empty():
-			w.contact = true
-			contacts += 1
-			w.spring_len = h.dist - w.radius
-			w.compression = maxf(0.0, w.rest_len - w.spring_len)
-			w.cp = h.pos
-			w.n = h.normal
-			w.surface = h.surface
-			rumble = maxf(rumble, C.SURFACE_PROPS[h.surface].bumpy)
-			w.water = puddles.depth_at(h.pos.x, h.pos.z) if puddles != null and h.surface != "grass" else 0.0
-		else:
-			w.water = 0.0
-			w.contact = false
-			w.spring_len = w.rest_len
-			w.compression = 0.0
-	tel.airborne = tel.airborne + dt if contacts == 0 else 0.0
 	var flat := 0.0
 	for w in wheels:
+		w.vh = (v + av.cross(w.hp - com)).dot(u)
+		w.fs = 0.0
+		w.fz = 0.0
+		w.water = 0.0
 		flat = maxf(flat, w.flat_spot)
+		if w.hit:
+			w.cp = w.hit_pos
+			w.n = w.hit_n
+			w.surface = w.hit_surface
+			rumble = maxf(rumble, C.SURFACE_PROPS[w.surface].bumpy)
+			if puddles != null and w.surface != "grass":
+				w.water = puddles.depth_at(w.cp.x, w.cp.z)
 	tel.surfaceRumble = maxf(rumble, flat * 0.6 * minf(1.0, speed / 30.0))
 
-	# spring + damper + anti-roll
+	# spring, damper and anti-roll bar between the body and the wheel, the tyre's spring between the wheel and the road.
+	# Each wheel's speed is solved at the end of its short step (backward Euler: stable at any of the setup's dampers);
+	# the hardpoints' speed is held through the step
+	var subs := C.WHEEL_SUBS
+	var hs := dt / subs
+	var m_h := C.UNSPRUNG_KG / hs
 	var arb_f: float = s.antiRollFront
 	var arb_r: float = s.antiRollRear
-	var CH := C.CHASSIS
+	var knee: float = CH.damperKnee
+	var d_low: float = CH.damperLow
+	var d_high: float = CH.damperHigh
 	for i in 4:
+		# what the road did under the wheel since the last step comes in over this one, not all at once
 		var w := wheels[i]
-		if not w.contact:
-			w.fz = 0.0
-			continue
-		var vel := (w.compression - w.prev_compression) / dt
-		var avel := absf(vel)
-		var dvv: float = avel * CH.damperLow if avel <= CH.damperKnee else CH.damperKnee * CH.damperLow + (avel - CH.damperKnee) * CH.damperHigh
-		var damp: float = (w.c_bump if vel > 0.0 else w.c_rebound) * signf(vel) * dvv * dmg.damper_scale(i)
-		var fs: float = w.k * w.compression + damp
-		var other := wheels[i ^ 1]
-		fs += (arb_f if w.front else arb_r) * (w.compression - other.compression)
-		if w.compression > w.travel:
-			fs += 350000.0 * (w.compression - w.travel)
+		w.rise = 0.0
+		w.arb = arb_f if w.front else arb_r
+		w.damp = dmg.damper_scale(i)
+		w.thump = 0.0
 		if w.flat_spot > 0.01:
-			fs += w.flat_spot * 2600.0 * minf(1.0, speed / 25.0) * pow(maxf(0.0, cos(w.angle)), 16.0)
-		w.fz = maxf(0.0, fs)
+			w.thump = w.flat_spot * 2600.0 * minf(1.0, speed / 25.0) * pow(maxf(0.0, cos(w.angle)), 16.0)
+		if w.ground_d != INF and w.last_d != INF:
+			w.rise = w.ground_d - (w.last_d + w.last_vh * dt)
+		w.last_vh = w.vh
+		# the wishbones, from the tyre's forces of the last step: what the body's lean and dive do not see still lands on
+		# the tyres, so the load moves across and along the car by all of the centre of mass's height
+		var side: float = w.fy * (CH.rollFront if w.front else CH.rollRear) / absf(w.hx)
+		var along: float = w.fx / wheelbase * com_y
+		if w.fx < 0.0:
+			along *= -CH.antiDive if w.front else CH.antiLift
+		else:
+			along *= 0.0 if w.front else CH.antiSquat
+		w.jack = clampf((-side if w.left else side) + along, -0.6 * w.fz0, 1.5 * w.fz0) if w.hit and w.ground_d != INF else 0.0
+	var rate_n := C.TYRE_RATE_N
+	var kh := rate_n * hs + C.TYRE_DAMP_NS
+	for sub in subs:
+		var left := 1.0 - float(sub + 1) / subs
+		var tau := (sub + 1) * hs
+		for i in 4:
+			var w := wheels[i]
+			var other := wheels[i ^ 1]
+			var arb := w.arb
+			var comp := w.rest_len - w.hub
+			var rate := w.vw - w.vh
+			var ar := absf(rate)
+			# a digressive damper: steep to the knee (roll and pitch), gentle beyond it (kerbs)
+			var cd: float = (w.c_bump if rate > 0.0 else w.c_rebound) * w.damp
+			cd *= d_low if ar <= knee else (knee * d_low + (ar - knee) * d_high) / ar
+			var ks := w.k + arb
+			var f0 := w.k * comp + arb * (comp - (other.rest_len - other.hub))
+			if comp > w.travel:
+				ks += C.BUMP_STOP_N
+				f0 += C.BUMP_STOP_N * (comp - w.travel)
+			var a := ks * hs + cd
+			var num := m_h * w.vw - f0 - w.jack + a * w.vh
+			var den_w := m_h + a
+			var fa := 0.0
+			var vw := num / den_w
+			if w.ground_d != INF:
+				# squashed by how far the wheel's bottom reaches past the road
+				var defl := w.hub + w.radius - (w.ground_d + w.vh * tau - w.rise * left)
+				var v2 := (num + rate_n * (defl + w.vh * hs) + w.thump) / (den_w + kh)
+				fa = rate_n * (defl + w.vh * hs) + w.thump - kh * v2
+				if fa > 0.0:
+					vw = v2
+				else:
+					fa = 0.0
+			w.vw = vw
+			w.fs += (f0 + a * (vw - w.vh)) / subs
+			w.fz += fa / subs
+			w.hub += (w.vh - vw) * hs
+			# full extension: the wheel hangs from the body
+			if w.hub > w.rest_len:
+				w.hub = w.rest_len
+				w.vw = maxf(w.vw, w.vh)
+	var contacts := 0
+	for w in wheels:
+		w.compression = maxf(0.0, w.rest_len - w.hub)
+		w.spring_len = w.hub
+		w.contact = w.hit and w.fz > 1.0
+		if w.contact:
+			contacts += 1
+			# the load across the road's surface (the tyre's spring acts along the suspension)
+			w.fz /= maxf(0.5, w.n.dot(u))
+		else:
+			w.fz = 0.0
+	tel.airborne = tel.airborne + dt if contacts == 0 else 0.0
 
 	if not _threaded:
 		Prof.mark("v.suspension")
@@ -642,6 +704,8 @@ func step_compute(dt: float, c: Controls) -> void:
 		if _mass_timer <= 0.0:
 			_mass_timer = 1.0
 			_a_mass = true
+	# the engine turning with the driven wheels
+	var engine_i := dt2.reflected / maxf(1.0, n_driven)
 	tel.rpm = dt2.rpm
 	tel.gear = dt2.gear
 	var front_split: float = float(s.frontTorqueSplit) if s.drivetrain == "AWD" else (1.0 if s.drivetrain == "FWD" else 0.0)
@@ -654,18 +718,22 @@ func step_compute(dt: float, c: Controls) -> void:
 	tel.absActive = false
 	var brake_total: float = float(s.brakeTorqueNm) * brake
 	var BT := C.BRAKE_TEMP
+	if throttle_in >= 0.02 or speed > C.HOLD.above:
+		_held = false
+	elif speed < C.HOLD.below and contacts >= 3:
+		_held = true
 	for i in 4:
 		var w := wheels[i]
 		var bt: float = (brake_total * (s.brakeBiasFront if w.front else 1.0 - s.brakeBiasFront)) / 2.0 * C.brake_temp_factor(w.brake_temp, s.get("carbonBrakes", false))
-		if assists.abs and bt > 0.0 and w.contact and absf(v_f) > 3.0:
-			var target: float = tire.p.kappa_peak * 0.95
-			var over: float = (-w.slip_ratio - target) / target
-			if over > 0.0:
-				w.abs_factor = maxf(0.1, w.abs_factor - dt * (12.0 + 80.0 * over))
-			else:
-				w.abs_factor = minf(1.0, w.abs_factor + dt * (4.0 - 6.0 * over))
-			if w.abs_factor < 0.98:
-				tel.absActive = true
+		# the ABS valve works in the tyre's sub-steps (below): moved once a step, a phone's 60 Hz braked into a corner
+		# unlike a PC's 120 Hz
+		w.pedal_torque = 0.0
+		w.abs_target = 0.0
+		if assists.abs and bt > 0.0 and w.contact and absf(v_f) > 3.0 and not _held:
+			w.abs_target = tire.p.kappa_peak * 0.95
+			if not w.front:
+				w.abs_target = tire.p.kappa_peak * CH.absRear * (1.0 - CH.absRearTurn * minf(1.0, absf(w.slip_angle) / tire.p.alpha_peak))
+			w.pedal_torque = bt
 			bt *= w.abs_factor
 		else:
 			w.abs_factor = 1.0
@@ -673,7 +741,7 @@ func step_compute(dt: float, c: Controls) -> void:
 			bt += hb_torque
 		if i == esc_wheel:
 			bt += esc_brake
-		w.brake_torque = bt
+		w.brake_torque = maxf(bt, C.HOLD.torque) if _held else bt
 		var heat := absf(bt * w.omega) * (1.0 if w.front else 0.85)
 		var cool: float = (BT.coolBase + BT.coolPerMs * speed) * (w.brake_temp - ambient_c) * _ducts
 		w.brake_temp += ((heat - cool) / BT.heatCapacity) * dt
@@ -681,7 +749,7 @@ func step_compute(dt: float, c: Controls) -> void:
 	if not _threaded:
 		Prof.mark("v.brakes")
 	# ---------------------------------------------------- tyres
-	var SUB := 4
+	var SUB := 2
 	var h_sub := dt / SUB
 	var mu_base: float = float(s.tyreGrip) * weather_grip * rubber
 	var roll_f := rad_to_deg(atan2(wheels[0].compression - wheels[1].compression, float(car.trackFront) if car.trackFront else 1.6))
@@ -700,6 +768,9 @@ func step_compute(dt: float, c: Controls) -> void:
 	var relax_min: float = CH.relaxMin
 	var relax_max: float = CH.relaxMax
 	var relax_m: float = CH.relaxM
+	var BR := C.BRISTLE
+	var grip_front: float = CH.gripFront
+	var grip_rear: float = CH.gripRear
 	var opt_c: float = compound.optimumC
 	var wet_tyre: bool = compound.get("id", "") == "wet"
 	var heat_cap: float = compound.heatCap
@@ -714,9 +785,14 @@ func step_compute(dt: float, c: Controls) -> void:
 	var tt_wet_cool: float = TT.wetCool
 	var tt_road: float = TT.road
 	var tt_heat_capacity: float = TT.heatCapacity
+	var tread_free: float = C.TREAD.free
+	var tread_per_c: float = C.TREAD.perC
+	var tread_max: float = C.TREAD.max
+	var force := Vector3.ZERO
+	var torque := Vector3.ZERO
 	for wi in 4:
 		var w := wheels[wi]
-		_a_wheel[wi] = 0
+		var inertia := w.inertia + (engine_i if w.driven else 0.0)
 		var sin_s := sin(w.steer)
 		var cos_s := cos(w.steer)
 		var wf := f * cos_s + l * sin_s
@@ -728,9 +804,15 @@ func step_compute(dt: float, c: Controls) -> void:
 		var wl := nrm.cross(wf)
 
 		if not w.contact:
+			# in the air the spring still pushes on the body, at the hardpoint
+			var hung := u * (w.fs + w.jack)
+			force += hung
+			torque += (w.hp - com).cross(hung)
+			w.bristle_x = 0.0
+			w.bristle_y = 0.0
 			# free wheel: driven torque spins it, brakes stop it
-			w.omega += (w.drive_torque / w.inertia) * dt
-			var bd0 := (w.brake_torque / w.inertia) * dt
+			w.omega += (w.drive_torque / inertia) * dt
+			var bd0 := (w.brake_torque / inertia) * dt
 			w.omega = 0.0 if absf(w.omega) <= bd0 else w.omega - signf(w.omega) * bd0
 			w.omega *= 0.998
 			w.fx = 0.0
@@ -755,9 +837,10 @@ func step_compute(dt: float, c: Controls) -> void:
 		# keeps the loaded outer tyre flatter in a corner, too much stands it on its inner shoulder
 		var off: float = lean - camber_roll * camber_roll_ref + (float(_camber[0 if w.front else 1]) - (-3.0 if w.front else -2.5))
 		var camber_grip: float = 1.0 - minf(0.08, camber_grip_k * off * off)
-		var mu: float = (mu_base * surf.grip * dmg.grip_scale(wi) * C.tyre_temp_grip(w.temp, opt_c)
+		var mu: float = (mu_base * (grip_front if w.front else grip_rear) * surf.grip * dmg.grip_scale(wi) * C.tyre_temp_grip(w.temp, opt_c)
 			* Tyres.wear_grip(w.wear) * C.pressure_grip(w.pressure) * camber_grip * (1.0 - 0.06 * w.flat_spot)
-			* WetFx.aquaplane_grip(w.water, absf(vx), wet_tyre))
+			* WetFx.aquaplane_grip(w.water, absf(vx), wet_tyre)
+			* (1.0 - clampf((w.tread - tread_free) * tread_per_c, 0.0, tread_max)))
 		var fz := w.fz
 		var R := w.radius
 		var den := maxf(absf(vx), 2.5)
@@ -766,35 +849,74 @@ func step_compute(dt: float, c: Controls) -> void:
 		var relax: float = maxf(relax_min, minf(relax_max, relax_m * sqrt(maxf(0.0, fz) / w.fz0)))
 		w.alpha_relax += (alpha - w.alpha_relax) * minf(1.0, ((absf(vx) + 2.0) * dt) / relax)
 		w.slip_angle = w.alpha_relax
-		# initial slope of the longitudinal curve (N per unit slip ratio)
-		var kx: float = (mu * fz * tire.bx * tire.cx) / tire.p.kappa_peak
+		var abs_on := w.abs_target > 0.0
 		var fx_sum := 0.0
 		var fy_sum := 0.0
 		tire.prepare(w.slip_angle * stiff, fz, w.fz0, mu)
+		var grip_k := tire.force_k(w.slip_ratio).x
+		var a_sub := h_sub / inertia
 		for sub in SUB:
-			# implicit linear step for wheel spin, then evaluate the non-linear tyre at the new slip
-			var tq := w.drive_torque
-			var om: float = (w.omega + (h_sub / w.inertia) * (tq + (kx * R * vx) / den)) / (1.0 + (h_sub * kx * R * R) / (w.inertia * den))
-			var kappa := (om * R - vx) / den
-			if absf(kappa) > tire.p.kappa_peak * 0.7:
-				# saturated: explicit step with the actual (flat) force
-				var ff := tire.force_k(kappa)
-				om = w.omega + ((tq - ff.x * R) / w.inertia) * h_sub
-				kappa = (om * R - vx) / den
-			# brakes: friction torque that can stop but never reverse the wheel
-			var bd := (w.brake_torque / w.inertia) * h_sub
+			# the ABS valve: let go fast in proportion to the slip past its target, closed again more slowly
+			if abs_on:
+				var over := (-w.slip_ratio - w.abs_target) / w.abs_target
+				var was := w.abs_factor
+				if over > 0.0:
+					w.abs_factor = maxf(0.1, was - h_sub * (12.0 + 80.0 * over))
+				else:
+					w.abs_factor = minf(1.0, was + h_sub * (4.0 - 6.0 * over))
+				w.brake_torque += w.pedal_torque * (w.abs_factor - was)
+			# the wheel's speed at the end of the sub-step, the drive, the brake and the road's force at that speed together
+			# (backward Euler): braked after the road had turned it, a wheel gave the road more than its brake's torque
+			# at 60 Hz and less at 120
+			var gain := grip_k * R / den
+			var om := w.omega + a_sub * (w.drive_torque + gain * vx)
+			var bd := a_sub * w.brake_torque
 			if absf(om) <= bd:
 				om = 0.0
 			else:
-				om -= signf(om) * bd
+				om = (om - signf(om) * bd) / (1.0 + a_sub * gain * R)
 			w.omega = om
-			kappa = (om * R - vx) / den
+			var kappa := (om * R - vx) / den
 			var f2 := tire.force_k(kappa)
-			fx_sum += f2.x
+			grip_k = f2.x
+			fx_sum += grip_k * kappa
 			fy_sum += f2.y
 			w.slip_ratio = kappa
+		if abs_on and w.abs_factor < 0.98:
+			tel.absActive = true
 		var fx_t := fx_sum / SUB
 		var fy_t := fy_sum / SUB
+		# standing or creeping: the tread's bristles in place of the slip
+		var creep := maxf(absf(vx), absf(vy))
+		if creep < BR.none:
+			var hold := clampf((BR.none - creep) / (BR.none - BR.full), 0.0, 1.0)
+			hold = hold * hold * (3.0 - 2.0 * hold)
+			var load_k := fz / w.fz0
+			var kb: float = BR.k * load_k
+			var cb: float = BR.c * load_k
+			# (a rolling tyre lays down new tread: what it was stretched goes with the old)
+			w.bristle_y = (w.bristle_y + vy * dt) / (1.0 + absf(w.omega) * R * dt / BR.relaxM)
+			var by := -(kb * w.bristle_y + cb * vy)
+			var bx := fx_t
+			if w.omega == 0.0 and w.brake_torque > 0.0:
+				w.bristle_x += vx * dt
+				var most := w.brake_torque / R
+				bx = clampf(-(kb * w.bristle_x + cb * vx), -most, most)
+			else:
+				w.bristle_x = 0.0
+			var grip_n := mu * fz
+			var asked := sqrt(bx * bx + by * by)
+			if asked > grip_n:
+				# past its grip the tread slides on, stretched as far as it goes
+				bx *= grip_n / asked
+				by *= grip_n / asked
+				w.bristle_x = clampf(w.bristle_x, -grip_n / kb, grip_n / kb)
+				w.bristle_y = clampf(w.bristle_y, -grip_n / kb, grip_n / kb)
+			fx_t = lerpf(fx_t, bx, hold)
+			fy_t = lerpf(fy_t, by, hold)
+		else:
+			w.bristle_x = 0.0
+			w.bristle_y = 0.0
 		# rolling resistance and deep-surface drag
 		var roll := minf(1.0, absf(vx) / 0.5)
 		fx_t -= signf(vx) * roll * fz * (surf.rolling + (surf.drag * absf(vx)) / 1000.0 + w.water * 0.035 * minf(1.0, absf(vx) / 20.0))
@@ -809,16 +931,21 @@ func step_compute(dt: float, c: Controls) -> void:
 		var cool: float = ((tt_cool_base + tt_cool_per_ms * absf(vx)) * (1.0 + tt_wet_cool * wetness) * (1.0 + 0.15 * (_ducts - 1.0)) * (w.temp - ambient_c)
 			+ (tt_road if w.contact else 0.0) * (w.temp - track_c)) * size
 		w.temp += ((heat - cool) / (tt_heat_capacity * heat_cap * size)) * dt
+		# the tread's surface over it: hot within a second of sliding, gone as fast
+		var rubbed := absf((fx_sum / SUB) * (w.omega * R - vx)) + absf(fy_t * vy)
+		w.tread += (rubbed / C.TREAD.heat - w.tread / C.TREAD.tau) * dt
 		# tread wear from sliding energy, faster when overheated
 		var over_t := maxf(0.0, w.temp - opt_c - 15.0) / 30.0
 		w.wear = minf(1.0, w.wear + slip_power * dt * Tyres.WEAR_PER_J * Tyres.wear_rate(compound, wetness) * (1.0 + over_t) * dmg.wear_scale(wi) * (1.0 + w.flat_spot))
 		# locked under braking at speed: the tread scrubs flat where it touches
 		if w.contact and brake_in > 0.25 and absf(v_f) > 12.0 and w.slip_ratio < -0.75:
 			w.flat_spot = minf(1.0, w.flat_spot + dt * 0.11 * minf(2.0, absf(v_f) / 40.0))
-		# force at the contact patch, raised towards a roll centre to tame roll-over
-		_a_wheel[wi] = 1
-		_a_wheel_f[wi] = wf * fx_t + wl * fy_t + nrm * fz
-		_a_wheel_at[wi] = w.cp + u * 0.12
+		# on the body: the tyre's grip and the part of the road's push across the suspension (the links carry it), the
+		# spring's and the wishbones' push along it. The side force acts behind the middle of the footprint (the trail)
+		var on_body := wf * fx_t + wl * fy_t + (nrm - u * nrm.dot(u)) * fz + u * (w.fs + w.jack)
+		var trail := C.TRAIL_M * sqrt(fz / w.fz0) * maxf(0.0, 1.0 - absf(w.slip_angle) / tire.p.alpha_peak)
+		force += on_body
+		torque += r_vec.cross(on_body) - (wf * trail).cross(wl * fy_t)
 
 	if not _threaded:
 		Prof.mark("v.tyres")
@@ -827,26 +954,27 @@ func step_compute(dt: float, c: Controls) -> void:
 	var yaw_keep: float = maxf(CH.yawMin, 1.0 - CH.yawLoss * beta * beta)
 	var drag_area: float = float(s.dragArea) * dmg.drag_scale() * wake.drag * (1.0 + CH.yawDrag * beta * beta)
 	var fd := 0.5 * air_density * drag_area * speed
-	_a_drag = -fd * v
+	force -= fd * v
 	var W0 := wheels
 	var heave_mm: float = ((W0[0].compression + W0[1].compression - (2.0 * W0[0].fz0) / W0[0].k + W0[2].compression + W0[3].compression - (2.0 * W0[2].fz0) / W0[2].k) / 4.0) * 1000.0
 	var heave := clampf(1.0 + CH.heavePerMm * heave_mm, 1.0 - CH.heaveMax, 1.0 + CH.heaveMax)
 	var df: float = 0.5 * air_density * float(s.downforceArea) * wake.downforce * v_f * v_f * yaw_keep * heave
-	var pitch_mm := int((((W0[0].compression + W0[1].compression) / 2.0 - W0[0].fz0 / W0[0].k - ((W0[2].compression + W0[3].compression) / 2.0 - W0[2].fz0 / W0[2].k)) * 1000.0))
-	var shift_bal: float = clampf(pitch_mm * CH.balancePerMm, -CH.balanceMax, CH.balanceMax) + CH.yawRear * (1.0 - yaw_keep)
+	var pitch_mm := ((((W0[0].compression + W0[1].compression) / 2.0 - W0[0].fz0 / W0[0].k - ((W0[2].compression + W0[3].compression) / 2.0 - W0[2].fz0 / W0[2].k)) * 1000.0))
+	var shift_bal: float = clampf(pitch_mm * CH.balancePerMm, -CH.balanceMax, CH.balanceMax) + CH.yawRear * (1.0 - yaw_keep) - CH.wakeFront * (1.0 - wake.downforce)
 	var df_f0: float = df * maxf(0.2, minf(0.7, float(s.aeroBalanceFront) + shift_bal))
 	var df_f: float = df_f0 * dmg.downforce_front()
 	var df_r: float = (df - df_f0) * dmg.downforce_rear()
 	var zf: float = car.wheels.FL.position[2]
 	var zr: float = car.wheels.RL.position[2]
-	_a_aero[0] = -u * df_f
-	_a_aero[1] = f * zf
-	_a_aero[2] = -u * df_r
-	_a_aero[3] = f * zr
+	force -= u * (df_f + df_r)
+	torque -= (p + f * zf - com).cross(u * df_f) + (p + f * zr - com).cross(u * df_r)
+	_a_force = force
+	_a_torque = torque
 
-	# parking brake when stopped with nothing pressed keeps the car from creeping on slopes
-	if speed < 0.25 and throttle_in < 0.02 and contacts >= 3:
-		_a_park = true
+## An axle's peak slip angle now (rad): a loaded tyre's comes later (TireModel.prepare). The AI and the keyboard steer to it.
+func peak_slip(front: bool) -> float:
+	var a := 0 if front else 2
+	return tire.p.alpha_peak * TireModel.later_peak((wheels[a].fz + wheels[a + 1].fz) / (wheels[a].fz0 + wheels[a + 1].fz0))
 
 ## Limited-slip differential: open split plus a speed-difference locking torque.
 func _split_axle(a: int, b: int, torque: float) -> void:

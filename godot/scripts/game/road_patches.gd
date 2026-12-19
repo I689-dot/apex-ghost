@@ -180,6 +180,10 @@ func _add(td: Dictionary, ground: Callable, pts: Array, half: float, smooth_m: i
 	p.tol = tol
 	_patches.append(p)
 
+## Whether a patch may move a ground hit here (apply() does nothing elsewhere).
+func covers(hp: Vector3) -> bool:
+	return _cells.has(int(floorf(hp.x)) * 100003 + int(floorf(hp.z)))
+
 ## A ground hit inside a patch, close to its plane: moved onto the plane (the ray from o along d).
 ## hit: {dist, pos, normal, surface}; modified in place.
 func apply(o: Vector3, d: Vector3, max_dist: float, hit: Dictionary) -> void:
