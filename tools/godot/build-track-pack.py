@@ -48,6 +48,36 @@ PACKS = {
         'probe': 'res://assets/maps/shanghai/map_track.glb',
         'name': 'Shanghai',
     },
+    'monza': {
+        'files': ['assets/maps/monza/*'],
+        'skip': ['*.import', '*.uid'],
+        'probe': 'res://assets/maps/monza/map_track.glb',
+        'name': 'Monza',
+    },
+    'imola': {
+        'files': ['assets/maps/imola/*'],
+        'skip': ['*.import', '*.uid'],
+        'probe': 'res://assets/maps/imola/map_track.glb',
+        'name': 'Imola',
+    },
+    'suzuka': {
+        'files': ['assets/maps/suzuka/*'],
+        'skip': ['*.import', '*.uid'],
+        'probe': 'res://assets/maps/suzuka/map_track.glb',
+        'name': 'Suzuka',
+    },
+    'albert_park': {
+        'files': ['assets/maps/albert_park/*'],
+        'skip': ['*.import', '*.uid'],
+        'probe': 'res://assets/maps/albert_park/map_track.glb',
+        'name': 'Albert Park',
+    },
+    'interlagos': {
+        'files': ['assets/maps/interlagos/*'],
+        'skip': ['*.import', '*.uid'],
+        'probe': 'res://assets/maps/interlagos/map_track.glb',
+        'name': 'Interlagos',
+    },
 }
 # per platform: its export platform, preset options and the files only the other platform's pack carries
 PLATFORMS = {

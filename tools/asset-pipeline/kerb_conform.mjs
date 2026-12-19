@@ -20,6 +20,8 @@ const BLEND = 1.5;
 /** Ground within LIFT of a kerb and more than LIFT_FROM under it is raised towards it (to LIFT_FROM under, fading). */
 const LIFT = 1.2;
 const LIFT_FROM = 0.03;
+/** Triangles wider than this (m) are left out of the ground grid. */
+const MAX_TRI_M = 512;
 
 function topOf(parts) {
   const grid = new Map();
@@ -29,6 +31,9 @@ function topOf(parts) {
       const b = idx[t + 1] * 3;
       const c = idx[t + 2] * 3;
       const tri = [pos[a], pos[a + 1], pos[a + 2], pos[b], pos[b + 1], pos[b + 2], pos[c], pos[c + 1], pos[c + 2]];
+      // (a terrain plate hundreds of metres across bears no kerb: Imola's 12 km satellite ground filled the map past
+      // its limit; as kerb_level.mjs)
+      if (Math.max(tri[0], tri[3], tri[6]) - Math.min(tri[0], tri[3], tri[6]) > MAX_TRI_M || Math.max(tri[2], tri[5], tri[8]) - Math.min(tri[2], tri[5], tri[8]) > MAX_TRI_M) continue;
       for (let gx = Math.floor(Math.min(tri[0], tri[3], tri[6]) / CELL); gx <= Math.floor(Math.max(tri[0], tri[3], tri[6]) / CELL); gx++)
         for (let gz = Math.floor(Math.min(tri[2], tri[5], tri[8]) / CELL); gz <= Math.floor(Math.max(tri[2], tri[5], tri[8]) / CELL); gz++) {
           const k = `${gx},${gz}`;

@@ -1,0 +1,509 @@
+{
+ "_doc": "Suzuka (2001 layout, a figure of eight: the back straight crosses over the Degner-hairpin section on a bridge): the Godot app's build from the user's model (RESOURCES/CIRCUIT-MODELS). prep: tools/asset-pipeline/circuit/prep.py; analysis: track_analysis.py; godot: the collision, render and track file.",
+ "id": "suzuka",
+ "name": "Suzuka International Racing Course",
+ "source": "source/suzukibananini.glb",
+ "prep": {
+  "code": "sz",
+  "rename": {
+   "ROAD01": "asph_sz_road",
+   "ROAD02": "asph_sz_grid",
+   "ROADD": "asph_sz_finish",
+   "ROAD05": "asph_sz_pit",
+   "ROAD06": "asph_sz_pit2",
+   "ROAD07": "asph_sz_pitlane",
+   "PITROAD": "asph_sz_apron",
+   "ROADX": "asph_sz_runoff",
+   "RDCP01": "pavement_sz_paddock",
+   "ROAD03": "asph_sz_hatch",
+   "ROAD04": "asph_sz_zebra",
+   "groove": "asph_sz_g1",
+   "skidmark": "asph_sz_g2",
+   "skidmark2": "asph_sz_g3",
+   "SKID02": "asph_sz_g4",
+   "RDLTA": "lines_sz",
+   "RDLTB": "lines_sz_grid",
+   "RDLTC": "lines_sz_c",
+   "RDLTD": "lines_sz_grid2",
+   "line4": "lines_sz_4",
+   "PITEXITLINE": "lines_sz_pitexit",
+   "YLOPITLTA": "lines_sz_yellow",
+   "RDPITLTA": "lines_sz_red",
+   "grid": "lines_sz_grid3",
+   "RMBLA": "curb_sz",
+   "RMBLF": "astroturf_sz",
+   "GRASSJIN": "astroturf_sz_2",
+   "ROAD_RK_GREEN04": "astroturf_sz_3",
+   "GRASS01": "grass_sz",
+   "GRASS11": "grass_sz_ext",
+   "GRASS_RK_GREEN03": "grass_sz_border",
+   "GRASS_RK_GREEN05": "grass_sz_bank",
+   "GRASS_RK_GREEN06": "grass_sz_bank2",
+   "GRASS_RK_GREEN07": "grass_sz_bank3",
+   "GRVL01": "sand_sz",
+   "WALL1": "wall_sz",
+   "TWALL": "wall_sz_tyres",
+   "TWALL1": "wall_sz_tyres2",
+   "TW01": "wall_sz_tw",
+   "CWAL01": "wall_sz_c1",
+   "CWAL02": "wall_sz_c2",
+   "CWAL03_1": "wall_sz_c3",
+   "CWAL06": "wall_sz_c6",
+   "CONCWTP": "wall_sz_conc",
+   "WALL5": "wall_sz_5",
+   "GRDR": "grail_sz",
+   "GRDR_TOP": "grail_sz_top",
+   "GURDRC": "grail_sz_c",
+   "GRDR8": "grail_sz_8",
+   "TIESIWANG01": "fence_sz",
+   "TREE09": "trees_sz_1",
+   "SHRUB_TWO": "trees_sz_2",
+   "TREE05": "trees_sz_3",
+   "TREE06": "trees_sz_4",
+   "TREE01": "trees_sz_5",
+   "TREE02": "trees_sz_6",
+   "SHRUB_FINE": "trees_sz_7",
+   "SHRUB_FOUR": "trees_sz_8",
+   "SHRUB_THREE": "trees_sz_9",
+   "SHRUB_ONE": "trees_sz_10",
+   "TREE04": "trees_sz_11",
+   "TREE03": "trees_sz_12"
+  },
+  "hide": [
+   "TREE_SHADOW"
+  ],
+  "synthLines": {
+   "material": "asph_sz_road",
+   "name": "lines_sz_edge",
+   "skipNear": "^asph_sz_(road|grid|finish)$"
+  },
+  "_synthLines": "The road strips' white edge lines are painted into their texture (road01), which the game's scanned asphalt replaces: made geometry, as Silverstone's.",
+  "underlay": [
+   {
+    "material": "asph_sz_grid",
+    "base": "asph_sz_grid",
+    "copyOf": "asph_sz_road",
+    "into": "lines_sz_p_grid"
+   },
+   {
+    "material": "asph_sz_finish",
+    "base": "asph_sz_finish",
+    "copyOf": "asph_sz_road",
+    "into": "lines_sz_p_finish"
+   },
+   {
+    "material": "asph_sz_pit",
+    "base": "asph_sz_pit",
+    "copyOf": "asph_sz_runoff",
+    "into": "lines_sz_p_pit"
+   },
+   {
+    "material": "asph_sz_pit2",
+    "base": "asph_sz_pit2",
+    "copyOf": "asph_sz_runoff",
+    "into": "lines_sz_p_pit2"
+   },
+   {
+    "material": "asph_sz_pitlane",
+    "base": "asph_sz_pitlane",
+    "copyOf": "asph_sz_runoff",
+    "into": "lines_sz_p_pitlane"
+   },
+   {
+    "material": "asph_sz_apron",
+    "base": "asph_sz_apron",
+    "copyOf": "asph_sz_runoff",
+    "into": "lines_sz_p_apron"
+   },
+   {
+    "material": "asph_sz_hatch",
+    "base": "asph_sz_hatch",
+    "copyOf": "asph_sz_runoff",
+    "into": "lines_sz_p_hatch"
+   },
+   {
+    "material": "asph_sz_zebra",
+    "base": "asph_sz_zebra",
+    "copyOf": "asph_sz_runoff",
+    "into": "lines_sz_p_zebra"
+   }
+  ],
+  "_underlay": "The grid, the finish line and the pit lanes are photos of painted asphalt: their paint alone (textures keyPaint) over the one road surface."
+ },
+ "analysis": {
+  "unit": 2.0,
+  "scaleRange": [
+   0.97,
+   1.03
+  ],
+  "materials": {},
+  "traceDilate": 0,
+  "boundaryMaxAboveRoad": 1.5,
+  "widthDespike": 1.0,
+  "layouts": [],
+  "id": "suzuka",
+  "name": "Suzuka International Racing Course",
+  "officialLengthM": 5789.523963574307,
+  "surfaceRules": [
+   [
+    "^lines",
+    "asphalt"
+   ],
+   [
+    "^curb",
+    "curb"
+   ],
+   [
+    "^(asph|pavement)",
+    "asphalt"
+   ],
+   [
+    "^top2",
+    "grass"
+   ],
+   [
+    "^(grass|astroturf)",
+    "grass"
+   ],
+   [
+    "^gravel",
+    "gravel"
+   ],
+   [
+    "^sand",
+    "sand"
+   ],
+   [
+    "^(wall_|grail|fence)",
+    "wall"
+   ]
+  ],
+  "road": [
+   "asph_sz_road",
+   "asph_sz_grid",
+   "asph_sz_finish",
+   "asph_sz_g1",
+   "asph_sz_g2",
+   "asph_sz_g3",
+   "asph_sz_g4",
+   "asph_sz_pit2"
+  ],
+  "traceRoad": [
+   "asph_sz_road",
+   "asph_sz_grid",
+   "asph_sz_finish"
+  ],
+  "edgeLines": "lines_sz",
+  "curbs": [
+   "curb_sz"
+  ],
+  "markings": {
+   "mode": "boxes",
+   "finishAt": {
+    "at": [
+     503.0,
+     548.0
+    ],
+    "dir": [
+     0.0,
+     1.0
+    ],
+    "len": 20
+   },
+   "raceTowards": [
+    503.0,
+    700.0
+   ],
+   "gridBehindFinish": true,
+   "gridSynth": {
+    "behindM": 12,
+    "stepM": 8,
+    "latM": 2.8,
+    "poleSide": 1
+   }
+  },
+  "_markings": "The finish line crosses the pit straight at z 548 (the model's rdlt strips: the grid's painted slots run from z 344 to 548 behind it); the lap runs north (+z) to the first curve.",
+  "traceExclude": [
+   [
+    [
+     342,
+     97
+    ],
+    [
+     353,
+     101
+    ],
+    [
+     357,
+     82
+    ],
+    [
+     369,
+     55
+    ],
+    [
+     396,
+     34
+    ],
+    [
+     396,
+     12
+    ],
+    [
+     374,
+     12
+    ],
+    [
+     353,
+     37
+    ],
+    [
+     344,
+     62
+    ],
+    [
+     346,
+     82
+    ]
+   ],
+   [
+    [
+     258,
+     -50
+    ],
+    [
+     270,
+     -50
+    ],
+    [
+     270,
+     -66
+    ],
+    [
+     302,
+     -66
+    ],
+    [
+     302,
+     -2
+    ],
+    [
+     258,
+     -2
+    ]
+   ]
+  ],
+  "_traceExclude": "Two links the lap does not use: the East Course's, from the end of the Esses (where Dunlop turns south-west) south-east to the final corner, which the trace took; and the connector between Dunlop and the road to the chicane (x 262 to 292).",
+  "boundaryClear": [
+   [
+    [
+     -168,
+     -188
+    ],
+    [
+     -112,
+     -188
+    ],
+    [
+     -112,
+     -118
+    ],
+    [
+     -168,
+     -118
+    ]
+   ]
+  ],
+  "_boundaryClear": "The crossover: the bridge deck's painted edge lines cross the road under it, where they bound nothing (the trace coming from Degner was pushed off its leg there).",
+  "traceSteer": true,
+  "_traceSteer": "The 2001 chicane's right-angle turns: the trace's inertia ran straight off them.",
+  "pitLane": {
+   "raw": [
+    [
+     393.34,
+     -9.3
+    ],
+    [
+     406.13,
+     -2.44
+    ],
+    [
+     414.56,
+     3.6
+    ],
+    [
+     424.04,
+     11.98
+    ],
+    [
+     433.55,
+     21.68
+    ],
+    [
+     446.24,
+     40.03
+    ],
+    [
+     455.14,
+     55.16
+    ],
+    [
+     456.81,
+     58.62
+    ],
+    [
+     467.13,
+     79.88
+    ],
+    [
+     472.58,
+     95.13
+    ],
+    [
+     478.79,
+     114.58
+    ],
+    [
+     482.75,
+     131.69
+    ],
+    [
+     485.01,
+     144.06
+    ],
+    [
+     486.06,
+     157.67
+    ],
+    [
+     486.89,
+     170.35
+    ],
+    [
+     488.17,
+     198.73
+    ],
+    [
+     487.83,
+     307.45
+    ],
+    [
+     488.69,
+     580.67
+    ],
+    [
+     490.27,
+     619.66
+    ],
+    [
+     490.7,
+     630.31
+    ],
+    [
+     493.2,
+     664.59
+    ],
+    [
+     498.17,
+     732.09
+    ],
+    [
+     500.33,
+     763.52
+    ],
+    [
+     502.29,
+     791.64
+    ],
+    [
+     502.56,
+     851.95
+    ]
+   ],
+   "box": [
+    -185,
+    20
+   ],
+   "speedLimitKmh": 60
+  },
+  "_pitLane": "OpenStreetMap's Pit Lane way (120917578) on the model by the geofit (~/apex-ghost-sources/suzuka/geofit.json): found on its own, there was no corridor beside the straight. The garages (the model's box_* team garages) run from z 368 to 564: 180 m before the line to 16 m after it.",
+  "_length": "Scale 1: OpenStreetMap's fit says the model is 1:1 (0.994; the 2001 chicane and 130R left out of the fit, both rebuilt since).",
+  "_road": "asph_sz_pit2 (the pit exit) is the left half of the straight where it merges (z 640 to 835): without it the lap was 5 m wide there. Only the widths read it, not the trace.",
+  "recentrePasses": 25,
+  "_recentrePasses": "The 2001 chicane: see track_analysis.py."
+ },
+ "turns": 18,
+ "godot": {
+  "toGameFrame": {
+   "s": 1.0,
+   "R": [
+    [
+     1,
+     0,
+     0
+    ],
+    [
+     0,
+     1,
+     0
+    ],
+    [
+     0,
+     0,
+     1
+    ]
+   ],
+   "t": [
+    1.7733612060546875,
+    7.622875863855535,
+    4.71099853515625
+   ]
+  },
+  "overlay": "^(asph_sz_g\\d|lines_sz)",
+  "surfaceRules": [
+   [
+    "^(asph_sz_g\\d|lines_sz)",
+    null
+   ],
+   [
+    "^(asph|pavement)",
+    "asphalt"
+   ],
+   [
+    "^curb",
+    "curb"
+   ],
+   [
+    "^(grass|top2|astroturf)",
+    "grass"
+   ],
+   [
+    "^sand",
+    "gravel"
+   ],
+   [
+    "^(wall_|grail|fence)",
+    "wall"
+   ]
+  ],
+  "renderRe": {
+   "tree": "^trees_sz",
+   "terrain": "^top2_sz",
+   "track": "^(asph|curb|lines|grass|sand|grail|wall_|fence|pavement|astroturf|top2)",
+   "alpha": "^(ZHUANPAN0[03]|trees_|fence|lines|asph_sz_g\\d|tiesiwang|logo|flag)"
+  },
+  "_overlay": "The rubber decals are asph_sz_g1 to g4: asph_sz_grid (the start straight) is not one of them (as ^asph_sz_g it had no collision: the cars fell through the grid)."
+ },
+ "textures": {
+  "keyPaint": [
+   "road02",
+   "roadd",
+   "road05",
+   "road06",
+   "road07",
+   "pitroad",
+   "road03",
+   "road04"
+  ]
+ }
+}

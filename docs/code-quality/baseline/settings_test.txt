@@ -7,7 +7,7 @@ ok   graphics page builds (en): 32 rows
 ok   display page builds (en): 24 rows
 ok   view page builds (en): 21 rows
 ok   driving page builds (en): 16 rows
-ok   interface page builds (en): 28 rows
+ok   interface page builds (en): 33 rows
 ok   audio page builds (en): 10 rows
 ok   a plain preset is not custom
 ok   ultra mirrors from the ultra preset
@@ -28,4 +28,4 @@ ok   loading it brings the settings back, the paint stays
 ok   a loaded preset is a copy (changing it later does not reach the settings)
 ok   a starting point sets its own keys and leaves the rest
 0 failures
-exit=0 seconds=11
+exit=0 seconds=8

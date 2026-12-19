@@ -1,0 +1,403 @@
+{
+ "_doc": "Autodromo Nazionale Monza: the Godot app's build from the user's model (RESOURCES/CIRCUIT-MODELS). prep: tools/asset-pipeline/circuit/prep.py; analysis: track_analysis.py; godot: the collision, render and track file.",
+ "id": "monza",
+ "name": "Autodromo Nazionale Monza",
+ "source": "source/untitled.glb",
+ "prep": {
+  "code": "mz",
+  "rename": {
+   "apsh-shader-norm.005": "asph_mz_road",
+   "apsh-shader2.005": "asph_mz_paint",
+   "apsh-shader-scuro.005": "asph_mz_service",
+   "asph-pitlane.005": "asph_mz_pit",
+   "groove.003": "asph_mz_g1",
+   "groove2.005": "asph_mz_g2",
+   "groove2b.005": "asph_mz_g3",
+   "whiteline.005": "lines_mz",
+   "curb-NM.005": "curb_mz",
+   "curb-shader.005": "curb_mz_2",
+   "grass-shader.005": "grass_mz",
+   "grs_brd.005": "grass_mz_border",
+   "sand.005": "sand_mz",
+   "top_new.005": "top2_mz",
+   "top_B.005": "top2_mz_b",
+   "trees.005": "trees_mz",
+   "tree8.005": "trees_mz_8",
+   "Bark.005": "trees_mz_bark",
+   "branch5.005": "trees_mz_branch",
+   "hedge.005": "trees_mz_hedge",
+   "bushes.005": "trees_mz_bushes",
+   "treesline.005": "treeline_mz",
+   "walls.005": "wall_mz",
+   "wall2.005": "wall_mz_tyres2",
+   "tyres.003": "wall_mz_tyres",
+   "serraglio.003": "wall_mz_serraglio",
+   "metals.005": "grail_mz",
+   "fences1.005": "fence_mz",
+   "fences2.005": "fence_mz_2"
+  },
+  "hide": [
+   "physics.007"
+  ],
+  "splitFlat": [
+   {
+    "material": "wall_mz",
+    "into": "pavement_mz_conc",
+    "minUp": 0.3,
+    "glbOnly": true
+   }
+  ],
+  "_splitFlat": "The concrete walls' material also paves the chicanes' run-off on the ground, flat and sloped (normals up to 0.7 down from vertical at Roggia): as wall, the wheels' rays found no ground there and the bots stopped for good (92 to 165 resets a lap). Every face facing up more than 0.3 is pavement; the upright ones stay walls. Only in the glTF (collision, render): the track analysis keeps them as walls, which bound the first chicane (without them the trace ran wide off its exit into the old oval's road).",
+  "splitUnsupported": [
+   {
+    "material": "asph_mz_paint",
+    "into": "asph_mz_paintground",
+    "ground": "^(asph_mz_(road|service|pit)|curb_|grass_|sand_|pavement_|top2_)",
+    "maxGap": 0.25,
+    "glbOnly": true,
+    "anyPoint": true,
+    "under": "asph_mz_service"
+   }
+  ]
+ },
+ "analysis": {
+  "unit": 2.0,
+  "scaleRange": [
+   0.99,
+   1.01
+  ],
+  "materials": {},
+  "traceDilate": 0,
+  "boundaryMaxAboveRoad": 1.5,
+  "widthDespike": 1.0,
+  "layouts": [],
+  "id": "monza",
+  "name": "Autodromo Nazionale Monza",
+  "officialLengthM": 5791.7518320957515,
+  "surfaceRules": [
+   [
+    "^lines",
+    "asphalt"
+   ],
+   [
+    "^curb",
+    "curb"
+   ],
+   [
+    "^(asph|pavement)",
+    "asphalt"
+   ],
+   [
+    "^top2",
+    "grass"
+   ],
+   [
+    "^(grass|astroturf)",
+    "grass"
+   ],
+   [
+    "^gravel",
+    "gravel"
+   ],
+   [
+    "^sand",
+    "sand"
+   ],
+   [
+    "^(wall_|grail|fence)",
+    "wall"
+   ]
+  ],
+  "road": [
+   "asph_mz_road",
+   "asph_mz_paint",
+   "asph_mz_g1",
+   "asph_mz_g2",
+   "asph_mz_g3"
+  ],
+  "traceRoad": [
+   "asph_mz_road",
+   "asph_mz_paint"
+  ],
+  "edgeLines": "lines_mz",
+  "curbs": [
+   "curb_mz",
+   "curb_mz_2"
+  ],
+  "markings": {
+   "mode": "boxes",
+   "finishAt": {
+    "at": [
+     -169.76,
+     103.4
+    ],
+    "dir": [
+     0.116,
+     -0.993
+    ],
+    "len": 25
+   },
+   "raceTowards": [
+    -153.2,
+    -8.8
+   ],
+   "gridBehindFinish": true,
+   "gridSynth": {
+    "behindM": 12,
+    "stepM": 8,
+    "latM": 2.8,
+    "poleSide": 1,
+    "centreM": -3.2
+   }
+  },
+  "_length": "The built frame's scale (the real lap 5,793 m on an earlier trace: the model is 0.8 % small, as OpenStreetMap's fit says) times this trace's raw length: the collision and render chunks stay aligned.",
+  "_markings": "The finish line is the white line across the main straight at z 103 (the model's lines_mz, 25 m), the grid's painted boxes (asph_mz_paint) behind it towards the Parabolica; the lap runs north to the first chicane.",
+  "pitLane": {
+   "raw": [
+    [
+     -201.64,
+     658.7
+    ],
+    [
+     -196.99,
+     613.0
+    ],
+    [
+     -196.46,
+     606.71
+    ],
+    [
+     -196.02,
+     598.9
+    ],
+    [
+     -195.39,
+     584.07
+    ],
+    [
+     -195.25,
+     581.48
+    ],
+    [
+     -195.2,
+     580.73
+    ],
+    [
+     -194.91,
+     577.06
+    ],
+    [
+     -194.62,
+     573.25
+    ],
+    [
+     -194.24,
+     569.13
+    ],
+    [
+     -190.95,
+     537.69
+    ],
+    [
+     -186.6,
+     500.69
+    ],
+    [
+     -182.58,
+     433.79
+    ],
+    [
+     -181.28,
+     420.56
+    ],
+    [
+     -156.79,
+     168.11
+    ],
+    [
+     -153.73,
+     136.6
+    ],
+    [
+     -149.3,
+     87.35
+    ],
+    [
+     -149.0,
+     71.36
+    ],
+    [
+     -149.08,
+     69.74
+    ],
+    [
+     -150.48,
+     43.44
+    ],
+    [
+     -150.46,
+     -35.32
+    ],
+    [
+     -151.75,
+     -75.1
+    ]
+   ],
+   "box": [
+    -314,
+    278
+   ],
+   "speedLimitKmh": 60
+  },
+  "_pitLane": "OpenStreetMap's Pit Lane way (38168747) on the model by the geofit (~/apex-ghost-sources/monza/geofit.json): found on its own, the pit lane followed the old oval's road beside the straight (2,432 m). The garages (the model's box material) run from z 417 to -175: 314 m before the line to 278 m after it.",
+  "_traceRoad": "asph_mz_paint (the grid's and pit straight's paintings) is the right half of the main straight: traced on asph_mz_road alone, the centre came out near the left edge and the grid on the grass.",
+  "traceExclude": [
+   [
+    [
+     -91.67,
+     -525.42
+    ],
+    [
+     -86.67,
+     -525.0
+    ],
+    [
+     -83.33,
+     -526.25
+    ],
+    [
+     -81.25,
+     -529.58
+    ],
+    [
+     -81.0,
+     -536.67
+    ],
+    [
+     -81.17,
+     -543.33
+    ],
+    [
+     -81.83,
+     -549.17
+    ],
+    [
+     -85.83,
+     -549.17
+    ],
+    [
+     -87.08,
+     -543.33
+    ],
+    [
+     -88.75,
+     -536.67
+    ],
+    [
+     -90.83,
+     -530.0
+    ]
+   ],
+   [
+    [
+     628,
+     -1132
+    ],
+    [
+     634,
+     -1158
+    ],
+    [
+     641,
+     -1179
+    ],
+    [
+     652,
+     -1183
+    ],
+    [
+     716,
+     -1196.5
+    ],
+    [
+     728,
+     -1198
+    ],
+    [
+     745,
+     -1196
+    ],
+    [
+     735,
+     -1130
+    ]
+   ]
+  ],
+  "_traceExclude": "The first chicane's inside: a thin strip of surface between its two parts, which the trace cut through (a centreline zigzagging 64 degrees, 1.5 m wide: the bots ran off there every lap). And the second chicane's run-off (Variante della Roggia): the trace went straight on over it, 22 m off the real track (OpenStreetMap), and the bots drove it.",
+  "recentrePasses": 25,
+  "_recentrePasses": "See track_analysis.py."
+ },
+ "turns": 11,
+ "godot": {
+  "_note": "The Godot build (collision, render, track file): game = s * glTF + t, with t = the analysis's offset * its scale (the analysis maps (model + offset) * scale; t = offset alone put the render and collision 3 m aside and 1.3 m above the track file at this scale).",
+  "toGameFrame": {
+   "s": 1.0074827056690059,
+   "R": [
+    [
+     1,
+     0,
+     0
+    ],
+    [
+     0,
+     1,
+     0
+    ],
+    [
+     0,
+     0,
+     1
+    ]
+   ],
+   "t": [
+    -393.14159366226664,
+    -199.26871045364314,
+    190.91486738512646
+   ]
+  },
+  "overlay": "^(asph_mz_g|asph_mz_paint$|lines_mz)",
+  "surfaceRules": [
+   [
+    "^(asph_mz_g|asph_mz_paint$|lines_mz)",
+    null
+   ],
+   [
+    "^(asph|pavement)",
+    "asphalt"
+   ],
+   [
+    "^curb",
+    "curb"
+   ],
+   [
+    "^(grass|top2)",
+    "grass"
+   ],
+   [
+    "^sand",
+    "gravel"
+   ],
+   [
+    "^(wall_|grail|fence)",
+    "wall"
+   ]
+  ],
+  "renderRe": {
+   "tree": "^(trees_mz|treeline)",
+   "terrain": "^top2_mz",
+   "track": "^(asph|curb|lines|grass|sand|grail|wall_|fence|pavement|top2)",
+   "alpha": "^(trees_|treeline|fence|lines|asph_mz_g|asph_mz_paint|gstand-alpha|misc_alpha|metals-alpha|flag|glass_B|tree_shadow|shadow_serraglio|grille|antennas)"
+  },
+  "_surfaceRules": "asph_mz_paint is an overlay (no collision) where it lies over the road (the grid: as one collision surface with it, the stacked layers' snapping left holes and the cars fell through on the grid); asph_mz_paintground, its faces with no ground under them (the chicanes' painted run-off, split by the prep), has collision."
+ }
+}

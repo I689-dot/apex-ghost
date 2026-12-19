@@ -405,6 +405,15 @@ for (ax_, az_), (bx_, bz_) in CFG.get("extraBoundaries", []):
     pa_, pb_ = to_px(np.array([ax_, bx_]), np.array([az_, bz_]))
     bdr.line([(pa_[0], pb_[0]), (pa_[1], pb_[1])], fill=1, width=3)
 boundary = np.array(boundary_img).astype(bool)
+# "boundaryClear": polygons (raw [x, z]) where painted lines bound nothing (Imola: the Variante Bassa detour's edge
+# lines run across the straight the 2024 lap takes, and closed it to the trace)
+if CFG.get("boundaryClear"):
+    _bc = Image.new("1", (W, H), 0)
+    _bcd = ImageDraw.Draw(_bc)
+    for poly_ in CFG["boundaryClear"]:
+        _px, _pz = to_px(np.array([p_[0] for p_ in poly_], float), np.array([p_[1] for p_ in poly_], float))
+        _bcd.polygon(list(zip(_px.tolist(), _pz.tolist())), fill=1)
+    boundary &= ~np.array(_bc).astype(bool)
 wall_base = np.array(wall_img)
 # curbs also bound the racing surface
 curb_mask = rasterize([m for m in meshes if m["mat"] in CFG["curbs"]] if "curbs" in CFG else by_prefix("curb_b_001", "curbs_new", "curb_001", "curb_b_yellow")).astype(bool)
@@ -498,8 +507,31 @@ p = p0.copy()
 prev_l, prev_r = 3.5 * U, 3.5 * U
 closed_at: int | None = None
 EXTRA = 1200
+# "traceSteer": where the next step would leave the road, turn to the heading (within 90 degrees) that stays on it the
+# farthest (Suzuka: the 2001 chicane's right-angle turns and the hairpin, which the trace's inertia ran straight off)
+TRACE_STEER = bool(CFG.get("traceSteer"))
+
+
+def _on(x: float, z: float) -> bool:
+    return is_trace(x, z) or is_road(x, z)
+
+
 for it in range(30000):
     q = p + d * STEP
+    if TRACE_STEER and not _on(q[0], q[1]):
+        best_, best_run = None, 0
+        for ang in range(5, 95, 5):
+            for sgn in (1, -1):
+                a_ = math.radians(ang * sgn)
+                d2 = np.array([d[0] * math.cos(a_) - d[1] * math.sin(a_), d[0] * math.sin(a_) + d[1] * math.cos(a_)])
+                run = 0
+                while run < 16 and _on(p[0] + d2[0] * STEP * (run + 1), p[1] + d2[1] * STEP * (run + 1)):
+                    run += 1
+                if run > best_run:
+                    best_, best_run = d2, run
+        if best_ is not None:
+            d = best_
+            q = p + d * STEP
     n = np.array([d[1], -d[0]])  # left of travel (x,z with y up: left = (dz, -dx))
     # (between two pieces of the racing-surface mesh: follow the whole road for a step)
     inside_ = is_trace if is_trace(q[0], q[1]) else is_road
@@ -684,6 +716,27 @@ ker3 = np.ones(3) / 3
 for _ in range(6):
     cx = np.convolve(np.concatenate([cx[-1:], cx, cx[:1]]), ker3, mode="valid")
     cz = np.convolve(np.concatenate([cz[-1:], cz, cz[:1]]), ker3, mode="valid")
+# "recentrePasses": that many more rounds of centring and light smoothing (Suzuka's 2001 chicane: the smoothing above
+# drew a chord from one inner edge to the other, with a kink at each, and three rounds did not bring it back; the lap's
+# line had to follow it)
+# (half of each shift, evened over its neighbours: whole ones left a zigzag, 18 degrees from point to point)
+RECENTRE = int(CFG.get("recentrePasses", 0))
+for _ in range(RECENTRE):
+    shift = np.zeros(len(cx))
+    for k in range(len(cx)):
+        iv = road_interval(k)
+        if iv is not None:
+            shift[k] = max(-1.0 * U, min(1.0 * U, (iv[0] + iv[1]) / 2))
+    shift = 0.5 * np.convolve(np.concatenate([shift[-2:], shift, shift[:2]]), np.ones(5) / 5, mode="valid")
+    nrm_ = [normal_at(k) for k in range(len(cx))]
+    cx = cx + np.array([n_[0] for n_ in nrm_]) * shift
+    cz = cz + np.array([n_[1] for n_ in nrm_]) * shift
+    cx = np.convolve(np.concatenate([cx[-1:], cx, cx[:1]]), [0.25, 0.5, 0.25], mode="valid")
+    cz = np.convolve(np.concatenate([cz[-1:], cz, cz[:1]]), [0.25, 0.5, 0.25], mode="valid")
+if RECENTRE:
+    # the points bunch up where the line moved: back to even steps (the start stays the start)
+    even_, _, _ = resample(np.stack([cx, cz], axis=1), len(cx))
+    cx, cz = even_[:, 0].copy(), even_[:, 1].copy()
 off_road = 0
 for k in range(len(cx)):
     if not is_road(cx[k], cz[k]):
@@ -876,7 +929,10 @@ if len(grid) < GRID_SLOTS:
 GRID_SYNTH = MARKINGS.get("gridSynth")
 if GRID_SYNTH:
     # a standard staggered grid behind the line: pole `behindM` back, a slot every `stepM`, columns `latM` either
-    # side of the lap line (`poleSide` +1 = left of the race direction), cars facing along the lap line
+    # side of the lap line (`poleSide` +1 = left of the race direction), cars facing along the lap line; `centreM`
+    # (+ = left) moves the two columns off the lap line onto the painted grid's middle (Monza: the lap line on the
+    # straight runs 3 m left of the middle, the trace's right edge stopping at the pit wall's base)
+    centre_ = float(GRID_SYNTH.get("centreM", 0.0))
     grid = []
     for k_ in range(GRID_SLOTS):
         s_ = (length - float(GRID_SYNTH["behindM"]) - k_ * float(GRID_SYNTH["stepM"])) % length
@@ -885,7 +941,7 @@ if GRID_SYNTH:
         t_ = cl[b_] - cl[a_]
         t_ = t_ / (np.linalg.norm(t_[[0, 2]]) or 1.0)
         side_ = float(GRID_SYNTH.get("poleSide", 1)) * (1 if k_ % 2 == 0 else -1)
-        lat_ = side_ * float(GRID_SYNTH["latM"])
+        lat_ = side_ * float(GRID_SYNTH["latM"]) + centre_
         p_ = cl[i_] + np.array([t_[2], 0.0, -t_[0]]) * lat_
         grid.append({"p": [round(float(v), 3) for v in p_], "yaw": round(math.atan2(t_[0], t_[2]), 5)})
     print(f"[track] grid synthesized: pole {GRID_SYNTH['behindM']} m behind the line, {GRID_SYNTH['stepM']} m apart", flush=True)

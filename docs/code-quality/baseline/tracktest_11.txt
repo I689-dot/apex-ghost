@@ -1,0 +1,15 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+[boot] settings
+[boot] settings loaded
+[boot] packs
+layout: Suzuka International Racing Course
+collision bodies: 6 in 142 ms
+t= 0  speed   0.0 km/h  y=0.35  surface=asphalt gear=1
+t= 2  speed  50.9 km/h  y=-0.11  surface=asphalt gear=1
+t= 4  speed 100.7 km/h  y=-1.55  surface=asphalt gear=2
+t= 6  speed 138.7 km/h  y=-3.80  surface=asphalt gear=3
+t= 8  speed 167.9 km/h  y=-6.68  surface=asphalt gear=4
+t=10  speed 191.8 km/h  y=-10.09  surface=asphalt gear=4
+moved 419 m, centreline index 79, progress 398 m
+exit=0 seconds=1

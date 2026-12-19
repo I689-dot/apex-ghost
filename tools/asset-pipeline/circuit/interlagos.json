@@ -1,0 +1,593 @@
+{
+ "_doc": "Interlagos (Autódromo José Carlos Pace, 2023 layout; the zip's name says a failed import, the model is whole): the Godot app's build from the user's model (RESOURCES/CIRCUIT-MODELS). prep: tools/asset-pipeline/circuit/prep.py; analysis: track_analysis.py; godot: the collision, render and track file.",
+ "id": "interlagos",
+ "name": "Autódromo José Carlos Pace",
+ "source": "source/interlagos.glb",
+ "prep": {
+  "code": "il",
+  "rename": {
+   "roadanl.004": "asph_il_road",
+   "rdmarblesa.004": "asph_il_road2",
+   "roada.008": "lines_il",
+   "roada.009": "lines_il_b",
+   "roadd.004": "lines_il_d",
+   "roadsf.004": "asph_il_gridpaint",
+   "rdmarblessf.004": "asph_il_gridpaint2",
+   "rdlna.004": "lines_il_ln",
+   "roadseam.004": "lines_il_seam",
+   "rdily.004": "asph_il_hatch",
+   "rdilblack.004": "asph_il_runoff",
+   "rdilgreen.004": "astroturf_il",
+   "rdilblue.004": "astroturf_il_blue",
+   "rdilolda.004": "pavement_il_old",
+   "rdils.004": "pavement_il_service",
+   "rdilws.004": "asph_il_chevpaint",
+   "roadpits.004": "asph_il_pitpaint",
+   "pitwlfloor.004": "pavement_il_pitwall",
+   "rmbla.004": "curb_il",
+   "rmbga.004": "curb_il_2",
+   "rmblc.004": "curb_il_3",
+   "creteg.004": "curb_il_g",
+   "grassv2a.004": "grass_il",
+   "roadverge.004": "grass_il_verge",
+   "grasscreteverge.004": "grass_il_crete",
+   "pwallmetal.004": "grail_il",
+   "twalla.004": "wall_il_tyres",
+   "cmwalla.004": "wall_il",
+   "cmwallb.004": "wall_il_b",
+   "cmwallc.004": "wall_il_c",
+   "wallb.004": "wall_il_2",
+   "wallc.004": "wall_il_3",
+   "walla.004": "wall_il_4",
+   "fencea.004": "fence_il",
+   "fenceb.004": "fence_il_b",
+   "fencec.004": "fence_il_c",
+   "fencepole.004": "fence_il_pole",
+   "marshut_fence.004": "fence_il_marshal",
+   "gstands_fence.004": "fence_il_stands",
+   "trees.004": "trees_il",
+   "tree_2.004": "trees_il_2",
+   "bushes.004": "trees_il_b",
+   "Material_#5163.004": "top2_il",
+   "Material_#5258.004": "top2_il_out",
+   "lakes.004": "water_il",
+   "groove.002": "asph_il_g2",
+   "inerfield.004": "asph_il_inner",
+   "Material_#5165.004": "asph_il_inner2",
+   "Material_#5387.004": "asph_il_inner3",
+   "Material_#5386.004": "asph_il_inner4"
+  },
+  "hide": [],
+  "underlay": [
+   {
+    "material": "asph_il_gridpaint",
+    "base": "asph_il_road",
+    "into": "lines_il_grid"
+   },
+   {
+    "material": "asph_il_pitpaint",
+    "base": "asph_il_runoff",
+    "into": "lines_il_pits"
+   },
+   {
+    "material": "asph_il_chevpaint",
+    "base": "asph_il_runoff",
+    "into": "lines_il_chev"
+   },
+   {
+    "material": "asph_il_gridpaint2",
+    "base": "asph_il_road",
+    "into": "lines_il_grid2"
+   }
+  ],
+  "_underlay": "The grid, the pit boxes and the pit exit's chevrons are paint on a see-through texture with no road under it.",
+  "dropTall": [
+   {
+    "material": "wall_il",
+    "maxHeight": 5.0
+   }
+  ]
+ },
+ "analysis": {
+  "unit": 2.0,
+  "scaleRange": [
+   0.97,
+   1.03
+  ],
+  "materials": {},
+  "traceDilate": 0,
+  "boundaryMaxAboveRoad": 1.5,
+  "widthDespike": 1.0,
+  "layouts": [],
+  "id": "interlagos",
+  "name": "Autódromo José Carlos Pace",
+  "officialLengthM": 4254.10130504255,
+  "surfaceRules": [
+   [
+    "^lines",
+    "asphalt"
+   ],
+   [
+    "^curb",
+    "curb"
+   ],
+   [
+    "^(asph|pavement)",
+    "asphalt"
+   ],
+   [
+    "^top2",
+    "grass"
+   ],
+   [
+    "^(grass|astroturf)",
+    "grass"
+   ],
+   [
+    "^gravel",
+    "gravel"
+   ],
+   [
+    "^sand",
+    "sand"
+   ],
+   [
+    "^(wall_|grail|fence)",
+    "wall"
+   ]
+  ],
+  "road": [
+   "asph_il_road",
+   "asph_il_road2",
+   "asph_il_g2"
+  ],
+  "traceRoad": [
+   "asph_il_road",
+   "asph_il_road2"
+  ],
+  "edgeLines": "lines_il",
+  "curbs": [
+   "curb_il",
+   "curb_il_2",
+   "curb_il_3",
+   "curb_il_g"
+  ],
+  "markings": {
+   "mode": "boxes",
+   "finishAt": {
+    "at": [
+     -480.0,
+     104.0
+    ],
+    "dir": [
+     0.0,
+     1.0
+    ],
+    "len": 16
+   },
+   "raceTowards": [
+    -480.0,
+    300.0
+   ],
+   "gridBehindFinish": true,
+   "gridSynth": {
+    "behindM": 12,
+    "stepM": 8,
+    "latM": 2.8,
+    "poleSide": 1
+   }
+  },
+  "_markings": "The grid's painted slots (roadgrid, z -106 to 100) on the pit straight (x -480); the lap runs north (+z) from there into the Senna S, then down the Reta Oposta: the line at the grid's north end. (The grid's road is made by the prep's underlay.)",
+  "_length": "Scale 1: OpenStreetMap's fit says the model is 1:1 (0.998, seeded by the named corners: OSM also has the old outer circuit).",
+  "pitLane": {
+   "raw": [
+    [
+     -409.48,
+     -313.82
+    ],
+    [
+     -411.05,
+     -304.9
+    ],
+    [
+     -412.08,
+     -301.35
+    ],
+    [
+     -414.21,
+     -296.12
+    ],
+    [
+     -417.89,
+     -288.59
+    ],
+    [
+     -421.36,
+     -280.55
+    ],
+    [
+     -425.43,
+     -270.44
+    ],
+    [
+     -431.34,
+     -253.77
+    ],
+    [
+     -434.78,
+     -242.41
+    ],
+    [
+     -437.98,
+     -229.5
+    ],
+    [
+     -439.35,
+     -221.99
+    ],
+    [
+     -440.8,
+     -214.17
+    ],
+    [
+     -442.06,
+     -203.18
+    ],
+    [
+     -442.79,
+     -189.08
+    ],
+    [
+     -443.32,
+     -178.26
+    ],
+    [
+     -443.76,
+     -170.18
+    ],
+    [
+     -446.2,
+     -107.47
+    ],
+    [
+     -447.29,
+     -100.86
+    ],
+    [
+     -448.86,
+     -93.85
+    ],
+    [
+     -452.89,
+     -82.15
+    ],
+    [
+     -458.07,
+     -68.77
+    ],
+    [
+     -459.48,
+     -63.29
+    ],
+    [
+     -460.65,
+     -57.7
+    ],
+    [
+     -461.55,
+     -51.76
+    ],
+    [
+     -461.91,
+     -45.79
+    ],
+    [
+     -462.01,
+     -11.57
+    ],
+    [
+     -460.54,
+     372.01
+    ],
+    [
+     -459.96,
+     380.07
+    ],
+    [
+     -459.05,
+     383.83
+    ],
+    [
+     -456.27,
+     390.75
+    ],
+    [
+     -453.76,
+     394.65
+    ],
+    [
+     -451.09,
+     397.13
+    ],
+    [
+     -447.53,
+     399.38
+    ],
+    [
+     -443.74,
+     400.9
+    ],
+    [
+     -439.83,
+     401.31
+    ],
+    [
+     -434.06,
+     400.87
+    ],
+    [
+     -430.48,
+     400.11
+    ],
+    [
+     -403.17,
+     392.84
+    ],
+    [
+     -397.73,
+     390.94
+    ],
+    [
+     -394.03,
+     389.22
+    ],
+    [
+     -389.59,
+     387.55
+    ],
+    [
+     -367.03,
+     373.23
+    ],
+    [
+     -363.22,
+     370.93
+    ],
+    [
+     -356.92,
+     367.26
+    ],
+    [
+     -350.17,
+     363.88
+    ],
+    [
+     -343.49,
+     361.57
+    ],
+    [
+     -337.59,
+     361.08
+    ],
+    [
+     -330.57,
+     362.01
+    ],
+    [
+     -328.19,
+     362.94
+    ],
+    [
+     -322.57,
+     365.73
+    ],
+    [
+     -318.66,
+     368.91
+    ],
+    [
+     -315.25,
+     372.15
+    ],
+    [
+     -290.23,
+     398.16
+    ],
+    [
+     -282.67,
+     406.24
+    ],
+    [
+     -276.55,
+     412.61
+    ],
+    [
+     -264.53,
+     421.8
+    ],
+    [
+     -254.92,
+     428.04
+    ],
+    [
+     -244.71,
+     432.96
+    ],
+    [
+     -233.68,
+     436.59
+    ],
+    [
+     -220.25,
+     439.95
+    ],
+    [
+     -208.13,
+     441.33
+    ],
+    [
+     -197.39,
+     441.46
+    ],
+    [
+     -186.83,
+     440.52
+    ],
+    [
+     -173.68,
+     437.91
+    ],
+    [
+     -163.55,
+     434.73
+    ],
+    [
+     -154.91,
+     430.87
+    ],
+    [
+     -146.68,
+     426.78
+    ],
+    [
+     -139.49,
+     421.95
+    ],
+    [
+     -132.14,
+     416.55
+    ],
+    [
+     -125.89,
+     410.89
+    ],
+    [
+     -120.05,
+     405.31
+    ],
+    [
+     -111.19,
+     394.11
+    ],
+    [
+     -94.52,
+     371.48
+    ],
+    [
+     -73.67,
+     342.06
+    ],
+    [
+     -48.98,
+     306.28
+    ],
+    [
+     -34.29,
+     283.76
+    ],
+    [
+     -21.44,
+     263.64
+    ],
+    [
+     -3.91,
+     233.93
+    ],
+    [
+     7.9,
+     213.45
+    ],
+    [
+     25.35,
+     183.09
+    ],
+    [
+     28.27,
+     178.86
+    ],
+    [
+     30.31,
+     176.46
+    ],
+    [
+     36.01,
+     171.48
+    ]
+   ],
+   "box": [
+    -18,
+    265
+   ],
+   "speedLimitKmh": 60
+  },
+  "_pitLane": "OpenStreetMap's Pit Lane way (33779109) on the model by the geofit. The garages (roadpits) run from z 86 to 369, the line at z 104: 18 m before it to 265 m after.",
+  "recentrePasses": 25
+ },
+ "turns": 15,
+ "godot": {
+  "toGameFrame": {
+   "s": 1.0000310935160648,
+   "R": [
+    [
+     1,
+     0,
+     0
+    ],
+    [
+     0,
+     1,
+     0
+    ],
+    [
+     0,
+     0,
+     1
+    ]
+   ],
+   "t": [
+    129.2457712050232,
+    -13.48955499344568,
+    46.155091085303845
+   ]
+  },
+  "overlay": "^(asph_il_g\\d|lines_il)",
+  "surfaceRules": [
+   [
+    "^(asph_il_g\\d|lines_il)",
+    null
+   ],
+   [
+    "^(asph|pavement)",
+    "asphalt"
+   ],
+   [
+    "^curb",
+    "curb"
+   ],
+   [
+    "^(grass|top2|astroturf)",
+    "grass"
+   ],
+   [
+    "^sand",
+    "gravel"
+   ],
+   [
+    "^(wall_|grail|fence)",
+    "wall"
+   ]
+  ],
+  "renderRe": {
+   "tree": "^trees_il",
+   "terrain": "^top2_il",
+   "track": "^(asph|curb|lines|grass|sand|grail|wall_|fence|pavement|astroturf|top2|water)",
+   "alpha": "^(trees_|fence|lines|asph_il_g\\d|pit_garage_alpha|pit_toldo)"
+  }
+ },
+ "textures": {
+  "fill": {
+   "bgbuildingsa": "#b7ad9c",
+   "outerbuildings": "#b9a893"
+  }
+ }
+}

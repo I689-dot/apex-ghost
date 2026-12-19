@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url';
 
 // per texture (by name): the size the rectangles are written for, and the patches:
 //   rect [x0, y0, x1, y1] px; bg: '#hex' or [x, y] (the colour of that pixel); label, fg, flip ('v'), rotate (deg);
-//   or mul: a factor that darkens the area and keeps its grain
+//   or mul: a factor that darkens the area and keeps its grain; or clear: true, the area made transparent
 const cfg = JSON.parse(readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'debrand-maps.json'), 'utf8'));
 
 /** The names on the boards: 2 = GRIDCORSA (2026-11-18; CORSAGHOST before). */
@@ -41,6 +41,12 @@ async function patch(bytes, spec) {
     if (p.mul !== undefined) {
       const g = Math.round(p.mul * 255);
       layers.push({ input: await sharp({ create: { width: w, height: h, channels: 3, background: { r: g, g, b: g } } }).png().toBuffer(), left: x0, top: y0, blend: 'multiply' });
+      continue;
+    }
+    // clear: the area made transparent (a logo in a decal atlas painted on the road: a filled patch would show as a
+    // block on the asphalt; Monza's pit-lane decals)
+    if (p.clear) {
+      layers.push({ input: await sharp({ create: { width: w, height: h, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 1 } } }).png().toBuffer(), left: x0, top: y0, blend: 'dest-out' });
       continue;
     }
     let bg = p.bg;

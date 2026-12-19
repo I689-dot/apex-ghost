@@ -9,11 +9,16 @@ extends RefCounted
 
 ## (Valle Serena is invented: no flag, null; it fell back to Germany's flag and "Nürburg, Germany": the audit,
 ## A-SCALE-1)
-const MAP_COUNTRY := {"zandvoort": "NL", "spa": "BE", "silverstone": "GB", "barcelona": "ES", "shanghai": "CN", "valle_serena": null}
-const CIRCUIT_NAME := {"nurburgring": "Nürburgring", "zandvoort": "Circuit Zandvoort", "spa": "Circuit de Spa-Francorchamps", "silverstone": "Silverstone Circuit", "barcelona": "Circuit de Barcelona-Catalunya", "shanghai": "Shanghai International Circuit"}
+const MAP_COUNTRY := {"zandvoort": "NL", "spa": "BE", "silverstone": "GB", "barcelona": "ES", "shanghai": "CN", "valle_serena": null,
+	"monza": "IT", "imola": "IT", "suzuka": "JP", "albert_park": "AU", "interlagos": "BR"}
+const CIRCUIT_NAME := {"nurburgring": "Nürburgring", "zandvoort": "Circuit Zandvoort", "spa": "Circuit de Spa-Francorchamps", "silverstone": "Silverstone Circuit", "barcelona": "Circuit de Barcelona-Catalunya", "shanghai": "Shanghai International Circuit",
+	"monza": "Autodromo Nazionale Monza", "imola": "Autodromo Enzo e Dino Ferrari", "suzuka": "Suzuka Circuit", "albert_park": "Albert Park Circuit",
+	"interlagos": "Autódromo José Carlos Pace"}
 ## Where each circuit is, and when the drawn layout first opened (the GP-Strecke 1984, the Nordschleife 1927).
-const LOCATION := {"nurburgring": "Nürburg, Germany", "nordschleife": "Nürburg, Germany", "spa": "Stavelot, Belgium", "zandvoort": "Zandvoort, Netherlands", "silverstone": "Silverstone, United Kingdom", "barcelona": "Montmeló, Spain", "valle_serena": "An invented valley", "shanghai": "Shanghai, China"}
-const OPENED := {"nurburgring": 1984, "nordschleife": 1927, "spa": 1921, "zandvoort": 1948, "silverstone": 1948, "barcelona": 1991, "shanghai": 2004, "valle_serena": 2026}
+const LOCATION := {"nurburgring": "Nürburg, Germany", "nordschleife": "Nürburg, Germany", "spa": "Stavelot, Belgium", "zandvoort": "Zandvoort, Netherlands", "silverstone": "Silverstone, United Kingdom", "barcelona": "Montmeló, Spain", "valle_serena": "An invented valley", "monza": "Monza, Italy", "imola": "Imola, Italy", "suzuka": "Suzuka, Japan",
+	"albert_park": "Melbourne, Australia", "interlagos": "São Paulo, Brazil", "shanghai": "Shanghai, China"}
+const OPENED := {"nurburgring": 1984, "nordschleife": 1927, "spa": 1921, "zandvoort": 1948, "silverstone": 1948, "barcelona": 1991, "shanghai": 2004, "valle_serena": 2026, "monza": 1922, "imola": 1953,
+	"suzuka": 1962, "albert_park": 1996, "interlagos": 1940}
 
 static var _room_code := ""
 static var _page := "hub"

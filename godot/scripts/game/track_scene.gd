@@ -433,7 +433,7 @@ func _card_trees_of_surface(mi: MeshInstance3D, s: int, pine: bool, out: Array) 
 		for c: Array in cells.values():
 			var h: float = c[3] - c[1]
 			if h >= 1.5 and c[4] >= 3:
-				out.append({"x": c[0] / c[4], "y": c[1], "z": c[2] / c[4], "h": h, "spruce": pine})
+				out.append({"x": c[0] / c[4], "y": c[1], "z": c[2] / c[4], "h": h, "spruce": pine and not SpaLook._p("no_conifers", false)})
 		for r: int in big:
 			box.erase(r)
 	for b3: Array in box.values():
@@ -449,4 +449,4 @@ func _card_trees_of_surface(mi: MeshInstance3D, s: int, pine: bool, out: Array) 
 		for j in k:
 			var t := 0.5 if k == 1 else (j + 0.5) / k
 			var z: float = b3[5] - wz * t if down else b3[2] + wz * t
-			out.append({"x": b3[0] + wx * t, "y": b3[1], "z": z, "h": h2, "spruce": pine or (k == 1 and w < 0.45 * h2)})
+			out.append({"x": b3[0] + wx * t, "y": b3[1], "z": z, "h": h2, "spruce": (pine or (k == 1 and w < 0.45 * h2)) and not SpaLook._p("no_conifers", false)})

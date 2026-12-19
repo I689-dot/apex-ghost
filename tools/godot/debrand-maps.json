@@ -1,5 +1,5 @@
 {
- "_doc": "Real brands in the maps' own textures (the game carries no brands, 2026-11-16), painted over by tools/godot/debrand-maps.mjs: per model (under godot/assets/maps), per texture (by name), the size the rectangles are written for and the patches (rect [x0, y0, x1, y1] px; bg '#hex' or [x, y], that pixel's colour; label, fg, flip 'v' for a texture the model maps upside down, rotate in degrees). Circuits' own names and signs stay.",
+ "_doc": "Real brands in the maps' own textures (the game carries no brands, 2026-11-16), painted over by tools/godot/debrand-maps.mjs: per model (under godot/assets/maps), per texture (by name), the size the rectangles are written for and the patches (rect [x0, y0, x1, y1] px; bg '#hex' or [x, y], that pixel's colour; label, fg, flip 'v' for a texture the model maps upside down, rotate in degrees; or clear: true, the area made transparent, for a logo in a decal painted on the road). Circuits' own names and signs stay.",
  "spa_g/map_scenery.glb": {
   "texts_updt": {
    "size": [
@@ -2711,6 +2711,4131 @@
       16
      ],
      "bg": "#e8e8e8"
+    }
+   ]
+  }
+ },
+ "monza/map_scenery.glb": {
+  "ADV_add": {
+   "size": [
+    512,
+    384
+   ],
+   "patches": [
+    {
+     "what": "Kunos Simulazioni (light board)",
+     "rect": [
+      0,
+      0,
+      512,
+      95
+     ],
+     "bg": [
+      5,
+      5
+     ],
+     "label": "GRIDCORSA",
+     "fg": "#d8262e"
+    },
+    {
+     "what": "Kunos Simulazioni (dark board)",
+     "rect": [
+      0,
+      96,
+      512,
+      190
+     ],
+     "bg": [
+      5,
+      110
+     ],
+     "label": "GRIDCORSA",
+     "fg": "#f4f4f4"
+    }
+   ]
+  },
+  "Flag_2": {
+   "size": [
+    256,
+    256
+   ],
+   "patches": [
+    {
+     "what": "Assetto Corsa flag",
+     "rect": [
+      0,
+      0,
+      256,
+      256
+     ],
+     "bg": [
+      10,
+      10
+     ],
+     "label": "GRIDCORSA",
+     "fg": "#d8262e"
+    }
+   ]
+  },
+  "Flag_3": {
+   "size": [
+    256,
+    256
+   ],
+   "patches": [
+    {
+     "what": "Alpinestars flag",
+     "rect": [
+      0,
+      0,
+      256,
+      256
+     ],
+     "bg": [
+      10,
+      10
+     ],
+     "label": "GRIP+",
+     "fg": "#d8262e"
+    }
+   ]
+  },
+  "flag_7": {
+   "size": [
+    128,
+    512
+   ],
+   "patches": [
+    {
+     "what": "Assetto Corsa banner",
+     "rect": [
+      0,
+      0,
+      128,
+      512
+     ],
+     "bg": [
+      5,
+      5
+     ],
+     "label": "GRIDCORSA",
+     "fg": "#f4f4f4",
+     "rotate": -90
+    }
+   ]
+  },
+  "flag_8": {
+   "size": [
+    128,
+    512
+   ],
+   "patches": [
+    {
+     "what": "Alpinestars banner",
+     "rect": [
+      0,
+      0,
+      128,
+      512
+     ],
+     "bg": [
+      5,
+      5
+     ],
+     "label": "GRIP+",
+     "fg": "#d8262e",
+     "rotate": -90
+    }
+   ]
+  },
+  "misc1": {
+   "size": [
+    2048,
+    2048
+   ],
+   "patches": [
+    {
+     "what": "FAAC on the gate box",
+     "rect": [
+      432,
+      112,
+      516,
+      145
+     ],
+     "bg": [
+      450,
+      200
+     ]
+    },
+    {
+     "what": "red sponsor board (registered mark)",
+     "rect": [
+      1624,
+      76,
+      1678,
+      274
+     ],
+     "bg": [
+      1630,
+      80
+     ],
+     "label": "APEX FUEL",
+     "fg": "#f4f4f4",
+     "rotate": 90
+    }
+   ]
+  }
+ },
+ "monza/map_track.glb": {
+  "asph-old_misc_B": {
+   "size": [
+    256,
+    512
+   ],
+   "patches": [
+    {
+     "what": "eni (six-legged dog and lettering) painted on the asphalt",
+     "rect": [
+      206,
+      0,
+      256,
+      512
+     ],
+     "clear": true
+    }
+   ]
+  }
+ },
+ "imola/map_scenery.glb": {
+  "adv": {
+   "size": [
+    256,
+    128
+   ],
+   "patches": [
+    {
+     "what": "Audi Sport",
+     "rect": [
+      0,
+      0,
+      256,
+      32
+     ],
+     "bg": [
+      2,
+      16
+     ],
+     "label": "TRACK DAY",
+     "fg": "#f4f4f4"
+    },
+    {
+     "what": "Pirelli",
+     "rect": [
+      0,
+      32,
+      256,
+      64
+     ],
+     "bg": [
+      2,
+      48
+     ],
+     "label": "GHOST TYRES",
+     "fg": "#161616"
+    },
+    {
+     "what": "Assetto Corsa Competizione",
+     "rect": [
+      0,
+      64,
+      256,
+      96
+     ],
+     "bg": [
+      2,
+      80
+     ],
+     "label": "GRIDCORSA",
+     "fg": "#d8262e"
+    }
+   ]
+  },
+  "bannerACC2": {
+   "size": [
+    256,
+    256
+   ],
+   "patches": [
+    {
+     "what": "AWS",
+     "rect": [
+      0,
+      0,
+      128,
+      64
+     ],
+     "bg": [
+      2,
+      2
+     ],
+     "label": "RACE LAB",
+     "fg": "#f4f4f4"
+    },
+    {
+     "what": "AWS",
+     "rect": [
+      128,
+      0,
+      256,
+      64
+     ],
+     "bg": [
+      130,
+      2
+     ],
+     "label": "RACE LAB",
+     "fg": "#161616"
+    },
+    {
+     "what": "AWS",
+     "rect": [
+      0,
+      64,
+      128,
+      128
+     ],
+     "bg": [
+      2,
+      66
+     ],
+     "label": "RACE LAB",
+     "fg": "#161616"
+    },
+    {
+     "what": "AWS",
+     "rect": [
+      128,
+      64,
+      256,
+      128
+     ],
+     "bg": [
+      130,
+      66
+     ],
+     "label": "RACE LAB",
+     "fg": "#f4f4f4"
+    },
+    {
+     "what": "Rolex",
+     "rect": [
+      0,
+      128,
+      256,
+      203
+     ],
+     "bg": [
+      2,
+      131
+     ],
+     "label": "PITBOX",
+     "fg": "#c9a84a"
+    }
+   ]
+  },
+  "global_logos": {
+   "size": [
+    256,
+    256
+   ],
+   "patches": [
+    {
+     "what": "elf",
+     "rect": [
+      0,
+      0,
+      128,
+      45
+     ],
+     "bg": [
+      3,
+      4
+     ],
+     "label": "APEX FUEL",
+     "fg": "#f4f4f4"
+    },
+    {
+     "what": "powered by AWS",
+     "rect": [
+      128,
+      0,
+      256,
+      45
+     ],
+     "bg": [
+      131,
+      4
+     ],
+     "label": "RACE LAB",
+     "fg": "#f4f4f4"
+    },
+    {
+     "what": "Rebellion Timepieces",
+     "rect": [
+      0,
+      46,
+      128,
+      92
+     ],
+     "bg": [
+      3,
+      50
+     ],
+     "label": "TRACK DAY",
+     "fg": "#f4f4f4"
+    },
+    {
+     "what": "Renault",
+     "rect": [
+      128,
+      46,
+      256,
+      92
+     ],
+     "bg": [
+      131,
+      50
+     ],
+     "label": "PITBOX",
+     "fg": "#f4f4f4"
+    },
+    {
+     "what": "Rebellion Timepieces",
+     "rect": [
+      0,
+      93,
+      128,
+      134
+     ],
+     "bg": [
+      3,
+      97
+     ],
+     "label": "TRACK DAY",
+     "fg": "#161616"
+    },
+    {
+     "what": "Audi R8",
+     "rect": [
+      192,
+      93,
+      256,
+      134
+     ],
+     "bg": [
+      195,
+      97
+     ]
+    },
+    {
+     "what": "Pirelli",
+     "rect": [
+      0,
+      135,
+      128,
+      176
+     ],
+     "bg": [
+      3,
+      139
+     ],
+     "label": "GHOST TYRES",
+     "fg": "#161616"
+    },
+    {
+     "what": "Renault Sport",
+     "rect": [
+      128,
+      135,
+      192,
+      176
+     ],
+     "bg": [
+      131,
+      139
+     ]
+    },
+    {
+     "what": "Audi rings",
+     "rect": [
+      192,
+      135,
+      256,
+      176
+     ],
+     "bg": [
+      195,
+      139
+     ]
+    },
+    {
+     "what": "Audi Sport",
+     "rect": [
+      0,
+      177,
+      128,
+      215
+     ],
+     "bg": [
+      3,
+      181
+     ],
+     "label": "GRIDCORSA",
+     "fg": "#f4f4f4"
+    },
+    {
+     "what": "powered by AWS",
+     "rect": [
+      128,
+      177,
+      256,
+      215
+     ],
+     "bg": [
+      131,
+      181
+     ],
+     "label": "RACE LAB",
+     "fg": "#161616"
+    },
+    {
+     "what": "AWS",
+     "rect": [
+      0,
+      216,
+      128,
+      253
+     ],
+     "bg": [
+      3,
+      220
+     ],
+     "label": "RACE LAB",
+     "fg": "#161616"
+    },
+    {
+     "what": "GT World Challenge",
+     "rect": [
+      128,
+      216,
+      256,
+      253
+     ],
+     "bg": [
+      131,
+      220
+     ],
+     "label": "GRIDCORSA",
+     "fg": "#f4f4f4"
+    }
+   ]
+  },
+  "spons-tower2": {
+   "size": [
+    256,
+    128
+   ],
+   "patches": [
+    {
+     "what": "Regione Emilia-Romagna sponsor board",
+     "rect": [
+      0,
+      0,
+      256,
+      64
+     ],
+     "bg": [
+      3,
+      3
+     ],
+     "label": "APEX FUEL",
+     "fg": "#1f7a3a"
+    },
+    {
+     "what": "Regione Emilia-Romagna sponsor board",
+     "rect": [
+      0,
+      64,
+      256,
+      128
+     ],
+     "bg": [
+      3,
+      67
+     ],
+     "label": "APEX FUEL",
+     "fg": "#1f7a3a"
+    }
+   ]
+  },
+  "PitPanelInOut": {
+   "size": [
+    256,
+    256
+   ],
+   "patches": [
+    {
+     "what": "Assetto Corsa marks under the speed signs",
+     "rect": [
+      0,
+      185,
+      256,
+      204
+     ],
+     "bg": [
+      2,
+      190
+     ]
+    }
+   ]
+  },
+  "StartBridgeBackDisplay": {
+   "size": [
+    128,
+    256
+   ],
+   "patches": [
+    {
+     "what": "Pirelli",
+     "rect": [
+      0,
+      0,
+      128,
+      32
+     ],
+     "bg": [
+      2,
+      2
+     ],
+     "label": "GHOST TYRES",
+     "fg": "#161616"
+    },
+    {
+     "what": "Emirates",
+     "rect": [
+      0,
+      32,
+      128,
+      64
+     ],
+     "bg": [
+      2,
+      34
+     ],
+     "label": "APEX FUEL",
+     "fg": "#f4f4f4"
+    },
+    {
+     "what": "Heineken",
+     "rect": [
+      0,
+      64,
+      128,
+      96
+     ],
+     "bg": [
+      2,
+      66
+     ],
+     "label": "PITLANE FM",
+     "fg": "#f4f4f4"
+    },
+    {
+     "what": "Aramco",
+     "rect": [
+      0,
+      96,
+      128,
+      128
+     ],
+     "bg": [
+      2,
+      98
+     ],
+     "label": "RACE LAB",
+     "fg": "#f4f4f4"
+    },
+    {
+     "what": "DHL",
+     "rect": [
+      0,
+      128,
+      128,
+      160
+     ],
+     "bg": [
+      2,
+      130
+     ],
+     "label": "PITBOX",
+     "fg": "#f4f4f4"
+    },
+    {
+     "what": "FIA Action for Road Safety",
+     "rect": [
+      0,
+      160,
+      128,
+      192
+     ],
+     "bg": [
+      2,
+      162
+     ],
+     "label": "TRACK DAY",
+     "fg": "#161616"
+    },
+    {
+     "what": "Rolex",
+     "rect": [
+      0,
+      192,
+      128,
+      224
+     ],
+     "bg": [
+      2,
+      194
+     ],
+     "label": "GRIDCORSA",
+     "fg": "#f4f4f4"
+    },
+    {
+     "what": "crypto.com",
+     "rect": [
+      0,
+      224,
+      128,
+      256
+     ],
+     "bg": [
+      2,
+      226
+     ],
+     "label": "FULL THROTTLE",
+     "fg": "#f4f4f4"
+    }
+   ]
+  },
+  "Generic_Tent_DIF": {
+   "size": [
+    128,
+    256
+   ],
+   "patches": [
+    {
+     "what": "Pirelli",
+     "rect": [
+      114,
+      46,
+      126,
+      86
+     ],
+     "bg": "#f2d200",
+     "label": "GHOST TYRES",
+     "fg": "#c41e1e",
+     "rotate": -90
+    },
+    {
+     "what": "Pirelli",
+     "rect": [
+      9,
+      54,
+      55,
+      66
+     ],
+     "bg": "#f2d200",
+     "label": "GHOST TYRES",
+     "fg": "#c41e1e"
+    },
+    {
+     "what": "Pirelli",
+     "rect": [
+      14,
+      94,
+      65,
+      108
+     ],
+     "bg": "#f2d200",
+     "label": "GHOST TYRES",
+     "fg": "#c41e1e"
+    },
+    {
+     "what": "Pirelli",
+     "rect": [
+      5,
+      117,
+      29,
+      135
+     ],
+     "bg": "#f2d200",
+     "label": "GHOST TYRES",
+     "fg": "#c41e1e"
+    },
+    {
+     "what": "Pirelli",
+     "rect": [
+      50,
+      117,
+      78,
+      135
+     ],
+     "bg": "#f2d200",
+     "label": "GHOST TYRES",
+     "fg": "#c41e1e"
+    },
+    {
+     "what": "Pirelli",
+     "rect": [
+      100,
+      117,
+      124,
+      135
+     ],
+     "bg": "#f2d200",
+     "label": "GHOST TYRES",
+     "fg": "#c41e1e"
+    }
+   ]
+  },
+  "Generic_Truck_DIF": {
+   "size": [
+    256,
+    256
+   ],
+   "patches": [
+    {
+     "what": "Pirelli",
+     "rect": [
+      201,
+      65,
+      245,
+      76
+     ],
+     "bg": "#f2d200",
+     "label": "GHOST TYRES",
+     "fg": "#c41e1e"
+    },
+    {
+     "what": "Pirelli",
+     "rect": [
+      144,
+      67,
+      188,
+      79
+     ],
+     "bg": "#f2d200",
+     "label": "GHOST TYRES",
+     "fg": "#c41e1e"
+    },
+    {
+     "what": "Pirelli",
+     "rect": [
+      46,
+      158,
+      135,
+      180
+     ],
+     "bg": "#f2d200",
+     "label": "GHOST TYRES",
+     "fg": "#c41e1e"
+    },
+    {
+     "what": "Pirelli",
+     "rect": [
+      126,
+      221,
+      215,
+      242
+     ],
+     "bg": "#f2d200",
+     "label": "GHOST TYRES",
+     "fg": "#c41e1e"
+    }
+   ]
+  },
+  "Garage_Colour": {
+   "size": [
+    256,
+    256
+   ],
+   "patches": [
+    {
+     "what": "Assetto Corsa mark",
+     "rect": [
+      148,
+      8,
+      179,
+      33
+     ],
+     "bg": [
+      148,
+      8
+     ]
+    },
+    {
+     "what": "Assetto Corsa mark",
+     "rect": [
+      219,
+      8,
+      250,
+      33
+     ],
+     "bg": [
+      219,
+      8
+     ]
+    },
+    {
+     "what": "Assetto Corsa mark",
+     "rect": [
+      5,
+      9,
+      36,
+      33
+     ],
+     "bg": [
+      5,
+      9
+     ]
+    },
+    {
+     "what": "Assetto Corsa mark",
+     "rect": [
+      76,
+      9,
+      107,
+      33
+     ],
+     "bg": [
+      76,
+      9
+     ]
+    },
+    {
+     "what": "Assetto Corsa mark",
+     "rect": [
+      148,
+      51,
+      179,
+      76
+     ],
+     "bg": [
+      148,
+      51
+     ]
+    },
+    {
+     "what": "Assetto Corsa mark",
+     "rect": [
+      219,
+      51,
+      250,
+      76
+     ],
+     "bg": [
+      219,
+      51
+     ]
+    },
+    {
+     "what": "Assetto Corsa mark",
+     "rect": [
+      5,
+      52,
+      36,
+      76
+     ],
+     "bg": [
+      5,
+      52
+     ]
+    },
+    {
+     "what": "Assetto Corsa mark",
+     "rect": [
+      76,
+      52,
+      107,
+      76
+     ],
+     "bg": [
+      76,
+      52
+     ]
+    },
+    {
+     "what": "Assetto Corsa mark",
+     "rect": [
+      148,
+      94,
+      179,
+      119
+     ],
+     "bg": [
+      148,
+      94
+     ]
+    },
+    {
+     "what": "Assetto Corsa mark",
+     "rect": [
+      219,
+      94,
+      250,
+      119
+     ],
+     "bg": [
+      219,
+      94
+     ]
+    },
+    {
+     "what": "Assetto Corsa mark",
+     "rect": [
+      76,
+      95,
+      107,
+      119
+     ],
+     "bg": [
+      76,
+      95
+     ]
+    },
+    {
+     "what": "Assetto Corsa mark",
+     "rect": [
+      5,
+      96,
+      36,
+      120
+     ],
+     "bg": [
+      5,
+      96
+     ]
+    },
+    {
+     "what": "Assetto Corsa mark",
+     "rect": [
+      76,
+      137,
+      107,
+      162
+     ],
+     "bg": [
+      76,
+      137
+     ]
+    },
+    {
+     "what": "Assetto Corsa mark",
+     "rect": [
+      148,
+      137,
+      179,
+      162
+     ],
+     "bg": [
+      148,
+      137
+     ]
+    },
+    {
+     "what": "Assetto Corsa mark",
+     "rect": [
+      219,
+      137,
+      250,
+      162
+     ],
+     "bg": [
+      219,
+      137
+     ]
+    },
+    {
+     "what": "Assetto Corsa mark",
+     "rect": [
+      5,
+      139,
+      36,
+      163
+     ],
+     "bg": [
+      5,
+      139
+     ]
+    }
+   ]
+  },
+  "ac_crew": {
+   "size": [
+    256,
+    256
+   ],
+   "patches": [
+    {
+     "what": "Assetto Corsa (crew)",
+     "rect": [
+      0,
+      0,
+      256,
+      256
+     ],
+     "bg": [
+      128,
+      200
+     ],
+     "label": "GRIDCORSA",
+     "fg": "#f4f4f4"
+    }
+   ]
+  },
+  "podium": {
+   "size": [
+    256,
+    128
+   ],
+   "patches": [
+    {
+     "what": "podium backdrop: AWS, Pirelli, GT World Challenge and partners",
+     "rect": [
+      0,
+      0,
+      256,
+      128
+     ],
+     "bg": [
+      2,
+      60
+     ],
+     "label": "GRIDCORSA",
+     "fg": "#f4f4f4"
+    }
+   ]
+  },
+  "TrackBridges-NEW": {
+   "size": [
+    256,
+    256
+   ],
+   "patches": [
+    {
+     "what": "Manitou",
+     "rect": [
+      0,
+      71,
+      56,
+      128
+     ],
+     "bg": [
+      2,
+      74
+     ],
+     "label": "PITBOX",
+     "fg": "#c41e1e"
+    },
+    {
+     "what": "Manitou",
+     "rect": [
+      202,
+      71,
+      256,
+      128
+     ],
+     "bg": [
+      253,
+      74
+     ],
+     "label": "PITBOX",
+     "fg": "#c41e1e"
+    },
+    {
+     "what": "GT World Challenge powered by AWS",
+     "rect": [
+      27,
+      128,
+      128,
+      185
+     ],
+     "bg": [
+      30,
+      131
+     ],
+     "label": "GRIDCORSA",
+     "fg": "#f4f4f4"
+    },
+    {
+     "what": "AWS",
+     "rect": [
+      128,
+      128,
+      213,
+      185
+     ],
+     "bg": [
+      131,
+      131
+     ],
+     "label": "RACE LAB",
+     "fg": "#f4f4f4"
+    },
+    {
+     "what": "Adecco",
+     "rect": [
+      0,
+      186,
+      256,
+      243
+     ],
+     "bg": [
+      2,
+      190
+     ],
+     "label": "TRACK DAY",
+     "fg": "#f4f4f4"
+    }
+   ]
+  },
+  "buildings": {
+   "size": [
+    2048,
+    2048
+   ],
+   "patches": [
+    {
+     "what": "Ferrari prancing horse on the shield",
+     "rect": [
+      305,
+      1725,
+      485,
+      1985
+     ],
+     "bg": "#473500"
+    }
+   ]
+  },
+  "bar": {
+   "size": [
+    128,
+    256
+   ],
+   "patches": [
+    {
+     "what": "America Graffiti diner sign",
+     "rect": [
+      0,
+      125,
+      128,
+      183
+     ],
+     "bg": [
+      64,
+      120
+     ]
+    }
+   ]
+  }
+ },
+ "suzuka/map_scenery.glb": {
+  "box_arrows01": {
+   "size": [
+    1024,
+    1024
+   ],
+   "patches": [
+    {
+     "what": "box_arrows01",
+     "rect": [
+      0,
+      0,
+      1024,
+      512
+     ],
+     "bg": "#0d0c0d",
+     "label": "GRIDCORSA",
+     "fg": "#f4f4f4"
+    }
+   ]
+  },
+  "box_bar01": {
+   "size": [
+    1024,
+    1024
+   ],
+   "patches": [
+    {
+     "what": "box_bar01",
+     "rect": [
+      0,
+      0,
+      1024,
+      512
+     ],
+     "bg": "#f7f7f7",
+     "label": "APEX FUEL",
+     "fg": "#161616"
+    }
+   ]
+  },
+  "box_benetton01": {
+   "size": [
+    1024,
+    1024
+   ],
+   "patches": [
+    {
+     "what": "box_benetton01",
+     "rect": [
+      0,
+      0,
+      1024,
+      512
+     ],
+     "bg": "#103981",
+     "label": "GRIP+",
+     "fg": "#f4f4f4"
+    }
+   ]
+  },
+  "box_ferrari01": {
+   "size": [
+    1024,
+    1024
+   ],
+   "patches": [
+    {
+     "what": "box_ferrari01",
+     "rect": [
+      0,
+      0,
+      1024,
+      512
+     ],
+     "bg": "#ec1b2e",
+     "label": "RACE LAB",
+     "fg": "#f4f4f4"
+    }
+   ]
+  },
+  "box_jaguar01": {
+   "size": [
+    1024,
+    1024
+   ],
+   "patches": [
+    {
+     "what": "box_jaguar01",
+     "rect": [
+      0,
+      0,
+      1024,
+      512
+     ],
+     "bg": "#133826",
+     "label": "PITBOX",
+     "fg": "#f4f4f4"
+    }
+   ]
+  },
+  "box_jordan01": {
+   "size": [
+    1024,
+    1024
+   ],
+   "patches": [
+    {
+     "what": "box_jordan01",
+     "rect": [
+      0,
+      0,
+      1024,
+      512
+     ],
+     "bg": "#0d0c08",
+     "label": "TRACK DAY",
+     "fg": "#f4f4f4"
+    }
+   ]
+  },
+  "box_mclaren01": {
+   "size": [
+    1024,
+    1024
+   ],
+   "patches": [
+    {
+     "what": "box_mclaren01",
+     "rect": [
+      0,
+      0,
+      1024,
+      512
+     ],
+     "bg": "#0d0c0d",
+     "label": "GHOST TYRES",
+     "fg": "#f4f4f4"
+    }
+   ]
+  },
+  "box_minardi01": {
+   "size": [
+    1024,
+    1024
+   ],
+   "patches": [
+    {
+     "what": "box_minardi01",
+     "rect": [
+      0,
+      0,
+      1024,
+      512
+     ],
+     "bg": "#0d0c10",
+     "label": "FULL THROTTLE",
+     "fg": "#f4f4f4"
+    }
+   ]
+  },
+  "box_prost01": {
+   "size": [
+    1024,
+    1024
+   ],
+   "patches": [
+    {
+     "what": "box_prost01",
+     "rect": [
+      0,
+      0,
+      1024,
+      512
+     ],
+     "bg": "#29488c",
+     "label": "PITLANE FM",
+     "fg": "#f4f4f4"
+    }
+   ]
+  },
+  "box_sauber01": {
+   "size": [
+    1024,
+    1024
+   ],
+   "patches": [
+    {
+     "what": "box_sauber01",
+     "rect": [
+      0,
+      0,
+      1024,
+      512
+     ],
+     "bg": "#102d8c",
+     "label": "GRIDCORSA",
+     "fg": "#f4f4f4"
+    }
+   ]
+  },
+  "box_williams01": {
+   "size": [
+    1024,
+    1024
+   ],
+   "patches": [
+    {
+     "what": "box_williams01",
+     "rect": [
+      0,
+      0,
+      1024,
+      512
+     ],
+     "bg": "#f7f7f7",
+     "label": "APEX FUEL",
+     "fg": "#161616"
+    }
+   ]
+  },
+  "flag_f1": {
+   "size": [
+    512,
+    256
+   ],
+   "patches": [
+    {
+     "what": "flag_f1",
+     "rect": [
+      0,
+      0,
+      512,
+      256
+     ],
+     "bg": "#0b0c0b",
+     "label": "GRIP+",
+     "fg": "#f4f4f4"
+    }
+   ]
+  },
+  "flag_fia": {
+   "size": [
+    512,
+    256
+   ],
+   "patches": [
+    {
+     "what": "flag_fia",
+     "rect": [
+      0,
+      0,
+      512,
+      256
+     ],
+     "bg": "#104981",
+     "label": "RACE LAB",
+     "fg": "#f4f4f4"
+    }
+   ]
+  },
+  "flag_fujitv": {
+   "size": [
+    512,
+    256
+   ],
+   "patches": [
+    {
+     "what": "flag_fujitv",
+     "rect": [
+      0,
+      0,
+      512,
+      256
+     ],
+     "bg": "#ce0000",
+     "label": "PITBOX",
+     "fg": "#f4f4f4"
+    }
+   ]
+  },
+  "flag_jaf": {
+   "size": [
+    512,
+    256
+   ],
+   "patches": [
+    {
+     "what": "flag_jaf",
+     "rect": [
+      0,
+      0,
+      512,
+      256
+     ],
+     "bg": "#2180ce",
+     "label": "TRACK DAY",
+     "fg": "#f4f4f4"
+    }
+   ]
+  },
+  "logo_allianz": {
+   "size": [
+    1024,
+    256
+   ],
+   "patches": [
+    {
+     "what": "logo_allianz",
+     "rect": [
+      0,
+      0,
+      1024,
+      256
+     ],
+     "bg": "#194d8c",
+     "label": "GHOST TYRES",
+     "fg": "#f4f4f4"
+    }
+   ]
+  },
+  "logo_arai": {
+   "size": [
+    1024,
+    256
+   ],
+   "patches": [
+    {
+     "what": "logo_arai",
+     "rect": [
+      0,
+      0,
+      1024,
+      256
+     ],
+     "bg": "#f7faf7",
+     "label": "FULL THROTTLE",
+     "fg": "#161616"
+    }
+   ]
+  },
+  "logo_arai4": {
+   "size": [
+    512,
+    1024
+   ],
+   "patches": [
+    {
+     "what": "logo_arai4",
+     "rect": [
+      0,
+      0,
+      512,
+      1024
+     ],
+     "bg": "#f4f6f4",
+     "label": "PITLANE FM",
+     "fg": "#161616"
+    }
+   ]
+  },
+  "logo_arai_2": {
+   "size": [
+    1024,
+    256
+   ],
+   "patches": [
+    {
+     "what": "logo_arai_2",
+     "rect": [
+      0,
+      0,
+      1024,
+      256
+     ],
+     "bg": "#ffffff",
+     "label": "GRIDCORSA",
+     "fg": "#161616"
+    }
+   ]
+  },
+  "logo_asahi_kasei": {
+   "size": [
+    1024,
+    256
+   ],
+   "patches": [
+    {
+     "what": "logo_asahi_kasei",
+     "rect": [
+      0,
+      0,
+      1024,
+      256
+     ],
+     "bg": "#ffffff",
+     "label": "APEX FUEL",
+     "fg": "#161616"
+    }
+   ]
+  },
+  "logo_bmw": {
+   "size": [
+    1024,
+    256
+   ],
+   "patches": [
+    {
+     "what": "logo_bmw",
+     "rect": [
+      0,
+      0,
+      1024,
+      256
+     ],
+     "bg": "#f4f6f4",
+     "label": "GRIP+",
+     "fg": "#161616"
+    }
+   ]
+  },
+  "logo_boss_coffee": {
+   "size": [
+    1024,
+    256
+   ],
+   "patches": [
+    {
+     "what": "logo_boss_coffee",
+     "rect": [
+      0,
+      0,
+      1024,
+      256
+     ],
+     "bg": "#4262ce",
+     "label": "RACE LAB",
+     "fg": "#f4f4f4"
+    }
+   ]
+  },
+  "logo_brdg_ing": {
+   "size": [
+    1024,
+    128
+   ],
+   "patches": [
+    {
+     "what": "logo_brdg_ing",
+     "rect": [
+      0,
+      0,
+      1024,
+      128
+     ],
+     "bg": "#d3d3d3",
+     "label": "PITBOX",
+     "fg": "#161616"
+    }
+   ]
+  },
+  "logo_brdg_v": {
+   "size": [
+    512,
+    1024
+   ],
+   "patches": [
+    {
+     "what": "logo_brdg_v",
+     "rect": [
+      0,
+      0,
+      512,
+      1024
+     ],
+     "bg": "#000000",
+     "label": "TRACK DAY",
+     "fg": "#f4f4f4"
+    }
+   ]
+  },
+  "logo_bridgestone2": {
+   "size": [
+    1024,
+    1024
+   ],
+   "patches": [
+    {
+     "what": "logo_bridgestone2",
+     "rect": [
+      0,
+      0,
+      1024,
+      1024
+     ],
+     "bg": "#fafafa",
+     "label": "GHOST TYRES",
+     "fg": "#161616"
+    }
+   ]
+  },
+  "logo_brother": {
+   "size": [
+    1024,
+    256
+   ],
+   "patches": [
+    {
+     "what": "logo_brother",
+     "rect": [
+      0,
+      0,
+      1024,
+      256
+     ],
+     "bg": "#005dad",
+     "label": "FULL THROTTLE",
+     "fg": "#f4f4f4"
+    }
+   ]
+  },
+  "logo_canon": {
+   "size": [
+    1024,
+    256
+   ],
+   "patches": [
+    {
+     "what": "logo_canon",
+     "rect": [
+      0,
+      0,
+      1024,
+      256
+     ],
+     "bg": "#ffffff",
+     "label": "PITLANE FM",
+     "fg": "#161616"
+    }
+   ]
+  },
+  "logo_canon_blue": {
+   "size": [
+    1024,
+    256
+   ],
+   "patches": [
+    {
+     "what": "logo_canon_blue",
+     "rect": [
+      0,
+      0,
+      1024,
+      256
+     ],
+     "bg": "#e9e8e6",
+     "label": "GRIDCORSA",
+     "fg": "#161616"
+    }
+   ]
+  },
+  "logo_canon_red": {
+   "size": [
+    1024,
+    256
+   ],
+   "patches": [
+    {
+     "what": "logo_canon_red",
+     "rect": [
+      0,
+      0,
+      1024,
+      256
+     ],
+     "bg": "#e9e8e6",
+     "label": "APEX FUEL",
+     "fg": "#161616"
+    }
+   ]
+  },
+  "logo_daikin": {
+   "size": [
+    1024,
+    256
+   ],
+   "patches": [
+    {
+     "what": "logo_daikin",
+     "rect": [
+      0,
+      0,
+      1024,
+      256
+     ],
+     "bg": "#2c70b8",
+     "label": "GRIP+",
+     "fg": "#f4f4f4"
+    }
+   ]
+  },
+  "logo_fost_beer": {
+   "size": [
+    2048,
+    256
+   ],
+   "patches": [
+    {
+     "what": "logo_fost_beer",
+     "rect": [
+      0,
+      0,
+      2048,
+      256
+     ],
+     "bg": "#192a68",
+     "label": "RACE LAB",
+     "fg": "#f4f4f4"
+    }
+   ]
+  },
+  "logo_fujitv": {
+   "size": [
+    1025,
+    257
+   ],
+   "patches": [
+    {
+     "what": "logo_fujitv",
+     "rect": [
+      0,
+      0,
+      1025,
+      257
+     ],
+     "bg": "#8c1b3a",
+     "label": "PITBOX",
+     "fg": "#f4f4f4"
+    }
+   ]
+  },
+  "logo_fujitv1": {
+   "size": [
+    512,
+    512
+   ],
+   "patches": [
+    {
+     "what": "logo_fujitv1",
+     "rect": [
+      0,
+      0,
+      512,
+      512
+     ],
+     "bg": "#efefef",
+     "label": "TRACK DAY",
+     "fg": "#161616"
+    }
+   ]
+  },
+  "logo_fujitv2": {
+   "size": [
+    1024,
+    256
+   ],
+   "patches": [
+    {
+     "what": "logo_fujitv2",
+     "rect": [
+      0,
+      0,
+      1024,
+      256
+     ],
+     "bg": "#c50819",
+     "label": "GHOST TYRES",
+     "fg": "#f4f4f4"
+    }
+   ]
+  },
+  "logo_helx": {
+   "size": [
+    1024,
+    256
+   ],
+   "patches": [
+    {
+     "what": "logo_helx",
+     "rect": [
+      0,
+      0,
+      1024,
+      256
+     ],
+     "bg": "#ffc500",
+     "label": "FULL THROTTLE",
+     "fg": "#161616"
+    }
+   ]
+  },
+  "logo_honda": {
+   "size": [
+    1024,
+    256
+   ],
+   "patches": [
+    {
+     "what": "logo_honda",
+     "rect": [
+      0,
+      0,
+      1024,
+      256
+     ],
+     "bg": "#e32324",
+     "label": "PITLANE FM",
+     "fg": "#f4f4f4"
+    }
+   ]
+  },
+  "logo_hsbc": {
+   "size": [
+    2048,
+    256
+   ],
+   "patches": [
+    {
+     "what": "logo_hsbc",
+     "rect": [
+      0,
+      0,
+      2048,
+      256
+     ],
+     "bg": "#fffeff",
+     "label": "GRIDCORSA",
+     "fg": "#161616"
+    }
+   ]
+  },
+  "logo_keihin": {
+   "size": [
+    1024,
+    512
+   ],
+   "patches": [
+    {
+     "what": "logo_keihin",
+     "rect": [
+      0,
+      0,
+      1024,
+      512
+     ],
+     "bg": "#f2f2f2",
+     "label": "APEX FUEL",
+     "fg": "#161616"
+    }
+   ]
+  },
+  "logo_magneti": {
+   "size": [
+    1024,
+    512
+   ],
+   "patches": [
+    {
+     "what": "logo_magneti",
+     "rect": [
+      0,
+      0,
+      1024,
+      512
+     ],
+     "bg": "#00147b",
+     "label": "GRIP+",
+     "fg": "#f4f4f4"
+    }
+   ]
+  },
+  "logo_marlboro": {
+   "size": [
+    1024,
+    256
+   ],
+   "patches": [
+    {
+     "what": "logo_marlboro",
+     "rect": [
+      0,
+      0,
+      1024,
+      256
+     ],
+     "bg": "#ffffff",
+     "label": "RACE LAB",
+     "fg": "#161616"
+    }
+   ]
+  },
+  "logo_mercedes": {
+   "size": [
+    1024,
+    256
+   ],
+   "patches": [
+    {
+     "what": "logo_mercedes",
+     "rect": [
+      0,
+      0,
+      1024,
+      256
+     ],
+     "bg": "#10355a",
+     "label": "PITBOX",
+     "fg": "#f4f4f4"
+    }
+   ]
+  },
+  "logo_mildseven": {
+   "size": [
+    2048,
+    512
+   ],
+   "patches": [
+    {
+     "what": "logo_mildseven",
+     "rect": [
+      0,
+      0,
+      2048,
+      512
+     ],
+     "bg": "#ffffff",
+     "label": "TRACK DAY",
+     "fg": "#161616"
+    }
+   ]
+  },
+  "logo_million_card": {
+   "size": [
+    1024,
+    512
+   ],
+   "patches": [
+    {
+     "what": "logo_million_card",
+     "rect": [
+      0,
+      0,
+      1024,
+      512
+     ],
+     "bg": "#080708",
+     "label": "GHOST TYRES",
+     "fg": "#f4f4f4"
+    }
+   ]
+  },
+  "logo_mobil1": {
+   "size": [
+    1024,
+    256
+   ],
+   "patches": [
+    {
+     "what": "logo_mobil1",
+     "rect": [
+      0,
+      0,
+      1024,
+      256
+     ],
+     "bg": "#ffffff",
+     "label": "FULL THROTTLE",
+     "fg": "#161616"
+    }
+   ]
+  },
+  "logo_mumm": {
+   "size": [
+    1024,
+    512
+   ],
+   "patches": [
+    {
+     "what": "logo_mumm",
+     "rect": [
+      0,
+      0,
+      1024,
+      512
+     ],
+     "bg": "#f7f7f7",
+     "label": "PITLANE FM",
+     "fg": "#161616"
+    }
+   ]
+  },
+  "logo_ngk": {
+   "size": [
+    1024,
+    256
+   ],
+   "patches": [
+    {
+     "what": "logo_ngk",
+     "rect": [
+      0,
+      0,
+      1024,
+      256
+     ],
+     "bg": "#d3151e",
+     "label": "GRIDCORSA",
+     "fg": "#f4f4f4"
+    }
+   ]
+  },
+  "logo_ngk3": {
+   "size": [
+    1024,
+    1024
+   ],
+   "patches": [
+    {
+     "what": "logo_ngk3",
+     "rect": [
+      0,
+      0,
+      1024,
+      1024
+     ],
+     "bg": "#e6e7e6",
+     "label": "APEX FUEL",
+     "fg": "#161616"
+    }
+   ]
+  },
+  "logo_nippo": {
+   "size": [
+    1024,
+    256
+   ],
+   "patches": [
+    {
+     "what": "logo_nippo",
+     "rect": [
+      0,
+      0,
+      1024,
+      256
+     ],
+     "bg": "#ffffff",
+     "label": "GRIP+",
+     "fg": "#161616"
+    }
+   ]
+  },
+  "logo_nissin": {
+   "size": [
+    1024,
+    256
+   ],
+   "patches": [
+    {
+     "what": "logo_nissin",
+     "rect": [
+      0,
+      0,
+      1024,
+      256
+     ],
+     "bg": "#ffffff",
+     "label": "RACE LAB",
+     "fg": "#161616"
+    }
+   ]
+  },
+  "logo_orange": {
+   "size": [
+    1024,
+    256
+   ],
+   "patches": [
+    {
+     "what": "logo_orange",
+     "rect": [
+      0,
+      0,
+      1024,
+      256
+     ],
+     "bg": "#000100",
+     "label": "PITBOX",
+     "fg": "#f4f4f4"
+    }
+   ]
+  },
+  "logo_orange2": {
+   "size": [
+    1024,
+    256
+   ],
+   "patches": [
+    {
+     "what": "logo_orange2",
+     "rect": [
+      0,
+      0,
+      1024,
+      256
+     ],
+     "bg": "#000000",
+     "label": "TRACK DAY",
+     "fg": "#f4f4f4"
+    }
+   ]
+  },
+  "logo_orange3": {
+   "size": [
+    2048,
+    256
+   ],
+   "patches": [
+    {
+     "what": "logo_orange3",
+     "rect": [
+      0,
+      0,
+      2048,
+      256
+     ],
+     "bg": "#000100",
+     "label": "GHOST TYRES",
+     "fg": "#f4f4f4"
+    }
+   ]
+  },
+  "logo_orange_grass": {
+   "size": [
+    1024,
+    1024
+   ],
+   "patches": [
+    {
+     "what": "logo_orange_grass",
+     "rect": [
+      0,
+      0,
+      1024,
+      1024
+     ],
+     "bg": "#ff6d37",
+     "label": "FULL THROTTLE",
+     "fg": "#161616"
+    }
+   ]
+  },
+  "logo_pioneer": {
+   "size": [
+    1024,
+    256
+   ],
+   "patches": [
+    {
+     "what": "logo_pioneer",
+     "rect": [
+      0,
+      0,
+      1024,
+      256
+     ],
+     "bg": "#a51419",
+     "label": "PITLANE FM",
+     "fg": "#f4f4f4"
+    }
+   ]
+  },
+  "logo_potenza": {
+   "size": [
+    1024,
+    256
+   ],
+   "patches": [
+    {
+     "what": "logo_potenza",
+     "rect": [
+      0,
+      0,
+      1024,
+      256
+     ],
+     "bg": "#ffffff",
+     "label": "GRIDCORSA",
+     "fg": "#161616"
+    }
+   ]
+  },
+  "logo_ps2": {
+   "size": [
+    1024,
+    256
+   ],
+   "patches": [
+    {
+     "what": "logo_ps2",
+     "rect": [
+      0,
+      0,
+      1024,
+      256
+     ],
+     "bg": "#161519",
+     "label": "APEX FUEL",
+     "fg": "#f4f4f4"
+    }
+   ]
+  },
+  "logo_ptz_v": {
+   "size": [
+    512,
+    1024
+   ],
+   "patches": [
+    {
+     "what": "logo_ptz_v",
+     "rect": [
+      0,
+      0,
+      512,
+      1024
+     ],
+     "bg": "#000000",
+     "label": "GRIP+",
+     "fg": "#f4f4f4"
+    }
+   ]
+  },
+  "logo_shell": {
+   "size": [
+    1024,
+    1024
+   ],
+   "patches": [
+    {
+     "what": "logo_shell",
+     "rect": [
+      0,
+      0,
+      1024,
+      1024
+     ],
+     "bg": "#e1e3e3",
+     "label": "RACE LAB",
+     "fg": "#161616"
+    }
+   ]
+  },
+  "logo_ssr": {
+   "size": [
+    1024,
+    512
+   ],
+   "patches": [
+    {
+     "what": "logo_ssr",
+     "rect": [
+      0,
+      0,
+      1024,
+      512
+     ],
+     "bg": "#ffffff",
+     "label": "PITBOX",
+     "fg": "#161616"
+    }
+   ]
+  },
+  "logo_tagh": {
+   "size": [
+    1024,
+    256
+   ],
+   "patches": [
+    {
+     "what": "logo_tagh",
+     "rect": [
+      0,
+      0,
+      1024,
+      256
+     ],
+     "bg": "#000000",
+     "label": "TRACK DAY",
+     "fg": "#f4f4f4"
+    }
+   ]
+  },
+  "logo_toenec": {
+   "size": [
+    1024,
+    256
+   ],
+   "patches": [
+    {
+     "what": "logo_toenec",
+     "rect": [
+      0,
+      0,
+      1024,
+      256
+     ],
+     "bg": "#2e6094",
+     "label": "GHOST TYRES",
+     "fg": "#f4f4f4"
+    }
+   ]
+  },
+  "logo_yachiyo": {
+   "size": [
+    1024,
+    256
+   ],
+   "patches": [
+    {
+     "what": "logo_yachiyo",
+     "rect": [
+      0,
+      0,
+      1024,
+      256
+     ],
+     "bg": "#ef4a3f",
+     "label": "FULL THROTTLE",
+     "fg": "#f4f4f4"
+    }
+   ]
+  },
+  "logoalpine": {
+   "size": [
+    512,
+    128
+   ],
+   "patches": [
+    {
+     "what": "logoalpine",
+     "rect": [
+      0,
+      0,
+      512,
+      128
+     ],
+     "bg": "#37518e",
+     "label": "PITLANE FM",
+     "fg": "#f4f4f4"
+    }
+   ]
+  },
+  "logobrdg_2": {
+   "size": [
+    1024,
+    256
+   ],
+   "patches": [
+    {
+     "what": "logobrdg_2",
+     "rect": [
+      0,
+      0,
+      1024,
+      256
+     ],
+     "bg": "#ffffff",
+     "label": "GRIDCORSA",
+     "fg": "#161616"
+    }
+   ]
+  },
+  "logocanon2": {
+   "size": [
+    2048,
+    256
+   ],
+   "patches": [
+    {
+     "what": "logocanon2",
+     "rect": [
+      0,
+      0,
+      2048,
+      256
+     ],
+     "bg": "#b50710",
+     "label": "APEX FUEL",
+     "fg": "#f4f4f4"
+    }
+   ]
+  },
+  "logofost": {
+   "size": [
+    1024,
+    256
+   ],
+   "patches": [
+    {
+     "what": "logofost",
+     "rect": [
+      0,
+      0,
+      1024,
+      256
+     ],
+     "bg": "#081c63",
+     "label": "GRIP+",
+     "fg": "#f4f4f4"
+    }
+   ]
+  },
+  "logofuji_03": {
+   "size": [
+    2048,
+    256
+   ],
+   "patches": [
+    {
+     "what": "logofuji_03",
+     "rect": [
+      0,
+      0,
+      2048,
+      256
+     ],
+     "bg": "#c50c13",
+     "label": "RACE LAB",
+     "fg": "#f4f4f4"
+    }
+   ]
+  },
+  "logomarl3": {
+   "size": [
+    2048,
+    256
+   ],
+   "patches": [
+    {
+     "what": "logomarl3",
+     "rect": [
+      0,
+      0,
+      2048,
+      256
+     ],
+     "bg": "#ffffff",
+     "label": "PITBOX",
+     "fg": "#161616"
+    }
+   ]
+  },
+  "logos_t2": {
+   "size": [
+    1024,
+    512
+   ],
+   "patches": [
+    {
+     "what": "logos_t2",
+     "rect": [
+      0,
+      0,
+      1024,
+      512
+     ],
+     "bg": "#fffeff",
+     "label": "TRACK DAY",
+     "fg": "#161616"
+    }
+   ]
+  },
+  "logos_t3": {
+   "size": [
+    1024,
+    512
+   ],
+   "patches": [
+    {
+     "what": "logos_t3",
+     "rect": [
+      0,
+      0,
+      1024,
+      512
+     ],
+     "bg": "#265581",
+     "label": "GHOST TYRES",
+     "fg": "#f4f4f4"
+    }
+   ]
+  },
+  "logoshel": {
+   "size": [
+    1024,
+    256
+   ],
+   "patches": [
+    {
+     "what": "logoshel",
+     "rect": [
+      0,
+      0,
+      1024,
+      256
+     ],
+     "bg": "#ffffff",
+     "label": "FULL THROTTLE",
+     "fg": "#161616"
+    }
+   ]
+  },
+  "logosiem": {
+   "size": [
+    1024,
+    256
+   ],
+   "patches": [
+    {
+     "what": "logosiem",
+     "rect": [
+      0,
+      0,
+      1024,
+      256
+     ],
+     "bg": "#00a3b5",
+     "label": "PITLANE FM",
+     "fg": "#f4f4f4"
+    }
+   ]
+  },
+  "pit_logo_rear": {
+   "size": [
+    64,
+    128
+   ],
+   "patches": [
+    {
+     "what": "pit_logo_rear",
+     "rect": [
+      0,
+      0,
+      64,
+      128
+     ],
+     "bg": "#eff8ef",
+     "label": "GRIDCORSA",
+     "fg": "#161616"
+    }
+   ]
+  },
+  "podium01": {
+   "size": [
+    1024,
+    512
+   ],
+   "patches": [
+    {
+     "what": "podium01",
+     "rect": [
+      0,
+      0,
+      1024,
+      512
+     ],
+     "bg": "#161516",
+     "label": "APEX FUEL",
+     "fg": "#f4f4f4"
+    }
+   ]
+  },
+  "podium03_2001": {
+   "size": [
+    2048,
+    256
+   ],
+   "patches": [
+    {
+     "what": "podium03_2001",
+     "rect": [
+      0,
+      0,
+      2048,
+      256
+     ],
+     "bg": "#161516",
+     "label": "GRIP+",
+     "fg": "#f4f4f4"
+    }
+   ]
+  },
+  "videoz": {
+   "size": [
+    512,
+    512
+   ],
+   "patches": [
+    {
+     "what": "videoz",
+     "rect": [
+      0,
+      0,
+      512,
+      512
+     ],
+     "bg": "#4f553d"
+    }
+   ]
+  },
+  "zhuanpan08": {
+   "size": [
+    1024,
+    1024
+   ],
+   "patches": [
+    {
+     "what": "BMW on the big wheel's hub, and its slogan",
+     "rect": [
+      0,
+      0,
+      1024,
+      1024
+     ],
+     "bg": "#f4f4f4",
+     "label": "GRIDCORSA",
+     "fg": "#1c5fa8"
+    }
+   ]
+  },
+  "003": {
+   "size": [
+    512,
+    128
+   ],
+   "patches": [
+    {
+     "what": "Bridgestone",
+     "rect": [
+      0,
+      0,
+      512,
+      128
+     ],
+     "bg": "#e1e3e1",
+     "label": "GHOST TYRES",
+     "fg": "#161616"
+    }
+   ]
+  },
+  "033": {
+   "size": [
+    512,
+    512
+   ],
+   "patches": [
+    {
+     "what": "Namco",
+     "rect": [
+      0,
+      0,
+      512,
+      512
+     ],
+     "bg": "#d1d1d1",
+     "label": "RACE LAB",
+     "fg": "#b01e23"
+    }
+   ]
+  },
+  "146": {
+   "size": [
+    512,
+    256
+   ],
+   "patches": [
+    {
+     "what": "DyDo",
+     "rect": [
+      0,
+      0,
+      512,
+      256
+     ],
+     "bg": "#e9e8e6",
+     "label": "APEX FUEL",
+     "fg": "#b01e23"
+    }
+   ]
+  },
+  "306": {
+   "size": [
+    1024,
+    1024
+   ],
+   "patches": [
+    {
+     "what": "Panasonic",
+     "rect": [
+      0,
+      0,
+      1024,
+      205
+     ],
+     "bg": "#005d9c",
+     "label": "PITLANE FM",
+     "fg": "#f4f4f4"
+    },
+    {
+     "what": "Panasonic",
+     "rect": [
+      0,
+      471,
+      1024,
+      717
+     ],
+     "bg": "#005d9c",
+     "label": "PITLANE FM",
+     "fg": "#f4f4f4"
+    }
+   ]
+  },
+  "308": {
+   "size": [
+    64,
+    64
+   ],
+   "patches": [
+    {
+     "what": "Bridgestone's B",
+     "rect": [
+      13,
+      19,
+      51,
+      52
+     ],
+     "bg": "#cecece",
+     "label": "GT",
+     "fg": "#b01e23"
+    }
+   ]
+  },
+  "354": {
+   "size": [
+    128,
+    64
+   ],
+   "patches": [
+    {
+     "what": "Canon",
+     "rect": [
+      0,
+      40,
+      128,
+      64
+     ],
+     "bg": "#bdb6b2",
+     "label": "GRIP+",
+     "fg": "#b01e23"
+    }
+   ]
+  },
+  "399": {
+   "size": [
+    64,
+    64
+   ],
+   "patches": [
+    {
+     "what": "a fan's banner naming a real driver",
+     "rect": [
+      0,
+      0,
+      64,
+      64
+     ],
+     "bg": "#4d61a5"
+    }
+   ]
+  },
+  "400": {
+   "size": [
+    128,
+    128
+   ],
+   "patches": [
+    {
+     "what": "Ferrari flag",
+     "rect": [
+      0,
+      0,
+      128,
+      128
+     ],
+     "bg": "#e63d3f"
+    }
+   ]
+  },
+  "401": {
+   "size": [
+    64,
+    128
+   ],
+   "patches": [
+    {
+     "what": "Ferrari flag",
+     "rect": [
+      0,
+      0,
+      64,
+      128
+     ],
+     "bg": "#b8b252"
+    }
+   ]
+  },
+  "podium02": {
+   "size": [
+    256,
+    256
+   ],
+   "patches": [
+    {
+     "what": "Fuji TV",
+     "rect": [
+      0,
+      0,
+      256,
+      256
+     ],
+     "bg": "#990000",
+     "label": "GRIDCORSA",
+     "fg": "#f4f4f4"
+    }
+   ]
+  }
+ },
+ "albert_park/map_scenery.glb": {
+  "Monitor-1": {
+   "size": [
+    128,
+    85
+   ],
+   "patches": [
+    {
+     "what": "F1 timing screen, real drivers",
+     "rect": [
+      0,
+      0,
+      128,
+      85
+     ],
+     "bg": "#212423"
+    }
+   ]
+  },
+  "Monitor-2": {
+   "size": [
+    128,
+    85
+   ],
+   "patches": [
+    {
+     "what": "F1 broadcast",
+     "rect": [
+      0,
+      0,
+      128,
+      85
+     ],
+     "bg": "#6a727e"
+    }
+   ]
+  },
+  "Muretto_rolex": {
+   "size": [
+    128,
+    64
+   ],
+   "patches": [
+    {
+     "what": "Rolex",
+     "rect": [
+      0,
+      0,
+      128,
+      55
+     ],
+     "bg": "#21452c",
+     "label": "PITBOX",
+     "fg": "#e6c34a"
+    }
+   ]
+  },
+  "PAT_Blocco_Fly": {
+   "size": [
+    128,
+    32
+   ],
+   "patches": [
+    {
+     "what": "Fly Emirates",
+     "rect": [
+      0,
+      10,
+      128,
+      32
+     ],
+     "bg": "#d61726",
+     "label": "APEX FUEL",
+     "fg": "#f4f4f4"
+    }
+   ]
+  },
+  "PAT_Fly-EM_ponte": {
+   "size": [
+    128,
+    16
+   ],
+   "patches": [
+    {
+     "what": "Fly Emirates",
+     "rect": [
+      0,
+      0,
+      128,
+      16
+     ],
+     "bg": "#d61726",
+     "label": "APEX FUEL",
+     "fg": "#f4f4f4"
+    }
+   ]
+  },
+  "PAT_Einak_basso": {
+   "size": [
+    128,
+    26
+   ],
+   "patches": [
+    {
+     "what": "Heineken",
+     "rect": [
+      0,
+      0,
+      128,
+      26
+     ],
+     "bg": "#195531",
+     "label": "TRACK DAY",
+     "fg": "#f4f4f4"
+    }
+   ]
+  },
+  "PAT_Indicatori_frenata": {
+   "size": [
+    128,
+    64
+   ],
+   "patches": [
+    {
+     "what": "F1 Experiences",
+     "rect": [
+      7,
+      0,
+      32,
+      64
+     ],
+     "bg": "#cbcbcb",
+     "label": "RACE LAB",
+     "fg": "#161616",
+     "rotate": -90
+    }
+   ]
+  },
+  "PAT_Indicatori_frenata_b": {
+   "size": [
+    128,
+    64
+   ],
+   "patches": [
+    {
+     "what": "Rolex",
+     "rect": [
+      7,
+      0,
+      32,
+      64
+     ],
+     "bg": "#196845",
+     "label": "PITBOX",
+     "fg": "#e6c34a",
+     "rotate": -90
+    }
+   ]
+  },
+  "PAT_Indicatori_frenata_c": {
+   "size": [
+    128,
+    64
+   ],
+   "patches": [
+    {
+     "what": "P Zero",
+     "rect": [
+      7,
+      0,
+      32,
+      64
+     ],
+     "bg": "#05080a",
+     "label": "GRIP+",
+     "fg": "#f4f4f4",
+     "rotate": -90
+    }
+   ]
+  },
+  "PAT_Indicatori_frenata_d": {
+   "size": [
+    128,
+    64
+   ],
+   "patches": [
+    {
+     "what": "Fly Emirates",
+     "rect": [
+      7,
+      0,
+      32,
+      64
+     ],
+     "bg": "#d91b26",
+     "label": "APEX FUEL",
+     "fg": "#f4f4f4",
+     "rotate": -90
+    }
+   ]
+  },
+  "PAT_Rolex_ponte": {
+   "size": [
+    128,
+    16
+   ],
+   "patches": [
+    {
+     "what": "Rolex",
+     "rect": [
+      0,
+      0,
+      128,
+      16
+     ],
+     "bg": "#08593d",
+     "label": "PITBOX",
+     "fg": "#e6c34a"
+    }
+   ]
+  },
+  "PAT_dhl_BOX": {
+   "size": [
+    128,
+    32
+   ],
+   "patches": [
+    {
+     "what": "DHL",
+     "rect": [
+      0,
+      0,
+      128,
+      32
+     ],
+     "bg": "#ffca00",
+     "label": "FULL THROTTLE",
+     "fg": "#161616"
+    }
+   ]
+  },
+  "PAT_melb_BIG": {
+   "size": [
+    128,
+    32
+   ],
+   "patches": [
+    {
+     "what": "the city's tourism mark",
+     "rect": [
+      0,
+      0,
+      128,
+      32
+     ],
+     "bg": "#192442",
+     "label": "MELBOURNE",
+     "fg": "#f4f4f4"
+    }
+   ]
+  },
+  "PAT_melb_pannel": {
+   "size": [
+    128,
+    16
+   ],
+   "patches": [
+    {
+     "what": "the city's tourism mark",
+     "rect": [
+      0,
+      0,
+      128,
+      16
+     ],
+     "bg": "#293563",
+     "label": "MELBOURNE",
+     "fg": "#f4f4f4"
+    }
+   ]
+  },
+  "PAT_melb_ponte": {
+   "size": [
+    128,
+    32
+   ],
+   "patches": [
+    {
+     "what": "the city's tourism mark",
+     "rect": [
+      0,
+      0,
+      128,
+      32
+     ],
+     "bg": "#151f3a",
+     "label": "MELBOURNE",
+     "fg": "#f4f4f4"
+    }
+   ]
+  },
+  "PAT_melb_start": {
+   "size": [
+    128,
+    8
+   ],
+   "patches": [
+    {
+     "what": "the tourism marks",
+     "rect": [
+      0,
+      0,
+      128,
+      8
+     ],
+     "bg": "#29aabd",
+     "label": "MELBOURNE",
+     "fg": "#f4f4f4"
+    }
+   ]
+  },
+  "PAT_pZero_alto": {
+   "size": [
+    128,
+    32
+   ],
+   "patches": [
+    {
+     "what": "P Zero",
+     "rect": [
+      0,
+      0,
+      128,
+      32
+     ],
+     "bg": "#0b0b0c",
+     "label": "GRIP+",
+     "fg": "#f4f4f4"
+    }
+   ]
+  },
+  "PAT_pirelli_alto": {
+   "size": [
+    128,
+    32
+   ],
+   "patches": [
+    {
+     "what": "Pirelli",
+     "rect": [
+      0,
+      0,
+      128,
+      32
+     ],
+     "bg": "#b5b610",
+     "label": "GHOST TYRES",
+     "fg": "#c41e1e"
+    }
+   ]
+  },
+  "PAT_pirelli_basso": {
+   "size": [
+    128,
+    32
+   ],
+   "patches": [
+    {
+     "what": "Pirelli",
+     "rect": [
+      0,
+      0,
+      128,
+      29
+     ],
+     "bg": "#b2b303",
+     "label": "GHOST TYRES",
+     "fg": "#c41e1e"
+    }
+   ]
+  },
+  "PAT_pirelli_ponte": {
+   "size": [
+    128,
+    32
+   ],
+   "patches": [
+    {
+     "what": "Pirelli",
+     "rect": [
+      0,
+      0,
+      128,
+      32
+     ],
+     "bg": "#c5ce00",
+     "label": "GHOST TYRES",
+     "fg": "#c41e1e"
+    }
+   ]
+  },
+  "PAT_rolex_S": {
+   "size": [
+    128,
+    64
+   ],
+   "patches": [
+    {
+     "what": "Rolex",
+     "rect": [
+      0,
+      0,
+      128,
+      64
+     ],
+     "bg": "#103929",
+     "label": "PITBOX",
+     "fg": "#e6c34a"
+    }
+   ]
+  },
+  "PAT_schermo_start": {
+   "size": [
+    128,
+    64
+   ],
+   "patches": [
+    {
+     "what": "Rolex",
+     "rect": [
+      0,
+      13,
+      128,
+      64
+     ],
+     "bg": "#103929",
+     "label": "GRIDCORSA",
+     "fg": "#f4f4f4"
+    }
+   ]
+  },
+  "PODIO_metals_melb": {
+   "size": [
+    128,
+    64
+   ],
+   "patches": [
+    {
+     "what": "F1 podium backdrop",
+     "rect": [
+      0,
+      0,
+      73,
+      48
+     ],
+     "bg": "#2e6647",
+     "label": "GRIDCORSA",
+     "fg": "#f4f4f4"
+    },
+    {
+     "what": "the 2018 race's title",
+     "rect": [
+      0,
+      49,
+      128,
+      56
+     ],
+     "bg": "#212021"
+    }
+   ]
+  },
+  "lg_board_a": {
+   "size": [
+    128,
+    32
+   ],
+   "patches": [
+    {
+     "what": "Rolex, F1",
+     "rect": [
+      0,
+      0,
+      128,
+      32
+     ],
+     "bg": "#191819",
+     "label": "GRIDCORSA",
+     "fg": "#f4f4f4"
+    }
+   ]
+  },
+  "mel_details_d_01_d": {
+   "size": [
+    32,
+    128
+   ],
+   "patches": [
+    {
+     "what": "UBS",
+     "rect": [
+      0,
+      8,
+      32,
+      118
+     ],
+     "bg": "#cececf",
+     "label": "RACE LAB",
+     "fg": "#161616",
+     "rotate": -90
+    }
+   ]
+  },
+  "mel_pit_flags_01_d": {
+   "size": [
+    128,
+    128
+   ],
+   "patches": [
+    {
+     "what": "the city's tourism mark",
+     "rect": [
+      0,
+      0,
+      128,
+      63
+     ],
+     "bg": "#9c9d9c",
+     "label": "MELBOURNE",
+     "fg": "#161616"
+    },
+    {
+     "what": "F1 and FIA",
+     "rect": [
+      0,
+      64,
+      128,
+      128
+     ],
+     "bg": "#9c9a9c",
+     "label": "GRIDCORSA",
+     "fg": "#161616"
+    }
+   ]
+  },
+  "rolex_board_a": {
+   "size": [
+    128,
+    32
+   ],
+   "patches": [
+    {
+     "what": "Rolex",
+     "rect": [
+      0,
+      0,
+      128,
+      32
+     ],
+     "bg": "#085d3a",
+     "label": "PITBOX",
+     "fg": "#e6c34a"
+    }
+   ]
+  },
+  "rolex_clock_australian": {
+   "size": [
+    128,
+    128
+   ],
+   "patches": [
+    {
+     "what": "Rolex, the race's title",
+     "rect": [
+      0,
+      0,
+      128,
+      59
+     ],
+     "bg": "#21553a",
+     "label": "PITBOX",
+     "fg": "#e6c34a"
+    }
+   ]
+  },
+  "pit_perch_caterham_a_01_d": {
+   "size": [
+    64,
+    128
+   ],
+   "patches": [
+    {
+     "what": "an F1 team's pit perch",
+     "rect": [
+      0,
+      0,
+      64,
+      128
+     ],
+     "bg": "#ffffff"
+    }
+   ]
+  },
+  "pit_perch_ferrari_a_01_d": {
+   "size": [
+    64,
+    128
+   ],
+   "patches": [
+    {
+     "what": "an F1 team's pit perch",
+     "rect": [
+      0,
+      0,
+      64,
+      128
+     ],
+     "bg": "#9c1b1c"
+    }
+   ]
+  },
+  "pit_perch_force_india_a_01_d": {
+   "size": [
+    64,
+    128
+   ],
+   "patches": [
+    {
+     "what": "an F1 team's pit perch",
+     "rect": [
+      0,
+      0,
+      64,
+      128
+     ],
+     "bg": "#ffffff"
+    }
+   ]
+  },
+  "pit_perch_lotus_a_01_d": {
+   "size": [
+    64,
+    128
+   ],
+   "patches": [
+    {
+     "what": "an F1 team's pit perch",
+     "rect": [
+      0,
+      0,
+      64,
+      128
+     ],
+     "bg": "#000000"
+    }
+   ]
+  },
+  "pit_perch_marussia_a_01_d": {
+   "size": [
+    64,
+    128
+   ],
+   "patches": [
+    {
+     "what": "an F1 team's pit perch",
+     "rect": [
+      0,
+      0,
+      64,
+      128
+     ],
+     "bg": "#ffdf00"
+    }
+   ]
+  },
+  "pit_perch_mclaren_a_01_d": {
+   "size": [
+    64,
+    128
+   ],
+   "patches": [
+    {
+     "what": "an F1 team's pit perch",
+     "rect": [
+      0,
+      0,
+      64,
+      128
+     ],
+     "bg": "#ececec"
+    }
+   ]
+  },
+  "pit_perch_mercedes_a_01_d": {
+   "size": [
+    64,
+    128
+   ],
+   "patches": [
+    {
+     "what": "an F1 team's pit perch",
+     "rect": [
+      0,
+      0,
+      64,
+      128
+     ],
+     "bg": "#949599"
+    }
+   ]
+  },
+  "pit_perch_red_bull_a_01_d": {
+   "size": [
+    64,
+    128
+   ],
+   "patches": [
+    {
+     "what": "an F1 team's pit perch",
+     "rect": [
+      0,
+      0,
+      64,
+      128
+     ],
+     "bg": "#161c47"
+    }
+   ]
+  },
+  "pit_perch_sauber_a_01_d": {
+   "size": [
+    64,
+    128
+   ],
+   "patches": [
+    {
+     "what": "an F1 team's pit perch",
+     "rect": [
+      0,
+      0,
+      64,
+      128
+     ],
+     "bg": "#ffffff"
+    }
+   ]
+  },
+  "pit_perch_toro_rosso_a_01_d": {
+   "size": [
+    64,
+    128
+   ],
+   "patches": [
+    {
+     "what": "an F1 team's pit perch",
+     "rect": [
+      0,
+      0,
+      64,
+      128
+     ],
+     "bg": "#001e47"
+    }
+   ]
+  },
+  "pit_perch_williams_a_01_d": {
+   "size": [
+    64,
+    128
+   ],
+   "patches": [
+    {
+     "what": "an F1 team's pit perch",
+     "rect": [
+      0,
+      0,
+      64,
+      128
+     ],
+     "bg": "#ffffff"
+    }
+   ]
+  }
+ },
+ "albert_park/map_track.glb": {
+  "Muretto_rolex": {
+   "size": [
+    128,
+    64
+   ],
+   "patches": [
+    {
+     "what": "Rolex",
+     "rect": [
+      0,
+      0,
+      128,
+      55
+     ],
+     "bg": "#21452c",
+     "label": "PITBOX",
+     "fg": "#e6c34a"
+    }
+   ]
+  },
+  "PAT_pirelli_basso": {
+   "size": [
+    128,
+    32
+   ],
+   "patches": [
+    {
+     "what": "Pirelli",
+     "rect": [
+      0,
+      0,
+      128,
+      29
+     ],
+     "bg": "#b2b303",
+     "label": "GHOST TYRES",
+     "fg": "#c41e1e"
+    }
+   ]
+  },
+  "Muro_rete_verde_rolex": {
+   "size": [
+    128,
+    64
+   ],
+   "patches": [
+    {
+     "what": "Rolex",
+     "rect": [
+      0,
+      16,
+      128,
+      55
+     ],
+     "bg": "#244932",
+     "label": "PITBOX",
+     "fg": "#e6c34a"
+    }
+   ]
+  },
+  "Muro_rete_Pirelli": {
+   "size": [
+    128,
+    64
+   ],
+   "patches": [
+    {
+     "what": "Pirelli",
+     "rect": [
+      0,
+      18,
+      128,
+      58
+     ],
+     "bg": "#b9bc00",
+     "label": "GHOST TYRES",
+     "fg": "#c41e1e"
+    }
+   ]
+  },
+  "PAT_Einek_erba": {
+   "size": [
+    128,
+    51
+   ],
+   "patches": [
+    {
+     "what": "Heineken on the grass",
+     "rect": [
+      0,
+      0,
+      128,
+      51
+     ],
+     "bg": "#264834",
+     "label": "TRACK DAY",
+     "fg": "#f4f4f4"
+    }
+   ]
+  },
+  "PAT_neverD_muro": {
+   "size": [
+    128,
+    16
+   ],
+   "patches": [
+    {
+     "what": "Heineken's campaign",
+     "rect": [
+      0,
+      0,
+      128,
+      13
+     ],
+     "bg": "#21432b",
+     "label": "TRACK DAY",
+     "fg": "#f4f4f4"
+    }
+   ]
+  },
+  "PAT_triscia_pitlane": {
+   "size": [
+    128,
+    12
+   ],
+   "patches": [
+    {
+     "what": "the city's tourism mark",
+     "rect": [
+      0,
+      0,
+      128,
+      12
+     ],
+     "bg": "#343a7d",
+     "label": "MELBOURNE",
+     "fg": "#f4f4f4"
+    }
+   ]
+  },
+  "PAT_muretti_18": {
+   "size": [
+    128,
+    64
+   ],
+   "patches": [
+    {
+     "what": "the city's tourism mark",
+     "rect": [
+      0,
+      0,
+      128,
+      15
+     ],
+     "bg": "#1c2945",
+     "label": "MELBOURNE",
+     "fg": "#f4f4f4"
+    },
+    {
+     "what": "Fly Emirates",
+     "rect": [
+      0,
+      17,
+      128,
+      31
+     ],
+     "bg": "#b41a26",
+     "label": "APEX FUEL",
+     "fg": "#f4f4f4"
+    },
+    {
+     "what": "Rolex",
+     "rect": [
+      0,
+      33,
+      128,
+      47
+     ],
+     "bg": "#1d3f2d",
+     "label": "PITBOX",
+     "fg": "#e6c34a"
+    }
+   ]
+  },
+  "PAT_rolex_prato": {
+   "size": [
+    128,
+    128
+   ],
+   "patches": [
+    {
+     "what": "Rolex on the grass",
+     "rect": [
+      0,
+      0,
+      128,
+      128
+     ],
+     "bg": "#1e3e2e",
+     "label": "PITBOX",
+     "fg": "#e6c34a"
+    }
+   ]
+  },
+  "PAT_rolex_prato_2": {
+   "size": [
+    128,
+    128
+   ],
+   "patches": [
+    {
+     "what": "Rolex on the grass",
+     "rect": [
+      0,
+      0,
+      128,
+      128
+     ],
+     "bg": "#1e3e2e",
+     "label": "PITBOX",
+     "fg": "#e6c34a"
+    }
+   ]
+  }
+ },
+ "interlagos/map_scenery.glb": {
+  "reiza_logo": {
+   "size": [
+    512,
+    256
+   ],
+   "patches": [
+    {
+     "what": "Reiza Studios",
+     "rect": [
+      0,
+      0,
+      512,
+      256
+     ],
+     "bg": "#dedfdd",
+     "label": "GRIDCORSA",
+     "fg": "#161616"
+    }
+   ]
+  },
+  "Pelotas": {
+   "size": [
+    512,
+    384
+   ],
+   "patches": [
+    {
+     "what": "a football club's crest",
+     "rect": [
+      169,
+      58,
+      328,
+      326
+     ],
+     "bg": "#131319"
+    }
+   ]
+  },
+  "suport_df": {
+   "size": [
+    256,
+    512
+   ],
+   "patches": [
+    {
+     "what": "the model's credits, real names",
+     "rect": [
+      0,
+      0,
+      256,
+      512
+     ],
+     "bg": "#3a3b3a"
+    }
+   ]
+  },
+  "structures": {
+   "size": [
+    512,
+    512
+   ],
+   "patches": [
+    {
+     "what": "another circuit's name",
+     "rect": [
+      256,
+      0,
+      512,
+      38
+     ],
+     "clear": true
+    }
+   ]
+  }
+ },
+ "suzuka/map_track.glb": {
+  "003": {
+   "size": [
+    512,
+    128
+   ],
+   "patches": [
+    {
+     "what": "Bridgestone",
+     "rect": [
+      0,
+      0,
+      512,
+      128
+     ],
+     "bg": "#e1e3e1",
+     "label": "GHOST TYRES",
+     "fg": "#161616"
+    }
+   ]
+  },
+  "cwal02": {
+   "size": [
+    4096,
+    512
+   ],
+   "patches": [
+    {
+     "what": "Siemens",
+     "rect": [
+      819,
+      0,
+      2253,
+      512
+     ],
+     "bg": "#ffffff"
+    }
+   ]
+  },
+  "cwal03_1": {
+   "size": [
+    4096,
+    256
+   ],
+   "patches": [
+    {
+     "what": "Fuji TV, Honda, Bridgestone",
+     "rect": [
+      0,
+      0,
+      4096,
+      256
+     ],
+     "bg": "#8c1b3a",
+     "label": "TRACK DAY",
+     "fg": "#f4f4f4"
     }
    ]
   }

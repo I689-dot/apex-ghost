@@ -1,0 +1,812 @@
+{
+ "_doc": "Autodromo Enzo e Dino Ferrari, Imola: the Godot app's build from the user's model (RESOURCES/CIRCUIT-MODELS). prep: tools/asset-pipeline/circuit/prep.py; analysis: track_analysis.py; godot: the collision, render and track file.",
+ "id": "imola",
+ "name": "Autodromo Enzo e Dino Ferrari",
+ "source": "source/rj_imola_2024.glb",
+ "prep": {
+  "code": "im",
+  "rename": {
+   "asphalt.001": "asph_im_road",
+   "asphalt_dark.001": "asph_im_dark",
+   "asph_old.001": "asph_im_old",
+   "pit_conc.001": "asph_im_pit",
+   "whiteconc.001": "pavement_im_conc",
+   "groove.001": "asph_im_g1",
+   "marbles.001": "asph_im_g2",
+   "tyres_add2.001": "asph_im_g3",
+   "white_line.001": "lines_im",
+   "redline.001": "lines_im_red",
+   "starts.001": "lines_im_grid",
+   "curbs.001": "curb_im",
+   "curb_green.001": "curb_im_green",
+   "grass.001": "grass_im",
+   "green.001": "grass_im_green",
+   "brd.001": "grass_im_border",
+   "sand.001": "sand_im",
+   "sand_brd.001": "sand_im_border",
+   "top_ext.001": "top2_im",
+   "imola_a.001": "top2_im_a",
+   "imola_b.001": "top2_im_b",
+   "imola_c.001": "top2_im_c",
+   "imola_d.001": "top2_im_d",
+   "trees_new2.001": "trees_im",
+   "trees_new2.003": "trees_im_2",
+   "it_pines.001": "trees_im_pines",
+   "soveny.001": "trees_im_ivy",
+   "walls.001": "wall_im",
+   "tyrewall.001": "wall_im_tyres",
+   "grail.002": "grail_im",
+   "galvanized.001": "grail_im_galv",
+   "fences.001": "fence_im",
+   "barbed.001": "fence_im_barbed",
+   "box_fence.001": "fence_im_box"
+  },
+  "hide": [
+   "WorldGridMaterial.001"
+  ],
+  "splitFlat": [
+   {
+    "material": "wall_im",
+    "into": "pavement_im_wallflat",
+    "minUp": 0.3,
+    "glbOnly": true
+   },
+   {
+    "material": "grail_im_galv",
+    "into": "pavement_im_galvflat",
+    "minUp": 0.3,
+    "glbOnly": true
+   }
+  ],
+  "_splitFlat": "As at Monza: the faces of the wall materials that face up are ground (the run-off's concrete, the galvanized plates on the ground): pavement in the game's collision and render, walls for the trace."
+ },
+ "analysis": {
+  "unit": 2.0,
+  "scaleRange": [
+   0.98,
+   1.02
+  ],
+  "materials": {},
+  "traceDilate": 0,
+  "boundaryMaxAboveRoad": 1.5,
+  "widthDespike": 1.0,
+  "layouts": [],
+  "id": "imola",
+  "name": "Autodromo Enzo e Dino Ferrari",
+  "officialLengthM": 4850.29191711377,
+  "surfaceRules": [
+   [
+    "^lines",
+    "asphalt"
+   ],
+   [
+    "^curb",
+    "curb"
+   ],
+   [
+    "^(asph|pavement)",
+    "asphalt"
+   ],
+   [
+    "^top2",
+    "grass"
+   ],
+   [
+    "^(grass|astroturf)",
+    "grass"
+   ],
+   [
+    "^gravel",
+    "gravel"
+   ],
+   [
+    "^sand",
+    "sand"
+   ],
+   [
+    "^(wall_|grail|fence)",
+    "wall"
+   ]
+  ],
+  "road": [
+   "asph_im_road",
+   "asph_im_dark",
+   "asph_im_g1",
+   "asph_im_g2",
+   "asph_im_g3"
+  ],
+  "traceRoad": [
+   "asph_im_road"
+  ],
+  "edgeLines": "lines_im",
+  "curbs": [
+   "curb_im",
+   "curb_im_green"
+  ],
+  "markings": {
+   "mode": "boxes",
+   "finishAt": {
+    "at": [
+     76.0,
+     -398.0
+    ],
+    "dir": [
+     -0.9996,
+     -0.0265
+    ],
+    "len": 14
+   },
+   "raceTowards": [
+    20.0,
+    -401.0
+   ],
+   "gridBehindFinish": true,
+   "gridSynth": {
+    "behindM": 12,
+    "stepM": 8,
+    "latM": 2.8,
+    "poleSide": 1
+   }
+  },
+  "_markings": "The model's painted grid (lines_im_grid: two columns alternating at z -390 / -384, 16 m a column, the front slot at x 86) runs along the pit straight; the lap runs -x towards Tamburello; the finish line just ahead of the front slot.",
+  "_length": "The traced centreline's raw length: the model is in true metres (OpenStreetMap's fit: scale 1.0004, 1.4 m mean off its ways), so the scale is 1 (4,909 m, the official lap, is measured on another line).",
+  "_traceRoad": "asph_im_old (the old asphalt pieces, among them the Variante Bassa detour's dead end) is out of the trace and the road: the trace turned into it and lost the road.",
+  "traceExclude": [
+   [
+    [
+     305.8,
+     -380.0
+    ],
+    [
+     303.7,
+     -377.9
+    ],
+    [
+     301.7,
+     -375.9
+    ],
+    [
+     301.3,
+     -373.7
+    ],
+    [
+     301.3,
+     -371.6
+    ],
+    [
+     301.4,
+     -369.6
+    ],
+    [
+     301.4,
+     -368.4
+    ],
+    [
+     301.3,
+     -366.6
+    ],
+    [
+     301.8,
+     -367.5
+    ],
+    [
+     302.1,
+     -367.7
+    ],
+    [
+     301.7,
+     -367.8
+    ],
+    [
+     300.2,
+     -368.1
+    ],
+    [
+     298.0,
+     -368.5
+    ],
+    [
+     295.8,
+     -368.9
+    ],
+    [
+     293.4,
+     -369.4
+    ],
+    [
+     291.1,
+     -369.9
+    ],
+    [
+     288.7,
+     -370.4
+    ],
+    [
+     286.4,
+     -370.9
+    ],
+    [
+     284.4,
+     -371.3
+    ],
+    [
+     282.4,
+     -371.7
+    ],
+    [
+     280.5,
+     -372.0
+    ],
+    [
+     278.5,
+     -372.4
+    ],
+    [
+     276.5,
+     -372.8
+    ],
+    [
+     274.6,
+     -373.2
+    ],
+    [
+     272.6,
+     -373.6
+    ],
+    [
+     270.6,
+     -374.0
+    ],
+    [
+     268.6,
+     -374.4
+    ],
+    [
+     266.7,
+     -374.8
+    ],
+    [
+     264.7,
+     -375.2
+    ],
+    [
+     262.7,
+     -375.6
+    ],
+    [
+     260.8,
+     -376.0
+    ],
+    [
+     258.8,
+     -376.4
+    ],
+    [
+     256.8,
+     -376.8
+    ],
+    [
+     254.9,
+     -377.2
+    ],
+    [
+     252.9,
+     -377.5
+    ],
+    [
+     250.9,
+     -377.9
+    ],
+    [
+     248.9,
+     -378.3
+    ],
+    [
+     247.0,
+     -378.7
+    ],
+    [
+     245.0,
+     -379.1
+    ],
+    [
+     243.0,
+     -379.5
+    ],
+    [
+     241.1,
+     -379.9
+    ],
+    [
+     239.1,
+     -380.3
+    ],
+    [
+     237.1,
+     -380.7
+    ],
+    [
+     235.1,
+     -380.7
+    ],
+    [
+     233.0,
+     -380.6
+    ],
+    [
+     231.0,
+     -380.6
+    ],
+    [
+     228.9,
+     -380.6
+    ],
+    [
+     226.9,
+     -380.5
+    ],
+    [
+     224.8,
+     -380.5
+    ],
+    [
+     222.7,
+     -380.4
+    ],
+    [
+     220.7,
+     -380.4
+    ],
+    [
+     218.6,
+     -380.4
+    ],
+    [
+     216.6,
+     -380.3
+    ],
+    [
+     214.7,
+     -370.9
+    ],
+    [
+     216.7,
+     -370.5
+    ],
+    [
+     218.6,
+     -370.1
+    ],
+    [
+     220.6,
+     -369.7
+    ],
+    [
+     222.6,
+     -369.3
+    ],
+    [
+     224.5,
+     -368.9
+    ],
+    [
+     226.5,
+     -368.5
+    ],
+    [
+     228.5,
+     -368.1
+    ],
+    [
+     230.4,
+     -367.7
+    ],
+    [
+     232.4,
+     -367.4
+    ],
+    [
+     234.4,
+     -367.0
+    ],
+    [
+     236.4,
+     -366.6
+    ],
+    [
+     238.3,
+     -366.2
+    ],
+    [
+     240.3,
+     -365.8
+    ],
+    [
+     242.3,
+     -365.4
+    ],
+    [
+     244.2,
+     -365.0
+    ],
+    [
+     246.2,
+     -364.6
+    ],
+    [
+     248.2,
+     -364.2
+    ],
+    [
+     250.1,
+     -363.8
+    ],
+    [
+     252.1,
+     -363.4
+    ],
+    [
+     254.1,
+     -363.0
+    ],
+    [
+     256.1,
+     -362.6
+    ],
+    [
+     258.0,
+     -362.2
+    ],
+    [
+     260.0,
+     -361.9
+    ],
+    [
+     262.0,
+     -361.5
+    ],
+    [
+     263.9,
+     -361.1
+    ],
+    [
+     265.9,
+     -360.7
+    ],
+    [
+     267.9,
+     -360.3
+    ],
+    [
+     269.8,
+     -359.9
+    ],
+    [
+     271.8,
+     -359.5
+    ],
+    [
+     273.8,
+     -359.1
+    ],
+    [
+     275.8,
+     -358.7
+    ],
+    [
+     277.7,
+     -358.3
+    ],
+    [
+     279.7,
+     -357.9
+    ],
+    [
+     281.7,
+     -357.5
+    ],
+    [
+     283.6,
+     -357.1
+    ],
+    [
+     285.9,
+     -356.7
+    ],
+    [
+     288.3,
+     -356.2
+    ],
+    [
+     290.6,
+     -355.7
+    ],
+    [
+     293.0,
+     -355.2
+    ],
+    [
+     295.4,
+     -354.7
+    ],
+    [
+     297.6,
+     -354.3
+    ],
+    [
+     300.5,
+     -353.8
+    ],
+    [
+     304.9,
+     -353.9
+    ],
+    [
+     310.0,
+     -356.1
+    ],
+    [
+     314.1,
+     -361.0
+    ],
+    [
+     315.4,
+     -366.8
+    ],
+    [
+     315.4,
+     -369.8
+    ],
+    [
+     315.3,
+     -371.8
+    ],
+    [
+     315.3,
+     -373.9
+    ],
+    [
+     315.3,
+     -375.9
+    ],
+    [
+     315.3,
+     -377.9
+    ],
+    [
+     315.3,
+     -380.0
+    ]
+   ]
+  ],
+  "_traceExclude": "The Variante Bassa detour (OpenStreetMap's Variante Bassa ways: the motorcycles' chicane; the cars' 2024 lap takes the straight beside it): the trace turned into it. The polygon stays 7 m off the straight's centre.",
+  "boundaryClear": [
+   [
+    [
+     299,
+     -393.5
+    ],
+    [
+     321,
+     -393.5
+    ],
+    [
+     321,
+     -378.3
+    ],
+    [
+     299,
+     -378.3
+    ]
+   ]
+  ],
+  "_boundaryClear": "The Variante Bassa detour's edge lines where they run across the straight (x 300-320): as boundaries they closed it, and the trace turned into the detour.",
+  "pitLane": {
+   "raw": [
+    [
+     724.46,
+     -486.33
+    ],
+    [
+     686.21,
+     -471.27
+    ],
+    [
+     669.04,
+     -465.89
+    ],
+    [
+     595.82,
+     -443.1
+    ],
+    [
+     579.17,
+     -437.15
+    ],
+    [
+     550.0,
+     -425.2
+    ],
+    [
+     533.42,
+     -418.84
+    ],
+    [
+     519.57,
+     -414.16
+    ],
+    [
+     499.05,
+     -409.35
+    ],
+    [
+     488.49,
+     -408.14
+    ],
+    [
+     476.78,
+     -407.59
+    ],
+    [
+     434.8,
+     -406.98
+    ],
+    [
+     172.5,
+     -403.15
+    ],
+    [
+     164.81,
+     -403.36
+    ],
+    [
+     157.1,
+     -404.11
+    ],
+    [
+     -13.28,
+     -434.93
+    ],
+    [
+     -18.34,
+     -435.14
+    ],
+    [
+     -23.32,
+     -435.01
+    ],
+    [
+     -26.86,
+     -434.9
+    ],
+    [
+     -31.06,
+     -434.93
+    ],
+    [
+     -36.41,
+     -435.01
+    ],
+    [
+     -46.24,
+     -435.32
+    ],
+    [
+     -59.92,
+     -435.75
+    ],
+    [
+     -73.5,
+     -436.29
+    ],
+    [
+     -93.05,
+     -436.44
+    ],
+    [
+     -112.61,
+     -437.12
+    ],
+    [
+     -123.61,
+     -437.2
+    ],
+    [
+     -134.06,
+     -436.88
+    ],
+    [
+     -150.02,
+     -434.99
+    ],
+    [
+     -170.76,
+     -432.33
+    ],
+    [
+     -184.78,
+     -430.5
+    ],
+    [
+     -199.98,
+     -428.22
+    ],
+    [
+     -227.29,
+     -423.75
+    ],
+    [
+     -287.35,
+     -413.29
+    ]
+   ],
+   "box": [
+    -322,
+    167
+   ],
+   "speedLimitKmh": 60
+  },
+  "_pitLane": "OpenStreetMap's Pit Lane way (196368195) on the model by the geofit (found on its own: no corridor beside the line). The garages (the model's garages material) run from x 398 to -91: 322 m before the line to 167 m after it."
+ },
+ "godot": {
+  "toGameFrame": {
+   "s": 1.0,
+   "R": [
+    [
+     1,
+     0,
+     0
+    ],
+    [
+     0,
+     1,
+     0
+    ],
+    [
+     0,
+     0,
+     1
+    ]
+   ],
+   "t": [
+    31.1883544921875,
+    13.501521370627664,
+    15.590377807617188
+   ]
+  },
+  "overlay": "^(asph_im_g|lines_im)",
+  "surfaceRules": [
+   [
+    "^(asph_im_g|lines_im)",
+    null
+   ],
+   [
+    "^(asph|pavement)",
+    "asphalt"
+   ],
+   [
+    "^curb",
+    "curb"
+   ],
+   [
+    "^(grass|top2)",
+    "grass"
+   ],
+   [
+    "^sand",
+    "gravel"
+   ],
+   [
+    "^(wall_|grail|fence)",
+    "wall"
+   ]
+  ],
+  "renderRe": {
+   "tree": "^(trees_im|treeline)",
+   "terrain": "^top2_im",
+   "track": "^(asph|curb|lines|grass|sand|grail|wall_|fence|pavement|top2)",
+   "alpha": "^(trees_|treeline|fence|lines|asph_im_g|scaffold|railing|grilles|Parasol|digiflag|Digiflag|windows|box_fence|glob_logos)"
+  }
+ },
+ "turns": 19
+}

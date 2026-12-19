@@ -16,9 +16,9 @@ signal changed(id: String)
 ## (APEX_PACKS_DIR: another folder, for tests)
 var DIR := OS.get_environment("APEX_PACKS_DIR") if OS.get_environment("APEX_PACKS_DIR") != "" else "user://packs/"
 ## Track layout id -> pack id (several layouts of a circuit share its pack).
-const PACK_OF := {"spa": "spa", "silverstone": "silverstone", "barcelona": "barcelona", "shanghai": "shanghai"}
+const PACK_OF := {"spa": "spa", "silverstone": "silverstone", "barcelona": "barcelona", "shanghai": "shanghai", "monza": "monza", "imola": "imola", "suzuka": "suzuka", "albert_park": "albert_park", "interlagos": "interlagos"}
 ## A file of each pack, to tell whether it is present (bundled in a development build or mounted) before any manifest.
-const PROBES := {"spa": "res://assets/maps/spa_g/map_track.glb", "silverstone": "res://assets/maps/silverstone/map_track.glb", "barcelona": "res://assets/maps/barcelona/map_track.glb", "shanghai": "res://assets/maps/shanghai/map_track.glb"}
+const PROBES := {"spa": "res://assets/maps/spa_g/map_track.glb", "silverstone": "res://assets/maps/silverstone/map_track.glb", "barcelona": "res://assets/maps/barcelona/map_track.glb", "shanghai": "res://assets/maps/shanghai/map_track.glb", "monza": "res://assets/maps/monza/map_track.glb", "imola": "res://assets/maps/imola/map_track.glb", "suzuka": "res://assets/maps/suzuka/map_track.glb", "albert_park": "res://assets/maps/albert_park/map_track.glb", "interlagos": "res://assets/maps/interlagos/map_track.glb"}
 const CHUNK := 1 << 20
 
 var manifest := {}

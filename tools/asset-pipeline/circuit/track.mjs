@@ -54,7 +54,10 @@ console.log(`${tag} godot/data/tracks/${id}.json: ${base.length.toFixed(1)} m, $
 const idxFile = path.join(godot, 'data/tracks.json');
 const idx = JSON.parse(readFileSync(idxFile, 'utf8'));
 const entry = { id, name: cfg.name, length: Math.round(base.length * 100) / 100, turns: cfg.turns ?? null, file: `assets/tracks/${id}.json${ver(`data/tracks/${id}.json`)}`, default: false, map };
-idx.tracks = idx.tracks.filter((t) => t.id !== id).concat([entry]);
+// (a rebuilt circuit keeps its place: the tests and their baselines go by the index)
+const at = idx.tracks.findIndex((t) => t.id === id);
+if (at >= 0) idx.tracks[at] = entry;
+else idx.tracks.push(entry);
 writeFileSync(idxFile, JSON.stringify(idx));
 console.log(`${tag} godot/data/tracks.json: ${cfg.name} added`);
 

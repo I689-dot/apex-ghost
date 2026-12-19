@@ -19,6 +19,8 @@
 export const KERB_ABOVE = 0.04;
 export const KERB_BELOW = 0.015;
 const CELL = 2;
+// triangles wider than this (m) are left out of the ground grid
+const MAX_TRI_M = 512;
 const SAME_LEVEL = 0.3;
 const REACH = 2;
 const RINGS = [0, 0.3, 0.6, 1.2, 2];
@@ -35,6 +37,9 @@ function topOf(parts) {
       const b = idx[t + 1] * 3;
       const c = idx[t + 2] * 3;
       const tri = [pos[a], pos[a + 1], pos[a + 2], pos[b], pos[b + 1], pos[b + 2], pos[c], pos[c + 1], pos[c + 2]];
+      // (a terrain plate hundreds of metres across bears no kerb: Imola's 12 km satellite ground filled the map past
+      // its limit)
+      if (Math.max(tri[0], tri[3], tri[6]) - Math.min(tri[0], tri[3], tri[6]) > MAX_TRI_M || Math.max(tri[2], tri[5], tri[8]) - Math.min(tri[2], tri[5], tri[8]) > MAX_TRI_M) continue;
       for (let gx = Math.floor(Math.min(tri[0], tri[3], tri[6]) / CELL); gx <= Math.floor(Math.max(tri[0], tri[3], tri[6]) / CELL); gx++)
         for (let gz = Math.floor(Math.min(tri[2], tri[5], tri[8]) / CELL); gz <= Math.floor(Math.max(tri[2], tri[5], tri[8]) / CELL); gz++) {
           const k = `${gx},${gz}`;

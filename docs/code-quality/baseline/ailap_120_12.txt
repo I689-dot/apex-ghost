@@ -1,0 +1,25 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+[boot] settings
+[boot] settings loaded
+[boot] packs
+▶ AI lap: Wrenfeld F6 GT3 R on Albert Park Circuit
+  racing line built in 4 ms
+  quasi-steady-state lap on the racing line: 1:53.058
+    t=  0 s  lap distance   -10 m    0 km/h
+    t= 20 s  lap distance   628 m   61 km/h
+    t= 40 s  lap distance  1353 m  174 km/h
+    t= 60 s  lap distance  2375 m  175 km/h
+    t= 80 s  lap distance  3293 m  163 km/h
+    t=100 s  lap distance  3923 m  118 km/h
+    t=120 s  lap distance  4689 m  202 km/h
+  lap 1: 2:14.115 (out)
+    t=140 s  lap distance  5649 m  207 km/h
+    t=160 s  lap distance  6380 m  152 km/h
+    t=180 s  lap distance  7294 m  171 km/h
+    t=200 s  lap distance  8193 m  160 km/h
+    t=220 s  lap distance  9104 m  124 km/h
+    t=240 s  lap distance  9784 m  191 km/h
+  lap 2: 2:03.415
+skill 0.97: lap 2:03.415, resets 0, top 236 km/h, finished=true, off the track 1 times
+exit=0 seconds=20

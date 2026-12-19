@@ -42,6 +42,21 @@ static func use(track_data: Dictionary) -> bool:
 	if map == "valle_serena":
 		profile = ValleSerenaLook.PROFILE
 		return true
+	if map == "monza":
+		profile = MonzaLook.PROFILE
+		return true
+	if map == "imola":
+		profile = ImolaLook.PROFILE
+		return true
+	if map == "suzuka":
+		profile = SuzukaLook.PROFILE
+		return true
+	if map == "albert_park":
+		profile = AlbertParkLook.PROFILE
+		return true
+	if map == "interlagos":
+		profile = InterlagosLook.PROFILE
+		return true
 	profile = {}
 	return false
 

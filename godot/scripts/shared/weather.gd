@@ -37,6 +37,12 @@ const CLIMATE := {
 	"silverstone": {"altitudeM": 150.0, "highLow": [[17, 7], [20, 10], [22, 12], [22, 12], [19, 10]]},
 	"barcelona": {"altitudeM": 110.0, "highLow": [[23, 12], [27, 16], [30, 19], [30, 19], [27, 16]]},
 	"shanghai": {"altitudeM": 4.0, "highLow": [[25, 16], [28, 21], [32, 26], [32, 26], [28, 22]]},
+	# (May to September: the southern ones' winter)
+	"monza": {"altitudeM": 162.0, "highLow": [[22, 12], [27, 16], [30, 19], [29, 18], [25, 14]]},
+	"imola": {"altitudeM": 40.0, "highLow": [[23, 12], [28, 16], [31, 19], [30, 19], [26, 15]]},
+	"suzuka": {"altitudeM": 30.0, "highLow": [[24, 15], [26, 19], [30, 23], [32, 24], [28, 21]]},
+	"albert_park": {"altitudeM": 10.0, "highLow": [[17, 10], [15, 8], [14, 7], [15, 7], [17, 9]]},
+	"interlagos": {"altitudeM": 760.0, "highLow": [[23, 14], [22, 12], [22, 12], [24, 13], [24, 14]]},
 }
 
 static func _pick_weighted(rng: Prng, entries: Array) -> String:

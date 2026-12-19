@@ -1,0 +1,338 @@
+{
+ "_doc": "Albert Park (2018 layout): the Godot app's build from the user's model (RESOURCES/CIRCUIT-MODELS). prep: tools/asset-pipeline/circuit/prep.py; analysis: track_analysis.py; godot: the collision, render and track file.",
+ "id": "albert_park",
+ "name": "Albert Park Circuit",
+ "source": "source/melbourne.glb",
+ "prep": {
+  "code": "ap",
+  "rename": {
+   "asp-grp.004": "asph_ap_road",
+   "asp-pitlane.004": "asph_ap_pit",
+   "pitlane.004": "asph_ap_pitbox",
+   "Toppa_asp.004": "asph_ap_patch",
+   "groove.004": "asph_ap_g1",
+   "uvyellow_line.004": "lines_ap_yellow",
+   "decal_lines_white.004": "lines_ap",
+   "decal_lines.004": "lines_ap_2",
+   "decal_lines_bits.004": "lines_ap_3",
+   "Striscia_PIT.004": "lines_ap_pit",
+   "uvrmblea_c.007": "curb_ap",
+   "uvrmblea_c.0.004": "curb_ap_2",
+   "uvrmble_end.004": "curb_ap_end",
+   "Cherb.004": "curb_ap_3",
+   "Cherb_Bordo.004": "grass_ap",
+   "Bordo_erba.004": "grass_ap_border",
+   "Road_out.004": "pavement_ap_out",
+   "Sabbia.004": "sand_ap",
+   "PAT_verde_mur.004": "wall_ap_green",
+   "PAT_rolex_mur.004": "wall_ap_rolex",
+   "mel_pit_wall_a_01.004": "wall_ap_pit",
+   "Muro_e_rete-Rolex.004": "wall_ap_rolex2",
+   "PAT_melb_mur.007": "wall_ap_melb",
+   "PAT_melb_mur.008": "wall_ap_melb2",
+   "PAT_pirelli_mur.004": "wall_ap_pirelli",
+   "Muro_e_rete_Pirelli.004": "wall_ap_pirelli2",
+   "Muretto_giallo.004": "wall_ap_yellow",
+   "Muro_neverDP.004": "wall_ap_never",
+   "mel_green_white_wall_a.004": "wall_ap_gw",
+   "safetywall_redstripe_main_a.004": "wall_ap_red",
+   "conc_bollard_filler_a.004": "wall_ap_bollard",
+   "concfence_main_b.004": "fence_ap",
+   "mel_safety_fence_a.004": "fence_ap_safety",
+   "wirefence.004": "fence_ap_wire",
+   "Rete_quadra.004": "fence_ap_sq",
+   "Telaio_met.004": "fence_ap_frame",
+   "Telai_reti.004": "fence_ap_frame2",
+   "treemix01.004": "trees_ap",
+   "tree_ash.004": "trees_ap_ash",
+   "treeline.004": "treeline_ap",
+   "water_new.004": "water_ap",
+   "green_tarmac.004": "pavement_ap_green",
+   "wsmdry_drt!0.004": "grass_ap_dirt",
+   "Prato_rolexP.004": "grass_ap_logo",
+   "Prato_Heinek.004": "grass_ap_logo2",
+   "Sponsor_prato_3.004": "grass_ap_logo3"
+  },
+  "hide": [],
+  "_rename": "Road_out is the park's roads, paths and car parks and the streets round it: asphalt.",
+  "splitUnsupported": [
+   {
+    "material": "lines_ap_yellow",
+    "into": "asph_ap_fill0",
+    "ground": "^(asph_ap_(road|patch|pit|pitbox)|curb_ap|grass_ap|pavement_ap|sand_ap)",
+    "maxGap": 0.25,
+    "under": "asph_ap_road"
+   },
+   {
+    "material": "asph_ap_g1",
+    "into": "asph_ap_fill1",
+    "ground": "^(asph_ap_(road|patch|pit|pitbox)|curb_ap|grass_ap|pavement_ap|sand_ap)",
+    "maxGap": 0.25,
+    "under": "asph_ap_road"
+   },
+   {
+    "material": "lines_ap",
+    "into": "asph_ap_fill2",
+    "ground": "^(asph_ap_(road|patch|pit|pitbox)|curb_ap|grass_ap|pavement_ap|sand_ap)",
+    "maxGap": 0.25,
+    "under": "asph_ap_road"
+   },
+   {
+    "material": "lines_ap_2",
+    "into": "asph_ap_fill3",
+    "ground": "^(asph_ap_(road|patch|pit|pitbox)|curb_ap|grass_ap|pavement_ap|sand_ap)",
+    "maxGap": 0.25,
+    "under": "asph_ap_road"
+   }
+  ],
+  "_splitUnsupported": "Short stretches of the lap have only a painted line or the groove over nothing: asphalt there."
+ },
+ "analysis": {
+  "unit": 2.0,
+  "scaleRange": [
+   0.97,
+   1.03
+  ],
+  "materials": {},
+  "traceDilate": 0,
+  "boundaryMaxAboveRoad": 1.5,
+  "widthDespike": 1.0,
+  "layouts": [],
+  "id": "albert_park",
+  "name": "Albert Park Circuit",
+  "officialLengthM": 5233.654835013163,
+  "surfaceRules": [
+   [
+    "^lines",
+    "asphalt"
+   ],
+   [
+    "^curb",
+    "curb"
+   ],
+   [
+    "^(asph|pavement)",
+    "asphalt"
+   ],
+   [
+    "^top2",
+    "grass"
+   ],
+   [
+    "^(grass|astroturf)",
+    "grass"
+   ],
+   [
+    "^gravel",
+    "gravel"
+   ],
+   [
+    "^sand",
+    "sand"
+   ],
+   [
+    "^(wall_|grail|fence)",
+    "wall"
+   ]
+  ],
+  "road": [
+   "asph_ap_road",
+   "asph_ap_patch",
+   "asph_ap_g1"
+  ],
+  "traceRoad": [
+   "asph_ap_road",
+   "asph_ap_patch"
+  ],
+  "edgeLines": "lines_ap",
+  "curbs": [
+   "curb_ap",
+   "curb_ap_2",
+   "curb_ap_end",
+   "curb_ap_3"
+  ],
+  "markings": {
+   "mode": "boxes",
+   "finishAt": {
+    "at": [
+     -124.53,
+     449.88
+    ],
+    "dir": [
+     0.767,
+     0.642
+    ],
+    "len": 20
+   },
+   "raceTowards": [
+    100.0,
+    650.0
+   ],
+   "gridBehindFinish": true,
+   "gridSynth": {
+    "behindM": 12,
+    "stepM": 8,
+    "latM": 2.8,
+    "poleSide": 1
+   }
+  },
+  "_markings": "The start lights (Semafori, x -127 z 452) beside the pit straight, which runs north-east to turn 1; the line across the track there, the grid behind it.",
+  "pitLane": {
+   "raw": [
+    [
+     -280.22,
+     300.91
+    ],
+    [
+     -240.27,
+     331.09
+    ],
+    [
+     -205.76,
+     359.97
+    ],
+    [
+     -161.17,
+     400.17
+    ],
+    [
+     -139.57,
+     421.11
+    ],
+    [
+     -117.85,
+     441.9
+    ],
+    [
+     -96.07,
+     462.62
+    ],
+    [
+     -74.47,
+     483.56
+    ],
+    [
+     -52.88,
+     504.5
+    ],
+    [
+     -31.16,
+     525.29
+    ],
+    [
+     -9.44,
+     546.08
+    ],
+    [
+     12.15,
+     567.02
+    ],
+    [
+     33.94,
+     587.73
+    ],
+    [
+     55.53,
+     608.68
+    ],
+    [
+     77.19,
+     629.54
+    ],
+    [
+     98.91,
+     650.33
+    ],
+    [
+     120.63,
+     671.12
+    ],
+    [
+     142.22,
+     692.06
+    ],
+    [
+     163.88,
+     712.93
+    ],
+    [
+     180.74,
+     731.74
+    ],
+    [
+     196.38,
+     752.0
+    ]
+   ],
+   "box": [
+    -30,
+    210
+   ],
+   "speedLimitKmh": 60
+  },
+  "_pitLane": "The middle of the model's own fast lane (asph_ap_pit beside the pit wall), measured every 15 m along the straight; the garages' lane (asph_ap_pitbox) runs from 30 m before the line to 210 m after it.",
+  "_length": "Scale 1: the stretches on Lakeside and Aughtie Drive fit OpenStreetMap at 1.001, 1.3 m mean (the rest leaves the streets).",
+  "recentrePasses": 25
+ },
+ "turns": 14,
+ "godot": {
+  "toGameFrame": {
+   "s": 0.9999195137485983,
+   "R": [
+    [
+     1,
+     0,
+     0
+    ],
+    [
+     0,
+     1,
+     0
+    ],
+    [
+     0,
+     0,
+     1
+    ]
+   ],
+   "t": [
+    -0.32162938461029744,
+    124.55080997011635,
+    1.030831332212567
+   ]
+  },
+  "overlay": "^(asph_ap_g\\d|lines_ap)",
+  "surfaceRules": [
+   [
+    "^(asph_ap_g\\d|lines_ap)",
+    null
+   ],
+   [
+    "^(asph|pavement)",
+    "asphalt"
+   ],
+   [
+    "^curb",
+    "curb"
+   ],
+   [
+    "^(grass|top2|astroturf)",
+    "grass"
+   ],
+   [
+    "^sand",
+    "gravel"
+   ],
+   [
+    "^(wall_|grail|fence)",
+    "wall"
+   ]
+  ],
+  "renderRe": {
+   "tree": "^(trees_ap|treeline)",
+   "terrain": "^top2_ap",
+   "track": "^(asph|curb|lines|grass|sand|grail|wall_|fence|pavement|top2|water)",
+   "alpha": "^(skid|trees_|treeline|fence|lines|asph_ap_g\\d|not_skin|mel_grandstand_railing|wirefence)"
+  }
+ }
+}
