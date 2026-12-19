@@ -5,6 +5,9 @@ class_name JsonFile
 ## from its backup. (Until 2026-12-08 it was written in place: a cut-off file read as {}, which reset the career, the
 ## progression, the settings and the device key: the audit, A-SAVE-1.)
 
+## Tests: how many more files are written before the app counts as killed (every later write is dropped); -1: no limit.
+static var writes_left := -1
+
 ## The file's dictionary; {} when it is missing or holds something else. A file that does not parse (cut off) is read
 ## from its backup; a missing one from a whole .tmp (the app stopped between write's two renames). A file deleted on
 ## purpose stays deleted (remove takes the backup with it; a test that deletes only the file does not get it back).
@@ -21,6 +24,9 @@ static func _parse(path: String) -> Variant:
 	return v if v is Dictionary else null
 
 static func write(path: String, d: Dictionary) -> void:
+	if writes_left == 0:
+		return
+	writes_left = maxi(-1, writes_left - 1)
 	var tmp := path + ".tmp"
 	var f := FileAccess.open(tmp, FileAccess.WRITE)
 	if f == null:

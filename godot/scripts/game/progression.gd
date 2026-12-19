@@ -150,6 +150,9 @@ static func pass_reward(tier: int, premium: bool) -> Array:
 static var _data: Dictionary = {}
 ## Tests: nothing written (the progression stays in memory, credits counted in it, not paid into the career).
 static var dry := false
+## How deep in together() the code is: save() waits for its end, and whether one was asked for.
+static var _together := 0
+static var _save_due := false
 
 static func _start() -> Dictionary:
 	return {
@@ -170,12 +173,33 @@ static func data() -> Dictionary:
 			_data.passXp = 0
 			_data.passClaimed = {"free": [], "premium": []}
 		_daily()
+		if not dry:
+			# a save from before the total, or a new one beside an older career: nothing owed either way
+			if not _data.has("creditsTotal"):
+				_data.creditsTotal = int(CareerData.load_career().get("creditsTaken", 0))
+			_settle_credits()
 	return _data
 
 static func save() -> void:
 	if dry:
 		return
+	if _together > 0:
+		_save_due = true
+		return
 	JsonFile.write(SAVE_PATH, _data)
+	_settle_credits()
+
+## A purchase or a reward with everything it changes, saved as one: the saves asked for inside wait for its end, so
+## the file never holds a part of it (a goal's credits without its claim: it paid again after the app was killed).
+## Use it for whatever changes more than one thing; returns what `change` returns.
+static func together(change: Callable) -> Variant:
+	_together += 1
+	var out: Variant = change.call()
+	_together -= 1
+	if _together == 0 and _save_due:
+		_save_due = false
+		save()
+	return out
 
 ## Tests: forget what is in memory (the next data() reads the file again).
 static func reset_cache() -> void:
@@ -276,6 +300,9 @@ static func career_race_active() -> bool:
 
 ## A finished cup race: its trophies (the best kept) and credits for the new ones. {trophies, gained, credits}
 static func score_event(position: int, field: int, s: Dictionary = {}) -> Dictionary:
+	return together(_score_event.bind(position, field, s))
+
+static func _score_event(position: int, field: int, s: Dictionary) -> Dictionary:
 	var d := data()
 	var ev: Dictionary = d.event
 	if ev.is_empty():
@@ -350,9 +377,10 @@ static func claim_pass(tier: int, premium: bool) -> Array:
 	if not pass_claimable(tier, premium):
 		return []
 	var rw := pass_reward(tier, premium)
-	grant(rw)
-	(data().passClaimed["premium" if premium else "free"] as Array).append(tier)
-	save()
+	together(func() -> void:
+		(data().passClaimed["premium" if premium else "free"] as Array).append(tier)
+		grant(rw)
+		save())
 	return rw
 
 static func pass_unclaimed() -> int:
@@ -414,14 +442,18 @@ static func claim_contract(i: int) -> Array:
 	var c: Dictionary = data().contracts[i]
 	if c.claimed or int(c.progress) < int(c.target):
 		return []
-	c.claimed = true
-	var r := contract_reward(c)
-	add_credits(r[0])
-	add_pass_xp(r[1])
-	var bp := Garage.grant_goal(BLUEPRINTS_GOAL)
-	if not bp.is_empty():
-		r.append(bp)
-	save()
+	return _pay_goal(c, contract_reward(c), BLUEPRINTS_GOAL)
+
+## A goal's claim with what it pays (`r`: [credits, pass XP]); returns r with the blueprints' line added.
+static func _pay_goal(c: Dictionary, r: Array, blueprints: int) -> Array:
+	together(func() -> void:
+		c.claimed = true
+		add_credits(r[0])
+		add_pass_xp(r[1])
+		var bp := Garage.grant_goal(blueprints)
+		if not bp.is_empty():
+			r.append(bp)
+		save())
 	return r
 
 ## A weekly goal done: [credits, xp, (blueprints)] or [].
@@ -429,16 +461,8 @@ static func claim_weekly(i: int) -> Array:
 	var c: Dictionary = data().weekly[i]
 	if c.claimed or int(c.progress) < int(c.target):
 		return []
-	c.claimed = true
 	var w: Array = WEEKLY[i]
-	var r: Array = [w[2], w[3]]
-	add_credits(w[2])
-	add_pass_xp(w[3])
-	var bp := Garage.grant_goal(int(w[4]))
-	if not bp.is_empty():
-		r.append(bp)
-	save()
-	return r
+	return _pay_goal(c, [w[2], w[3]], int(w[4]))
 
 static func weekly_left_s() -> int:
 	var week := int(Time.get_unix_time_from_system() / (7 * 86400.0))
@@ -467,11 +491,12 @@ static func claim_login() -> String:
 		return ""
 	var l: Dictionary = data().login
 	var rw: Array = LOGIN[login_day()]
-	l.streak = int(l.streak) + 1
-	l.last = today()
-	var line := Shop.grant(rw)
-	save()
-	return line
+	return together(func() -> String:
+		l.streak = int(l.streak) + 1
+		l.last = today()
+		var line := Shop.grant(rw)
+		save()
+		return line)
 
 ## Races driven in each car (the profile's most-driven car).
 static func most_driven() -> String:
@@ -544,17 +569,18 @@ static func open_chest() -> Array:
 	var d := data()
 	if int(d.chests) <= 0:
 		return []
-	d.chests = int(d.chests) - 1
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
 	var r: Array = [rng.randi_range(4, 12) * 500, rng.randi_range(2, 5) * 40]
-	add_credits(r[0])
-	d.passXp = int(d.passXp) + r[1]
-	# blueprints for the car being collected (Garage.goal), 1 to 3
-	var bp := Garage.grant_goal(rng.randi_range(1, 3))
-	if not bp.is_empty():
-		r.append(bp)
-	save()
+	together(func() -> void:
+		d.chests = int(d.chests) - 1
+		add_credits(r[0])
+		d.passXp = int(d.passXp) + r[1]
+		# blueprints for the car being collected (Garage.goal), 1 to 3
+		var bp := Garage.grant_goal(rng.randi_range(1, 3))
+		if not bp.is_empty():
+			r.append(bp)
+		save())
 	return r
 
 # ------------------------------------------------------------------- ads ---
@@ -566,14 +592,15 @@ static func free_bonus_left_s() -> int:
 static func claim_free_bonus() -> Array:
 	if free_bonus_left_s() > 0:
 		return []
-	data().freeBonusAt = now()
 	var r: Array = [5000, 150]
-	add_credits(r[0])
-	data().passXp = int(data().passXp) + r[1]
-	var bp := Garage.grant_goal(2)
-	if not bp.is_empty():
-		r.append(bp)
-	save()
+	together(func() -> void:
+		data().freeBonusAt = now()
+		add_credits(r[0])
+		data().passXp = int(data().passXp) + r[1]
+		var bp := Garage.grant_goal(2)
+		if not bp.is_empty():
+			r.append(bp)
+		save())
 	return r
 
 static func interstitial_due() -> bool:
@@ -603,20 +630,50 @@ static func dev_infinite() -> bool:
 
 const DEV_CREDITS := 999999999
 
+## Credits paid (or charged, below 0). The balance is the career's, in another file than what the credits buy, and the
+## app killed between the two files took the credits and gave nothing, or paid and forgot the claim (the audit,
+## A-ECON-4: Android kills apps at any time). So this file keeps the running total of everything paid and charged
+## here (creditsTotal), written in the same write as the car, the part or the claim; the career keeps how much of that
+## total is in its balance (creditsTaken), written in the same write as the balance. The difference is what a kill left
+## undone: _settle_credits adds it at the next start, and adding it twice is not possible, as after it there is none.
 static func add_credits(n: int) -> void:
 	if n < 0 and dev_infinite():
 		return
 	if dry:
 		_data.dryCredits = int(_data.get("dryCredits", 0)) + n
 		return
+	var d := data()
+	# a career with no account of the total yet (an older save) gets it before the total moves: after a kill nobody
+	# could tell whether this change is in its balance
 	var c := CareerData.load_career()
-	c.coins = int(c.coins) + n
+	if not c.has("creditsTaken"):
+		c.creditsTaken = int(d.creditsTotal)
+		CareerData.save_career(c)
+	d.creditsTotal = int(d.creditsTotal) + n
+	save()
+
+## What the progression paid or charged and the career's balance does not have yet.
+static func _credits_owed(c: Dictionary) -> int:
+	var total := int(data().creditsTotal)
+	return total - int(c.get("creditsTaken", total))
+
+## Brings the career's balance up to the progression's total (after its file is written, and at the start).
+static func _settle_credits() -> void:
+	var c := CareerData.load_career()
+	var owed := _credits_owed(c)
+	if owed == 0:
+		return
+	c.coins = maxi(0, int(c.coins) + owed)
+	c.creditsTaken = int(data().creditsTotal)
 	CareerData.save_career(c)
 
 static func credits() -> int:
 	if dev_infinite():
 		return DEV_CREDITS
-	return int(CareerData.load_career().coins)
+	if dry:
+		return int(CareerData.load_career().coins)
+	var c := CareerData.load_career()
+	return maxi(0, int(c.coins) + _credits_owed(c))
 
 static func grant(rw: Array) -> void:
 	match rw[0]:
