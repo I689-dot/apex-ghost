@@ -54,6 +54,15 @@ func _run() -> void:
 	var tr := RaceTracker.new(track, 0.0, 1)
 	tr.add_player("ai")
 	var ai := AiDriver.new(track, v, skill, 0.0)
+	# (LEARNED=<file>: the bots' learned grip from there instead of data/ai_learned; "none": without it. To compare two)
+	var lf := OS.get_environment("LEARNED")
+	if lf != "":
+		var lg := PackedFloat32Array()
+		if lf != "none":
+			var ld: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(lf))
+			for cs: float in track.cumS:
+				lg.append(float(ld.mult[clampi(int(cs / float(ld.binM)), 0, ld.mult.size() - 1)]))
+		ai.set_learned(lg)
 	var t := 0.0
 	var resets := 0
 	var lap_ms := -1.0
@@ -77,6 +86,10 @@ func _run() -> void:
 			resets += 1
 			ai.reset_requested = false
 			var p := v.global_position
+			# (OFFLIST=1: where each reset puts the car back, and why it was needed shows in the excursions)
+			if OS.get_environment("OFFLIST") != "":
+				var pr_: RaceTracker.PlayerRaceState = tr.players["ai"]
+				print("    reset at t=%.1f s, lap distance %.0f m (put back at %s; airborne %.2f s)" % [t, pr_.race_dist, str(p.snappedf(0.1)), float(v.telemetry.airborne)])
 			tr.ingest("ai", t * 1000.0 + 1.0, p.x, p.y, p.z, true)
 		v.step(DT, c)
 		await physics_frame

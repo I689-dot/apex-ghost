@@ -27,9 +27,11 @@ the code, the code is right"); the 2026-11 code-quality pass is `docs/prompts/co
   roomtest, ailap at 120 and 60 Hz, replay, settings...) against `docs/code-quality/baseline/`. PASS or FAIL.
   Physics and AI are deterministic: after a change that should not change behaviour, the numbers match to the last
   digit. Re-record the baseline only on purpose, with the reason in the commit.
-- **A rendered test opens a window: say so before you start one, and put it on the LG monitor with `APEX_SCREEN=1`.**
-  `APEX_SCREEN=1 ~/.local/opt/godot/godot --path godot --disable-vsync --always-on-top res://tests/runner.tscn --
-  res://tests/<test>.gd`. Rendered: `features_test` (in-car adjustments, chat, replay), `race_test` (a whole weekend;
+- **A rendered test never opens a window or makes a sound** (the user, 2026-12-19): run it with
+  `tools/godot/offscreen.sh` in place of the engine (same arguments; the GPU draws into a memory-only display, the audio
+  driver is Dummy; several can run at once): `tools/godot/offscreen.sh --path godot --disable-vsync
+  res://tests/runner.tscn -- res://tests/<test>.gd`. A real window only when the user asks to see the game.
+  Rendered: `features_test` (in-car adjustments, chat, replay), `race_test` (a whole weekend;
   `RULES='{"contact": true, "pitWindow": true, "fuel": true}'`), `menu_buttons_test`, `session_test`. The app's
   own tours: `APEX_AUTO=ui|solo|intro SHOT_DIR=<dir>` (DevTours).
 - A rendered run doesn't re-import rebuilt assets: run `godot --headless --path godot --import` first.
