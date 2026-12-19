@@ -734,6 +734,8 @@ func _physics_inner(dt: float) -> void:
 	Prof.b("bots")
 	step_bots(race_t)
 	Prof.e("bots")
+	if step_count % AI_DIV == 0:
+		update_wake(FIXED_DT * AI_DIV)
 	Prof.b("contact")
 	if contact:
 		pit_lane_contact()
@@ -1019,7 +1021,6 @@ func _process_inner(dt: float) -> void:
 	Prof.e("audio")
 	Prof.mark("p.audio")
 	Prof.b("wake_ghost")
-	update_wake()
 	update_ghost(server_now)
 	Prof.e("wake_ghost")
 
@@ -1148,24 +1149,44 @@ const NEAR_FULL_M := 8.5
 static func near_fade(d: float) -> float:
 	return clampf((d - NEAR_HIDE_M) / (NEAR_FULL_M - NEAR_HIDE_M), 0.0, 1.0)
 
-## Slipstream for my car and the bots I simulate, from every car's position and velocity.
-func update_wake() -> void:
-	wake_cars.clear()
-	for r: Remote in remotes.values():
-		if r.visual.visible:
-			wake_cars.append({"pos": r.visual.global_position, "vel": r.vel})
-	wake_cars.append({"pos": vehicle.global_position, "vel": vehicle.linear_velocity})
-	var apply := func(v: Vehicle, pos: Vector3, vel: Vector3) -> void:
-		var others: Array = wake_cars.filter(func(c: Dictionary) -> bool: return c.pos != pos)
-		var s := BestLapGhost.wake_strength(pos, vel, others)
-		v.wake.strength += (s - v.wake.strength) * 0.2
-		# research: the follower loses drag in the wake and, right behind, some downforce (dirty air)
-		v.wake.drag = 1.0 - 0.25 * v.wake.strength
-		v.wake.downforce = 1.0 - 0.15 * v.wake.strength
-	apply.call(vehicle, vehicle.global_position, vehicle.linear_velocity)
-	for r: Remote in remotes.values():
+## Slipstream for my car and the bots I simulate, from every car's position and velocity. In the physics step, at the
+## drivers' rate: eased once per drawn frame it came in 31 ms at 144 fps and 150 at 30, and only behind cars the camera
+## saw, so the same race went differently on a phone, a PC and with another camera (the audit, A-AI-2).
+const WAKE_TAU_S := 0.075
+
+func update_wake(dt: float) -> void:
+	var list := _remote_list
+	var n := 0
+	if wake_pos.size() != list.size() + 1:
+		wake_pos.resize(list.size() + 1)
+		wake_vel.resize(list.size() + 1)
+	if not spectator:
+		wake_pos[0] = vehicle.global_position
+		wake_vel[0] = vehicle.linear_velocity
+		n = 1
+	for r: Remote in list:
+		if r.departed or (r.bot == null and not r.buffer.has_data()):
+			continue
+		wake_pos[n] = r.bot.vehicle.global_position if r.bot != null else r.visual.global_position
+		wake_vel[n] = r.bot.vehicle.linear_velocity if r.bot != null else r.vel
+		n += 1
+	var k := 1.0 - exp(-dt / WAKE_TAU_S)
+	if not spectator:
+		_set_wake(vehicle, 0, n, k)
+	var at := 0 if spectator else 1
+	for r: Remote in list:
+		if r.departed or (r.bot == null and not r.buffer.has_data()):
+			continue
 		if r.bot != null:
-			apply.call(r.bot.vehicle, r.bot.vehicle.global_position, r.vel)
+			_set_wake(r.bot.vehicle, at, n, k)
+		at += 1
+
+func _set_wake(v: Vehicle, me_at: int, n: int, k: float) -> void:
+	var w := v.wake
+	w.strength += (BestLapGhost.wake_strength(wake_pos[me_at], wake_vel[me_at], wake_pos, wake_vel, n, me_at) - w.strength) * k
+	# research: the follower loses drag in the wake and, right behind, some downforce (dirty air)
+	w.drag = 1.0 - 0.25 * w.strength
+	w.downforce = 1.0 - 0.15 * w.strength
 
 ## Engines, chassis noises and ambience, heard from the active camera.
 func update_audio(dt: float, view_cam: Camera3D) -> void:

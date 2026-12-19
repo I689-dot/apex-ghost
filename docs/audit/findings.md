@@ -183,13 +183,13 @@ measured on the old code (a scratch worktree at `c307458`, the same scenario) an
   has the same line, and the port must match it. Clean-lap XP / credits for a cut lap ending in the pits. Fix both
   together (a server deploy), then re-record the tracker baselines.
 
-### A-SESS-5 · An incident per contact point and per step · S2 · suspected · OPEN
+### A-SESS-5 · An incident per contact point and per step · S2 · measured (4.4 a wall hit, up to 16) · FIXED (2026-12-19, `SessionBase.HitChain`)
 
 - `vehicle.gd:330-333` one impact per contact point per step; `session_contact.gd:293-316` an incident for each that
   damages: one wall hit can count 2-8 incidents. Needs a run to measure; then a window (the highest of a quick chain,
   as iRacing).
 
-### A-NET-5 · Remote cars still use the smoothing that made them jump, fixed only in the web game · S2 · read · OPEN
+### A-NET-5 · Remote cars still use the smoothing that made them jump, fixed only in the web game · S2 · measured · FIXED (2026-12-19, `tests/netsmooth_test.gd`)
 
 - `remote_car_buffer.gd:13` prediction held after 0.5 s (web: 1.2 s with fades), fixed snap distance, stepped clock
   offset (`connection.gd:195`). DECISIONS.md:693 measured 9.2 m one-frame jumps before the web's fix. A port with a
@@ -280,7 +280,7 @@ measured on the old code (a scratch worktree at `c307458`, the same scenario) an
 - **A-AI-1 · S2 · read · FIXED.** A departed driver's car (hidden, never removed) stayed traffic for the bots: they
   braked for it and stopped 10 m behind empty road, reset, and stopped again for the rest of the race. Remotes
   carry `departed`; the bots' traffic skips them.
-- **A-AI-2 · S2 (determinism) · read · OPEN.** The slipstream is smoothed per render frame
+- **A-AI-2 · S2 (determinism) · read · FIXED (2026-12-19: in the physics step, `tests/wake_test.gd`).** The slipstream is smoothed per render frame
   (`race_session.gd update_wake`: 31 ms at 144 fps, 150 ms at 30), counts only cars visible to the camera, and the
   bots' traffic reads remote velocities written per frame: an offline race with bots plays out differently with the
   frame rate and the camera (phone vs PC). Fix: the wake in the physics step at a fixed dt; changes behaviour.

@@ -56,20 +56,23 @@ func pose(lap_ms: float) -> Dictionary:
 	var qb := Quaternion(b[c + 4], b[c + 5], b[c + 6], b[c + 7])
 	return {"p": p, "q": qa.slerp(qb, f)}
 
-## Slipstream: how much of a car's wake reaches a follower at pos moving along vel (0 .. 1). others: [{pos, vel}].
-## Strongest a few metres behind, gone ~45 m back or ~2-3 m to the side; the leader must be going the same way.
-static func wake_strength(pos: Vector3, vel: Vector3, others: Array) -> float:
+## Slipstream: how much of a car's wake reaches a follower at pos moving along vel (0 .. 1), from n cars' places and
+## velocities (the follower is the one at index me). Strongest a few metres behind, gone ~45 m back or ~2-3 m to the
+## side; the leader must be going the same way.
+static func wake_strength(pos: Vector3, vel: Vector3, cars: PackedVector3Array, vels: PackedVector3Array, n: int, me: int) -> float:
 	var speed := vel.length()
 	if speed < 15.0:
 		return 0.0
 	var dir := vel / speed
 	var best := 0.0
-	for o: Dictionary in others:
-		var rel: Vector3 = o.pos - pos
+	for i in n:
+		if i == me:
+			continue
+		var rel := cars[i] - pos
 		var along := rel.dot(dir)
 		if along < 3.0 or along > 45.0:
 			continue
-		if (o.vel as Vector3).dot(dir) < speed * 0.6:
+		if vels[i].dot(dir) < speed * 0.6:
 			continue
 		var lateral := (rel - dir * along).length()
 		var width := 2.2 + along * 0.025

@@ -176,7 +176,9 @@ var replay_cam: Camera3D = null
 var ghost := BestLapGhost.new()
 var ghost_visual: CarVisual = null
 var ghost_loading := false
-var wake_cars: Array = []
+## Every car's place and velocity for the slipstream (update_wake's scratch).
+var wake_pos := PackedVector3Array()
+var wake_vel := PackedVector3Array()
 var message := ""
 var message_until := 0.0
 ## What a message is about (the HUD's colour tag): info, lap, pb, best, good, warn, bad, flag; "osd" is a small note
@@ -260,6 +262,29 @@ func car_number(id: String) -> Variant:
 func incident(points: int) -> void:
 	career.incidents += points
 	career.lapIncidents += points
+
+## The incident points of hits (a wall 2, a car 4). One touch of a wall gives an impact for each contact point of each
+## step: it counted 4.4 incidents on average, up to 16 (the audit, A-SESS-5). Hits closer together than CHAIN_MS are one
+## incident, at its highest (iRacing's rule).
+class HitChain:
+	extends RefCounted
+	const CHAIN_MS := 3000.0
+	var _at := -1e9
+	var _counted := 0
+
+	## What this hit adds (0: the chain has counted as much already).
+	func add(points: int, now: float) -> int:
+		if now - _at > CHAIN_MS:
+			_counted = 0
+		_at = now
+		var more := maxi(0, points - _counted)
+		_counted += more
+		return more
+
+var _hits := HitChain.new()
+
+func hit_incident(points: int) -> void:
+	incident(_hits.add(points, Time.get_ticks_msec()))
 
 ## What this session gave the career (read before the session is disposed).
 func career_stats() -> Dictionary:

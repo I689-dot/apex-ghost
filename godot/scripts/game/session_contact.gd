@@ -313,7 +313,7 @@ func impact_damage(impulse: float, push: Vector3, is_car: bool = false) -> void:
 	var res := damage.impact(impulse, -local.x, -local.z, vehicle.mass)
 	if res.is_empty():
 		return
-	incident(4 if is_car else 2)
+	hit_incident(4 if is_car else 2)
 	var sev := minf(1.0, impulse / (vehicle.mass * 7.0))
 	if damage.punctured.count(true) > flats:
 		flash(I18n.t("Puncture! Bring it back to the pits"), 3500.0, "bad")

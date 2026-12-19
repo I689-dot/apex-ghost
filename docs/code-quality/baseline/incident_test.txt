@@ -1,0 +1,10 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+[boot] settings
+[boot] settings loaded
+[boot] packs
+ok   sixteen impacts of one touch of a wall: 2 points (2)
+ok   a wall, then a car in the same crash: 4, the higher
+ok   two walls eight seconds apart: 2 and 2
+ok   a crash that goes on: still one
+exit=0 seconds=2

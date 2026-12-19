@@ -18,6 +18,8 @@ var _remote_list: Array = []
 
 ## The host simulates every bot: a Vehicle + AiDriver in this physics world.
 func _create_local_bots(entries: Dictionary) -> void:
+	# (before the host check: a guest has no bots to run, but its own car's slipstream reads the list too)
+	_remote_list = remotes.values()
 	var mp: Variant = _player(me)
 	if mp == null or not mp.get("host", false):
 		return
@@ -70,7 +72,6 @@ func _create_local_bots(entries: Dictionary) -> void:
 			var ab: Array = b.pit.boxes()[b.pit.box_of(r.slot)]
 			b.ai.pit_box = roundi((ab[0] + ab[1]) / 2.0)
 			b.ai.pit_box_shift = b.pit.shift_at(b.ai.pit_box)
-	_remote_list = remotes.values()
 	_bot_order.clear()
 	for r: Remote in remotes.values():
 		if r.bot != null:
@@ -136,7 +137,8 @@ func follow_cap(r: Remote, dt: float) -> float:
 			var node: Node3D = o.bot.vehicle if o.bot != null else o.visual
 			op = node.global_position
 			ob = node.global_transform.basis.z
-			speed = o.vel.length()
+			# (a bot's own speed, not the one its picture was drawn with: r.vel is written per frame)
+			speed = o.bot.vehicle.telemetry.speed if o.bot != null else o.vel.length()
 		else:
 			op = vehicle.global_position
 			ob = vehicle.global_transform.basis.z
