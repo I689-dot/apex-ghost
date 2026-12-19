@@ -72,6 +72,8 @@ static func _show(app: App, reward: bool, what: String, on_done: Callable) -> vo
 		state.done = true
 		layer.queue_free()
 		on_done.call(ok)
+		# what was under the ad is back, its prices too
+		UIW.rest_spending()
 	close.pressed.connect(func() -> void: finish.call(state.t >= total))
 	claim.pressed.connect(func() -> void: finish.call(true))
 	# a rewarded one can be left early (no reward): a small "skip" under the bar

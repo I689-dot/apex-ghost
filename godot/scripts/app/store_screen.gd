@@ -410,14 +410,15 @@ static func _spend(app: App, it: Dictionary, rerender: Callable) -> void:
 	row.alignment = BoxContainer.ALIGNMENT_END
 	row.add_child(UIKit.button(I18n.t("Cancel"), close))
 	if after >= 0:
-		row.add_child(UIKit.button(I18n.t("Unlock for {n} coins", {"n": fmt(it.price)}), func() -> void:
+		row.add_child(UIKit.button(I18n.t("Unlock for {n} coins", {"n": fmt(it.price)}), UIW.spend(func() -> void:
 			preview_coins = after
 			_owned[it.name] = true
 			close.call()
-			rerender.call(), true))
+			rerender.call()), true))
 	else:
 		row.add_child(UIKit.button(I18n.t("Get coins"), func() -> void: _tab = "coins"; close.call(); rerender.call(), true))
 	body.add_child(row)
+	UIW.rest_spending()
 
 # ---------------------------------------------------------------- offers ---
 

@@ -113,7 +113,7 @@ static func _build(app: App, st: Dictionary, rerender: Callable) -> Control:
 	else:
 		right.add_child(_blueprint_card(car, rerender))
 		var id2: String = car.id
-		var buy := MobileUI.buy_button(I18n.t("Buy"), StoreScreen.fmt(Garage.price(car.id)), "credit", func() -> void:
+		var buy := MobileUI.spend_button(I18n.t("Buy"), StoreScreen.fmt(Garage.price(car.id)), "credit", func() -> void:
 			if Garage.buy(id2):
 				reveal(app, id2, rerender)
 			else:
@@ -181,6 +181,10 @@ static func upgrades(app: App, id: String, on_change: Callable) -> void:
 	var _self := {}
 	_self.render = func() -> void:
 		var b: VBoxContainer = m.body
+		# (drawn again after an upgrade: the keys' and the pad's focus goes back to the new Upgrade button)
+		var f := b.get_viewport().gui_get_focus_owner()
+		var refocus := f != null and f.has_meta("upgrade")
+		var hidden := refocus and not f.has_focus(true)
 		for c in b.get_children():
 			c.queue_free()
 		UIW.modal_head(b, I18n.t("Upgrade"), func() -> void: m.root.queue_free(); on_change.call(), str(CarsDb.by_id(id).get("name", "")))
@@ -212,16 +216,13 @@ static func upgrades(app: App, id: String, on_change: Callable) -> void:
 		if Garage.stage(id, st.part) >= Garage.MAX_STAGE:
 			acts.add_child(UIKit.label(I18n.t("Fully upgraded"), 22, UIKit.GOOD, true, 800))
 		else:
-			# (the stage this button shows the price of: a second press before the window is drawn again bought the next one
-			# at its own, higher price)
-			var drawn := Garage.stage(id, st.part)
-			acts.add_child(MobileUI.buy_button(I18n.t("Upgrade"), StoreScreen.fmt(Garage.stage_cost(id, st.part)), "credit", func() -> void:
-				if Garage.stage(id, st.part) != drawn:
-					return
+			var up := MobileUI.spend_button(I18n.t("Upgrade"), StoreScreen.fmt(Garage.stage_cost(id, st.part)), "credit", func() -> void:
 				if Garage.upgrade(id, st.part):
 					_self.render.call()
 				else:
-					app.toast(I18n.t("Not enough credits."))))
+					app.toast(I18n.t("Not enough credits.")))
+			up.set_meta("upgrade", true)
+			acts.add_child(up)
 			var ad := MobileUI.buy_button(I18n.t("Watch ad"), I18n.t("{n} left today", {"n": Garage.ad_stages_left()}), "tv", func() -> void:
 				MobileAds.rewarded(app, I18n.t("One {part} stage", {"part": I18n.t(part[1])}), func(ok: bool) -> void:
 					if ok:
@@ -231,6 +232,10 @@ static func upgrades(app: App, id: String, on_change: Callable) -> void:
 			acts.add_child(ad)
 		row.add_child(acts)
 		b.add_child(row)
+		if refocus:
+			# (the last stage bought: no Upgrade any more, the part's tabs instead)
+			var next: Array = acts.get_children().filter(func(c: Node) -> bool: return c.has_meta("upgrade"))
+			(next[0] if not next.is_empty() else tabs.get_child(0) as Control).grab_focus(hidden)
 	_self.render.call()
 
 ## A card of the line-up: its picture, name, rarity edge, a padlock when locked.
