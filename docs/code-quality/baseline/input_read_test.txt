@@ -1,0 +1,16 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+[boot] settings
+[boot] settings loaded
+[boot] packs
+ok   nothing connected at first
+ok   6000 random steps read the same as before (0 differences)
+ok   the steps covered all of it: { "rig": 2407, "pad": 2078, "wheel": 949, "custom": 7607, "second": 2552, "presses": 1414 }
+ok   bindings: the old reading allocated (the peak rose 676 bytes)
+ok   bindings: a frame allocates nothing (the peak rose 0 bytes)
+ok   pad: the old reading allocated (the peak rose 32536 bytes)
+ok   pad: a frame allocates nothing (the peak rose 0 bytes)
+time a frame, 3 devices and 27 bindings, best of 60 x 100 (us): { "bindings old": 183.13, "bindings new": 51.5, "pad old": 33.2, "pad new": 17.48 }
+ok   the engine's own list is read (1 connected)
+0 failures
+exit=0 seconds=10

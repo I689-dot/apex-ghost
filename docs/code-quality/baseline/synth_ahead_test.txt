@@ -1,0 +1,35 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+[boot] settings
+[boot] settings loaded
+[boot] packs
+  ok   a race's sound waits for the sounds being prepared
+prepared in 1721 ms, in its thread
+129 sounds, 5.56 MB, of them 96 pops
+  ok   the prepared sounds take under 8 MB
+  ok   every pitch and length has its own pop
+  ok   ambience.gd plays burst_lowpass_160_0.50_3.50, which is prepared
+  ok   engine_voice.gd plays burst_lowpass_420_0.90_0.06, which is prepared
+  ok   engine_voice.gd plays burst_highpass_2600_0.70_0.35, which is prepared
+  ok   game_audio.gd plays burst_lowpass_320_0.90_0.18, which is prepared
+  ok   game_audio.gd plays burst_lowpass_650_1.10_0.12, which is prepared
+  ok   session_audio.gd plays burst_highpass_3500_0.80_0.03, which is prepared
+  ok   the calls were found (7)
+  ok   1500 pops, 10 engines, the one-shots and the loops rendered nothing
+  ok   40 birds, 40 different calls
+  ok   the birds leave nothing in the cache
+  ok   the thread's pops are the main thread's, byte for byte
+a pop: rendered on the main thread: best 3.247, median 4.419, worst 15.602 ms
+a frame with a pop: best 0.048, median 0.194, worst 3.119 ms
+a bird: rendered on the main thread: best 5.254, median 11.151, worst 14.755 ms
+a frame with a bird: best 0.090, median 0.174, worst 3.557 ms
+  ok   a frame with a pop costs under a quarter of rendering one
+  ok   a frame with a bird costs under a quarter of rendering one
+the rounding changes a third-octave band by 0.33 dB at most
+  ok   a rounded pop has the spectrum of the one asked for
+  ok   a pitch out of range plays the nearest
+  ok   closing while the sounds are being prepared
+synth_ahead: PASS
+WARNING: 123 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+exit=0 seconds=10

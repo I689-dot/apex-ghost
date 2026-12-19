@@ -28,7 +28,7 @@ ok   settings audio builds (en): 14 controls
 ok   settings controls builds (en): 58 controls
 ok   settings controller builds (en): 91 controls
 ok   settings account builds (en): 10 controls
-ok   settings presets builds (en): 13 controls
+ok   settings presets builds (en): 14 controls
 ok   the menu has no sign-in button
 ok   the sign-in screen asks for the password
 ok   store coins builds

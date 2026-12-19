@@ -2180,3 +2180,18 @@ Found while the new physics was checked in full races; both were there before it
   One touch of a wall had counted 4.4 on average, up to 16: Safety Ratings earned before are lower than they should be.
 - **Other drivers' cars** (A-NET-5, `tests/netsmooth_test.gd`): the website's smoothing of 2026-11-17. A 0.7 s hitch at
   250 km/h: the biggest jump in a frame 7.04 -> 0.10 m, the worst error 7.10 -> 1.76 m.
+- **A review of the new physics** by a second pair of eyes found six cases (`tests/physics_cases_test.gd`): a punctured
+  corner stood 45 mm high instead of low (the web game's sign); the wall rule took the car's own springs' push too, and a
+  car rubbing a wall up a climb sank onto the road; three downshifts at once at 176 km/h braked the rear wheels with the
+  whole clutch (31 degrees of slide): the gearbox now refuses a gear past the limiter, as a real GT3's; and three small
+  ones. Normal driving is the same to the last digit.
+- **Sounds** (A-PERF-4): every sound a race can ask for is rendered in a thread when the app starts (129 sounds, 5.6 MB,
+  1.2 s); exhaust pops play the nearest of 24 pitches x 4 lengths (at most 2.5 % off, under what the ear tells), each
+  bird call is still drawn afresh, by a worker. A frame with a pop 2.4 -> 0.1 ms, the first thunder 110 -> 0.03.
+- **Controllers** (A-PERF-6): the connected devices are kept (`JoyDevices`) and read again only when one comes or goes;
+  a pad's reading fills the same object. 217 -> 71 us a frame for three devices, nothing allocated.
+- **Credits** (A-REL-2): Settings > Account > About. `assets_credits.md` is what people edit; `tests/build_credits.gd`
+  makes the JSON the game reads from it, without the private models' rows, and a test compares the two.
+- **Modals** open through `UIW.open_modal`: Enter twice in one frame (33 ms in a phone's menus) opened two, two ads paid.
+- **Races hosted on a device** (A-NET-9): a link that has not opened after 20 s is dropped on both sides, and the guest is
+  told what it was waiting for. The game no longer hangs on closing after hosting one.

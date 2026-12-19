@@ -82,7 +82,6 @@ static func _page(app: App, title: String, sc: ScrollContainer) -> Control:
 	var root := Control.new()
 	UIKit.full(root)
 	root.theme = UIKit.theme
-	root.set_meta("modal", true)
 	var dim := ColorRect.new()
 	dim.color = Color(0.012, 0.02, 0.05, 0.98)
 	UIKit.full(dim)
@@ -103,7 +102,7 @@ static func _page(app: App, title: String, sc: ScrollContainer) -> Control:
 	var scr := UIW.screen(UIW.top_bar({"title": title, "back": close}), sc, UIW.action_bar(null, [UIW.action(I18n.t("Done"), close, true)]))
 	UIKit.full(scr)
 	root.add_child(scr)
-	app.overlay_layer.add_child(root)
+	UIW.open_modal(app.overlay_layer, root, "credits|" + title)
 	root.modulate.a = 0.0
 	root.create_tween().tween_property(root, "modulate:a", 1.0, 0.15)
 	_focus_when_laid_out(sc)

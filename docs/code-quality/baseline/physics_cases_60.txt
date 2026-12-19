@@ -1,0 +1,12 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+[boot] settings
+[boot] settings loaded
+[boot] packs
+ok   a flat front left tyre: the corner hangs lower (-46 mm, its load 2684 -> 900 N)
+ok   up a climb at 60 m/s against a wall: the car rides as high as without it (-0.05 m, without -0.06)
+ok   three downshifts at once from 4th at 176 km/h: the gearbox keeps the engine under its limiter (gear 3, slide 1.2 deg)
+ok   rolling backwards in first gear: not pushed faster (12.0 -> 11.9 m/s)
+ok   put down while its springs were squashed: it settles (tyre load up to 1.1 x static)
+ok   frozen on 5 degrees with the throttle down: it stays (0.00 m in 5 s)
+exit=0 seconds=5

@@ -263,7 +263,7 @@ measured on the old code (a scratch worktree at `c307458`, the same scenario) an
   cup-complete cards.
 - **A-APP-10 · S4 · reproduced · FIXED (7bc2cd6).** The menu's rerender ran after the menu was replaced (a store
   answer arriving late): a script error in menu_buttons_test.
-- **A-APP-11 · S4 · read · FIXED in part.** The two awaits now check their controls. OPEN: no double-tap guard on
+- **A-APP-11 · S4 · reproduced · FIXED (2026-12-19: `UIW.open_modal`, `tests/modal_test.gd`).** The two awaits now check their controls. OPEN: no double-tap guard on
   modals. `social_ui.gd:263-268, 448-452` use controls after an await without a validity
   check (a script error when the modal is closed meanwhile); modals have no double-tap guard (two Settings stack).
 
@@ -284,10 +284,10 @@ measured on the old code (a scratch worktree at `c307458`, the same scenario) an
   (`race_session.gd update_wake`: 31 ms at 144 fps, 150 ms at 30), counts only cars visible to the camera, and the
   bots' traffic reads remote velocities written per frame: an offline race with bots plays out differently with the
   frame rate and the camera (phone vs PC). Fix: the wake in the physics step at a fixed dt; changes behaviour.
-- **A-PERF-4 · S3 · reproduced · OPEN.** Engine pops and bird chirps are synthesised on the main thread: a pop's cache
+- **A-PERF-4 · S3 · reproduced · FIXED (2026-12-19: every race sound rendered ahead in a thread, `tests/synth_ahead_test.gd`).** Engine pops and bird chirps are synthesised on the main thread: a pop's cache
   miss 2.2 ms (worst 4.3), ~6,000 possible keys, never cleared (4.2 MB for 200 pops, ~125 MB at saturation); a chirp
   5.9 ms (8.6 worst), every 1-4 s in daylight on the grid and in TV views. Fix: quantise and pre-render.
-- **A-PERF-6 · S3 · measured · OPEN.** Wheel / pedal / pad polling allocates every frame (device lists, pad names,
+- **A-PERF-6 · S3 · measured · FIXED (2026-12-19: 184 -> 53 us, nothing allocated, `tests/input_read_test.gd`).** Wheel / pedal / pad polling allocates every frame (device lists, pad names,
   17 dictionaries in `PadMap.read`): 178 us a frame with 3 devices and 27 bindings.
 - **A-PERF-7 · S3 · suspected · FIXED (bb9edae).** `CarVisual.set_lights` rewrites every lamp material every frame for every car
   (~60-120 material updates a frame with 12 cars); the safety car's overrides too. Return when nothing changed.
@@ -330,9 +330,14 @@ measured on the old code (a scratch worktree at `c307458`, the same scenario) an
   `Career.add_session` (A-SESS-8 was there), `RemoteCarBuffer`, pits and race control (rendered race_test only),
   `TouchPrefs`. Dev tools in tests/ that check nothing: corners_print, inspect_*, raceline_plot, vehicle_bench,
   hud_demo, shot_track, drive_demo, menu_shots.
-- **A-REL-2 · S2 before any public release · read · OPEN.** No attribution ships: the export excludes `*.md`
+- **A-REL-2 · S2 before any public release · read · FIXED (2026-12-19: Settings > Account > About, `tests/credits_test.gd`).** Left for a public release: the car and circuit models have no licence for it, the pit crew and older tree models no source on record. No attribution ships: the export excludes `*.md`
   (`assets_credits.md`: 15 CC-BY 4.0 assets, the DEM), the WebRTC libraries' and Godot's licence notices are shown
   nowhere. A Credits page reading an included file plus `Engine.get_license_text()`.
+- **A-ECON-3 · S3 · reproduced · FIXED (2026-12-19, `tests/shop_test.gd`).** Enter twice in one frame on Upgrade bought two
+  stages (24,000 for an 8,000 one); a car bought during its trial was swapped back after the race.
+- **A-ECON-4 · S3 · read · OPEN (an economy decision).** With every car owned a blueprint reward gives nothing: 30 % of the
+  free packs are empty after the ad, and steps of the login calendar. Two taps a moment apart on Upgrade still buy two
+  stages. A purchase saves the credits first and the car or part after: killed in between, the credits are gone.
 - **A-REL-3 · S4 · read · OPEN (needs the phone: the Play Games plugin may want it).** `permissions/access_network_state=true` with nothing using it.
 - **A-REL-4 · S4 · OPEN.** 533 of the 737 warnings are "return value discarded" (`return_value_discarded=1`), which
   hides the kinds that point at bugs (39 incompatible ternaries, 59 integer divisions); compare.sh ignores the count.
@@ -379,7 +384,7 @@ measured on the old code (a scratch worktree at `c307458`, the same scenario) an
 - **A-NET-8 · S3 · read · OPEN.** The clock ping every 3 s for ever (`connection.gd:305`), the cause of the server's
   exhausted quota in 2026-11. 15-30 s once synced would cut a lobby's messages ~6×. An APK change; the user chose
   "not now" then.
-- **A-NET-9 · S3/S4 · read · OPEN.** Device-hosted races: a guest whose WebRTC link never opens stays polled for ever
+- **A-NET-9 · S3/S4 · reproduced · FIXED (2026-12-19, `tests/p2p_link_test.gd`; chat for guests of a device-hosted race still missing).** Device-hosted races: a guest whose WebRTC link never opens stays polled for ever
   (`p2p.gd:114-116`); `P2pSocket` continues after its awaits with `_pc` possibly null (`p2p.gd:210`); guests of a
   device-hosted race have no chat (`race_session.gd:220`, `app.gd:691`).
 - **A-SAVE-4 · S4 today · read · FIXED in part.** A pack whose file is not a plain name is dropped from the manifest
