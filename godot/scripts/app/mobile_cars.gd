@@ -212,7 +212,12 @@ static func upgrades(app: App, id: String, on_change: Callable) -> void:
 		if Garage.stage(id, st.part) >= Garage.MAX_STAGE:
 			acts.add_child(UIKit.label(I18n.t("Fully upgraded"), 22, UIKit.GOOD, true, 800))
 		else:
+			# (the stage this button shows the price of: a second press before the window is drawn again bought the next one
+			# at its own, higher price)
+			var drawn := Garage.stage(id, st.part)
 			acts.add_child(MobileUI.buy_button(I18n.t("Upgrade"), StoreScreen.fmt(Garage.stage_cost(id, st.part)), "credit", func() -> void:
+				if Garage.stage(id, st.part) != drawn:
+					return
 				if Garage.upgrade(id, st.part):
 					_self.render.call()
 				else:
@@ -319,9 +324,12 @@ static func reveal(app: App, id: String, on_done: Callable) -> void:
 	col.add_child(MobileUI.rarity_tag(id, 0))
 	col.add_child(UIKit.label(I18n.t("{n} PR", {"n": Garage.stats(car).pr}), 22, UIKit.TEXT, true, 700))
 	root.add_child(col)
-	var go := MobileUI.main_button(I18n.t("Continue"), func() -> void:
+	var close := func() -> void:
 		root.queue_free()
-		on_done.call())
+		on_done.call()
+	# (the back button closes it as Continue does: it left the page under it and the reveal stayed)
+	root.set_meta("close", close)
+	var go := MobileUI.main_button(I18n.t("Continue"), close)
 	go.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	go.position = Vector2(-280, -100)
 	var gh := Control.new()
@@ -330,5 +338,5 @@ static func reveal(app: App, id: String, on_done: Callable) -> void:
 	gh.add_child(go)
 	go.position = Vector2(-280, -96)
 	root.add_child(gh)
-	app.overlay_layer.add_child(root)
+	UIW.open_modal(app.overlay_layer, root, "reveal|" + id)
 	go.grab_focus.call_deferred()

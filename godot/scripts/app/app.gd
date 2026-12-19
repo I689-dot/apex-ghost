@@ -797,8 +797,8 @@ func open_settings() -> void:
 			session.apply_settings()
 		audio.set_levels(Settings.data.audio)
 		graphics.apply_quality())
-	# back on the screen under it, the pad's focus returns there
-	panel.tree_exited.connect(func() -> void: if is_instance_valid(ui) and is_inside_tree() and screen != "race": UIW.focus_first(ui))
+	# back on the screen under it, the pad's focus returns there (not with another modal still over that screen)
+	panel.tree_exited.connect(func() -> void: if is_instance_valid(ui) and is_inside_tree() and screen != "race" and top_modal() == null: UIW.focus_first(ui))
 
 # --------------------------------------------------------------- results ---
 

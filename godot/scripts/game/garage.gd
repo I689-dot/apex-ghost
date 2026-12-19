@@ -119,6 +119,9 @@ static func _unlock(id: String) -> void:
 	(g.bp as Dictionary).erase(id)
 	if g.goal == id:
 		g.goal = ""
+	# on trial until now: it is yours, so the next results do not give the car before it back (end_trial)
+	if str(g.get("trial", "")) == id:
+		g.trial = ""
 	Progression.save()
 
 ## Unlocked but not yet shown in the full-screen reveal (MobileCars.reveal); shown once.

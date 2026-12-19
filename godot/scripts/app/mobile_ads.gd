@@ -29,7 +29,6 @@ static func interstitial(app: App, on_done: Callable) -> void:
 
 static func _show(app: App, reward: bool, what: String, on_done: Callable) -> void:
 	var layer := Control.new()
-	layer.set_meta("modal", true)
 	UIKit.full(layer)
 	layer.mouse_filter = Control.MOUSE_FILTER_STOP
 	var bg := ColorRect.new()
@@ -64,7 +63,7 @@ static func _show(app: App, reward: bool, what: String, on_done: Callable) -> vo
 	var claim := UIKit.button(I18n.t("Claim reward"), func() -> void: pass, true)
 	claim.visible = false
 	col.add_child(claim)
-	app.overlay_layer.add_child(layer)
+	UIW.open_modal(app.overlay_layer, layer, "ad|" + what)
 	var total := REWARDED_S if reward else INTERSTITIAL_S
 	var state := {"t": 0.0, "done": false}
 	var finish := func(ok: bool) -> void:
