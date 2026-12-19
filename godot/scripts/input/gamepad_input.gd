@@ -22,18 +22,29 @@ var driving := Callable()
 var spectating := Callable()
 var paused := false
 var connected := false
-var _prev: Array = []
-var _held := {}
+## This frame's reading and the last one (swapped, never made again).
+var _pad := PadMap.State.new()
+var _was := PadMap.State.new()
+## The actions a pad holds (the HOLD buttons, the right stick to the sides), in the order they are pressed and let go:
+## held now, and wanted this frame.
+const HELD_ACTIONS: Array[String] = ["lookBack", "timing", "lookLeft", "lookRight"]
+var _held: Array[bool] = [false, false, false, false]
+var _want: Array[bool] = [false, false, false, false]
 var _mode := "menu"
 var _last_pad := -1
 var _trig := [{"analog": false, "v": 0.0, "t": 0}, {"analog": false, "v": 0.0, "t": 0}]
 var _wheel_re := RegEx.new()
+## The last name looked at in "auto" mode and whether it is a wheel's: the search makes a match object each time.
+var _wheel_name := ""
+var _wheel_named := false
 
 func _ready() -> void:
 	_wheel_re.compile("(?i)" + WHEEL_RE)
 	Input.joy_connection_changed.connect(_on_joy)
 
 func _on_joy(device: int, on: bool) -> void:
+	# read again here too: this must not depend on which of the signal's listeners is called first
+	JoyDevices.refresh()
 	var name := Input.get_joy_name(device)
 	if on:
 		connected = true
@@ -51,7 +62,7 @@ func pause_pad(on: bool) -> void:
 
 ## The controller in use: the one touched most recently.
 func active_pad() -> int:
-	var pads := Input.get_connected_joypads()
+	var pads := JoyDevices.ids()
 	if pads.is_empty():
 		return -1
 	if _last_pad in pads:
@@ -61,8 +72,18 @@ func active_pad() -> int:
 
 func is_wheel(name: String) -> bool:
 	var m: String = Settings.data.wheel.mode
-	return m == "wheel" or (m == "auto" and _wheel_re.search(name) != null)
+	if m != "auto":
+		return m == "wheel"
+	if name != _wheel_name:
+		_wheel_name = name
+		_wheel_named = _wheel_re.search(name) != null
+	return _wheel_named
 
+## A standard button pressed this frame and not the one before.
+func _pressed(i: int) -> bool:
+	return _pad.pressed[i] and not _was.pressed[i]
+
+## Every frame: nothing here builds an array, a dictionary or a string (measured by tests/input_read_test.gd).
 func _process(_dt: float) -> void:
 	var dev := -1 if paused else active_pad()
 	if dev < 0:
@@ -70,89 +91,92 @@ func _process(_dt: float) -> void:
 			_release()
 		return
 	# the pad touched last wins when several are plugged in
-	for d in Input.get_connected_joypads():
+	for d in JoyDevices.ids():
 		if d != dev and (Input.is_joy_button_pressed(d, JOY_BUTTON_A) or Input.is_joy_button_pressed(d, JOY_BUTTON_START)):
 			dev = d
 			_last_pad = d
 	connected = true
-	var pad := PadMap.read(dev)
-	var now: Array = []
-	for b: Dictionary in pad.buttons:
-		now.append(b.pressed)
+	PadMap.read(dev, _pad)
 	var next := "drive" if driving.is_valid() and driving.call() else "menu"
 	if next != _mode:
 		_release()
 		_mode = next
 		# the button that switched the mode (Start, A on "Resume"…) must not act again in the new one
-		_prev = now
+		_keep_reading()
 		return
-	var pressed := func(i: int) -> bool: return now[i] and not (_prev.size() > i and _prev[i])
 	if _mode == "drive":
-		_drive(pad, now, pressed, spectating.is_valid() and spectating.call())
+		_drive(spectating.is_valid() and spectating.call())
 	else:
-		_menu(pressed)
-	_prev = now
+		_menu()
+	_keep_reading()
+
+## This frame's reading becomes the last one; the next frame fills the other.
+func _keep_reading() -> void:
+	var last := _was
+	_was = _pad
+	_pad = last
 
 # ------------------------------------------------------------- driving ---
 
-func _drive(pad: Dictionary, now: Array, pressed: Callable, spec: bool) -> void:
+func _drive(spec: bool) -> void:
 	var pd: Dictionary = InputState.pad
 	var s: Dictionary = Settings.data.pad
-	var val := func(i: int) -> float: return pad.buttons[i].value
 	pd.active = true
 	KeyboardDriver.PAD.rateScale = s.steerSpeed
 	KeyboardDriver.PAD.speedSens = s.speedSens
-	pd.wheel = is_wheel(pad.name)
+	pd.wheel = is_wheel(_pad.name)
 	if pd.wheel:
 		# a wheel: its angle as it is (the soft lock and no filters), linear pedals with the brake's own curve
-		var ax: float = pad.axes[0]
+		var ax := _pad.axes[0]
 		pd.steer = -(0.0 if absf(ax) < 0.002 else ax)
-		pd.throttle = clampf((val.call(7) - 0.02) / 0.96, 0.0, 1.0)
-		pd.brake = pow(clampf((val.call(6) - 0.02) / 0.96, 0.0, 1.0), Settings.data.wheel.brakeCurve)
+		pd.throttle = clampf((_pad.value[7] - 0.02) / 0.96, 0.0, 1.0)
+		pd.brake = pow(clampf((_pad.value[6] - 0.02) / 0.96, 0.0, 1.0), Settings.data.wheel.brakeCurve)
 	else:
 		var stick: bool = s.pedals == "rightStick"
-		var ry: float = pad.axes[3]
+		var ry := _pad.axes[3]
 		# on / off triggers (a Switch Pro's ZL and ZR): pressed and held, they rise to full over the player's ramp
-		var raw_thr := maxf(0.0, -ry) if stick else _digital_ramp(0, val.call(7))
-		var raw_brk := maxf(0.0, ry) if stick else _digital_ramp(1, val.call(6))
+		var raw_thr := maxf(0.0, -ry) if stick else _digital_ramp(0, _pad.value[7])
+		var raw_brk := maxf(0.0, ry) if stick else _digital_ramp(1, _pad.value[6])
 		pd.throttle = _shape_pedal(raw_thr, s.throttleCurve, s.throttleDeadzone, s.throttleSaturation)
 		# a finer brake curve: the short trigger travel is spent mostly around the locking point (ACC "brake gamma")
 		pd.brake = _shape_pedal(raw_brk, s.brakeCurve, s.brakeDeadzone, s.brakeSaturation)
-		pd.steer = -_shape_steer(pad.axes[0])  # + = left
-	pd.handbrake = 1.0 if now[BTN.A] else 0.0
+		pd.steer = -_shape_steer(_pad.axes[0])  # + = left
+	pd.handbrake = 1.0 if _pad.pressed[BTN.A] else 0.0
 	# A also confirms (skips the intro); the handbrake is harmless then
-	if pressed.call(BTN.A):
+	if _pressed(BTN.A):
 		_tap_key(KEY_ENTER)
 	if spec:
 		# change the car you watch
-		if pressed.call(BTN.LEFT) or pressed.call(BTN.LB):
+		if _pressed(BTN.LEFT) or _pressed(BTN.LB):
 			_tap_key(KEY_LEFT)
-		if pressed.call(BTN.RIGHT) or pressed.call(BTN.RB):
+		if _pressed(BTN.RIGHT) or _pressed(BTN.RB):
 			_tap_key(KEY_RIGHT)
-		if pressed.call(BTN.MENU):
+		if _pressed(BTN.MENU):
 			_tap_action("pause")
 		return
 	for t: Array in TAP:
-		if pressed.call(t[0]):
+		if _pressed(t[0]):
 			_tap_action(t[1])
-	var want := {}
+	for a in HELD_ACTIONS.size():
+		_want[a] = false
 	for h: Array in HOLD:
-		if now[h[0]]:
-			want[h[1]] = true
-	var rx: float = pad.axes[2]
+		if _pad.pressed[h[0]]:
+			_want[HELD_ACTIONS.find(h[1])] = true
+	var rx := _pad.axes[2]
 	# (the right stick drives the pedals in that mode: no looking with it)
 	if s.pedals != "rightStick":
 		if rx < -0.6:
-			want["lookLeft"] = true
+			_want[2] = true
 		if rx > 0.6:
-			want["lookRight"] = true
-	for a: String in _held.keys():
-		if not want.has(a):
-			_press_action(a, false)
-	for a: String in want.keys():
-		if not _held.has(a):
-			_press_action(a, true)
-	_held = want
+			_want[3] = true
+	# let go first, then press
+	for a in HELD_ACTIONS.size():
+		if _held[a] and not _want[a]:
+			_press_action(HELD_ACTIONS[a], false)
+	for a in HELD_ACTIONS.size():
+		if _want[a] and not _held[a]:
+			_press_action(HELD_ACTIONS[a], true)
+		_held[a] = _want[a]
 
 ## Stick → steering: dead zone with the rest of the travel rescaled (no jump at its edge), full lock a little before
 ## the rim and the player's response curve.
@@ -184,9 +208,10 @@ func _digital_ramp(i: int, raw: float) -> float:
 	return s.v
 
 func _release() -> void:
-	for a: String in _held.keys():
-		_press_action(a, false)
-	_held.clear()
+	for a in HELD_ACTIONS.size():
+		if _held[a]:
+			_press_action(HELD_ACTIONS[a], false)
+			_held[a] = false
 	var pd: Dictionary = InputState.pad
 	pd.active = false
 	pd.throttle = 0.0
@@ -196,9 +221,9 @@ func _release() -> void:
 
 # --------------------------------------------------------------- menus ---
 
-func _menu(pressed: Callable) -> void:
+func _menu() -> void:
 	# focus navigation and A are Godot's ui_* actions; B and Menu go back
-	if pressed.call(BTN.B) or pressed.call(BTN.MENU):
+	if _pressed(BTN.B) or _pressed(BTN.MENU):
 		var f := get_viewport().gui_get_focus_owner()
 		if f is LineEdit or f is TextEdit:
 			f.release_focus()  # Esc must reach the window

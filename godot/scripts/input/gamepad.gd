@@ -17,7 +17,7 @@ static func rumble(strength: float, duration_ms: float = 120.0) -> void:
 	var s := clampf(strength, 0.0, 1.0)
 	if s <= 0.01:
 		return
-	for id in Input.get_connected_joypads():
+	for id in JoyDevices.ids():
 		Input.start_joy_vibration(id, s * 0.7, s, duration_ms / 1000.0)
 	if s > 0.3 and DisplayServer.is_touchscreen_available() and TouchPrefs.get_pref("haptics"):
 		Input.vibrate_handheld(int(duration_ms * s))

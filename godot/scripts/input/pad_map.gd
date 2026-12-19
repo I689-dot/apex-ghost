@@ -14,13 +14,14 @@ const _JOY := [
 	JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_GUIDE,
 ]
 
+const _AXES := [JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y, JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y]
+
 ## Storage key of a pad: its name without decoration.
 static func pad_key(id: String) -> String:
 	return " ".join(id.to_lower().split(" ", false)).strip_edges().substr(0, 80)
 
-## "custom", "standard" or "raw" (Godot knows the pad's mapping).
-static func layout_kind(device: int) -> String:
-	var custom: Variant = Settings.data.pad.layouts.get(pad_key(Input.get_joy_name(device)), null)
+## "custom" (the player's own layout), "standard" (Godot knows the pad's mapping) or "raw".
+static func layout_kind(device: int, custom: Variant) -> String:
 	if custom != null:
 		return "custom"
 	return "standard" if Input.is_joy_known(device) else "raw"
@@ -35,34 +36,41 @@ static func source_value(device: int, s: Variant) -> float:
 	var span := (1.0 - rest) if s.dir > 0 else (rest + 1.0)
 	return clampf(((v - rest) * s.dir) / (span if span != 0.0 else 1.0), 0.0, 1.0)
 
-## {buttons: [{pressed, value}] × 17, axes: [LX, LY, RX, RY], layout, name}.
-static func read(device: int) -> Dictionary:
-	var kind := layout_kind(device)
-	var layout: Variant = Settings.data.pad.layouts.get(pad_key(Input.get_joy_name(device)), null) if kind == "custom" else null
-	var buttons: Array = []
+## What a controller reads, in the standard layout. The caller keeps one and read() fills it again every frame (a new
+## dictionary per button and per frame until 2026-12: the audit, A-PERF-6); to compare two frames, keep two.
+class State:
+	extends RefCounted
+	var pressed: Array[bool] = []
+	var value: Array[float] = []
+	## LX, LY, RX, RY.
+	var axes: Array[float] = [0.0, 0.0, 0.0, 0.0]
+	## layout_kind's answer.
+	var layout := ""
+	var name := ""
+
+	func _init() -> void:
+		pressed.resize(STD_BUTTONS)
+		value.resize(STD_BUTTONS)
+
+static func read(device: int, into: State) -> void:
+	var custom: Variant = Settings.data.pad.layouts.get(JoyDevices.key_of(device), null)
+	into.layout = layout_kind(device, custom)
+	into.name = JoyDevices.name_of(device)
+	if custom == null:
+		for i in STD_BUTTONS:
+			if i == 6 or i == 7:
+				into.value[i] = maxf(0.0, Input.get_joy_axis(device, JOY_AXIS_TRIGGER_LEFT if i == 6 else JOY_AXIS_TRIGGER_RIGHT))
+				into.pressed[i] = into.value[i] > 0.5
+			else:
+				into.pressed[i] = Input.is_joy_button_pressed(device, _JOY[i])
+				into.value[i] = 1.0 if into.pressed[i] else 0.0
+		for i in 4:
+			into.axes[i] = Input.get_joy_axis(device, _AXES[i])
+		return
 	for i in STD_BUTTONS:
-		var v := 0.0
-		var pressed := false
-		if layout != null:
-			var s: Variant = layout.buttons[i] if i < layout.buttons.size() else null
-			v = source_value(device, s)
-			pressed = Input.is_joy_button_pressed(device, int(s.b)) if s != null and s.has("b") else v > 0.5
-		elif i == 6:
-			v = maxf(0.0, Input.get_joy_axis(device, JOY_AXIS_TRIGGER_LEFT))
-			pressed = v > 0.5
-		elif i == 7:
-			v = maxf(0.0, Input.get_joy_axis(device, JOY_AXIS_TRIGGER_RIGHT))
-			pressed = v > 0.5
-		else:
-			pressed = Input.is_joy_button_pressed(device, _JOY[i])
-			v = 1.0 if pressed else 0.0
-		buttons.append({"pressed": pressed, "value": v})
-	var axes := [0.0, 0.0, 0.0, 0.0]
-	var std := [JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y, JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y]
+		var s: Variant = custom.buttons[i] if i < custom.buttons.size() else null
+		into.value[i] = source_value(device, s)
+		into.pressed[i] = into.value[i] > 0.5
 	for i in 4:
-		if layout != null:
-			var s: Variant = layout.axes[i] if i < layout.axes.size() else null
-			axes[i] = Input.get_joy_axis(device, int(s.a)) * s.dir if s != null else 0.0
-		else:
-			axes[i] = Input.get_joy_axis(device, std[i])
-	return {"buttons": buttons, "axes": axes, "layout": kind, "name": Input.get_joy_name(device)}
+		var s: Variant = custom.axes[i] if i < custom.axes.size() else null
+		into.axes[i] = Input.get_joy_axis(device, int(s.a)) * s.dir if s != null else 0.0

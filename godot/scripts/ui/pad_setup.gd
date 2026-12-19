@@ -24,6 +24,7 @@ var _held: Dictionary = {}
 var _still := 0
 var _last_axes: Array = []
 var _device := -1
+var _state := PadMap.State.new()
 
 func _init(pad: GamepadInput) -> void:
 	gamepad = pad
@@ -142,9 +143,9 @@ func _process(_dt: float) -> void:
 		return
 	if _i >= 0:
 		_learn(d)
-	var v := PadMap.read(d)
+	PadMap.read(d, _state)
 	var names := {"custom": "Your setup", "standard": "Standard", "raw": "Unknown: set up the buttons below"}
-	_status.text = "%s: %s · %s" % [I18n.t("Controller"), Input.get_joy_name(d).substr(0, 60), I18n.t(names[v.layout])]
+	_status.text = "%s: %s · %s" % [I18n.t("Controller"), Input.get_joy_name(d).substr(0, 60), I18n.t(names[_state.layout])]
 	var raw_b := []
 	var rb := _raw_buttons(d)
 	for k in rb.size():
@@ -152,7 +153,7 @@ func _process(_dt: float) -> void:
 			raw_b.append(str(k))
 	var raw_a := _raw_axes(d).map(func(x: float) -> String: return "%.2f" % x)
 	_live.text = "%s %.2f · %s %.2f · %s %.2f — %s: %s · %s: %s" % [
-		I18n.t("Throttle"), v.buttons[7].value, I18n.t("Brake"), v.buttons[6].value, I18n.t("Steer"), v.axes[0],
+		I18n.t("Throttle"), _state.value[7], I18n.t("Brake"), _state.value[6], I18n.t("Steer"), _state.axes[0],
 		I18n.t("raw buttons"), " ".join(raw_b) if not raw_b.is_empty() else "–", I18n.t("axes"), " ".join(raw_a)]
 
 ## The control learned last: the next question waits until it is let go.
