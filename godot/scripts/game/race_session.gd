@@ -204,11 +204,16 @@ func load_session(progress: Callable) -> void:
 		_load_safety_car()
 	await step.call(I18n.t("Drawing the racing line"))
 	_attach_line_extras(tuned)
+	# your best lap's ghost: built as the first good lap ended, it held a frame for 80 ms
+	if not spectator:
+		await ensure_ghost_visual()
 	if track_data.get("pitLane") != null:
 		_build_pit_lane()
 	local_tracker = make_tracker(0.0)
 
 	await step.call(I18n.t("Preparing the TV intro"))
+	# the race ends on them (and T or a replay asks for them): placing the towers held a frame for 50 ms
+	tv_cameras()
 	_build_cinematic(entries)
 	hud = Hud.new()
 	hud.set_track(track_data)
