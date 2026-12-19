@@ -204,13 +204,32 @@ static func image(path: String, size: Vector2 = Vector2.ZERO, expand: bool = fal
 
 # ----------------------------------------------------------------- modals ---
 
+## Puts a modal over the screen: every modal opens through here (the audit, A-APP-11). The control that opened it loses
+## the focus at once: the modal takes it only at the end of the frame, and a second Enter or pad A in the same frame (one
+## frame is 33 ms in a phone's menus) pressed the button under it again: two Settings, two ads paying twice. A finger or
+## the mouse cannot: the modal covers the screen. `key`: what it shows, for only_one (UIW.modal's come with modal_head).
+static func open_modal(parent: Node, root: Control, key: String = "") -> void:
+	root.set_meta("modal", true)
+	parent.add_child(root)
+	if root.is_inside_tree():
+		root.get_viewport().gui_release_focus()
+	if key != "":
+		only_one(root, key)
+
+## One modal of a kind at a time, however it was opened twice: the one already open with the same key goes and the new
+## one stays, so what its opener is about to do with it works. Others under it (the settings under a confirm) stay.
+static func only_one(root: Control, key: String) -> void:
+	root.set_meta("modal_key", key)
+	for other: Node in root.get_parent().get_children():
+		if other != root and str(other.get_meta("modal_key", "")) == key and not other.is_queued_for_deletion():
+			other.queue_free()
+
 ## A modal card over a dimmed screen. Returns {root, body}: add content to body; free root to close. Esc, the pad's B
 ## and the phone's back button close the top one (App.go_back), calling root's "close" meta when it has one.
 static func modal(parent: Node, min_width: int = 460, full_height: bool = false) -> Dictionary:
 	var root := Control.new()
 	UIKit.full(root)
 	root.theme = UIKit.theme
-	root.set_meta("modal", true)
 	var dim := ColorRect.new()
 	dim.color = Color(0.01, 0.02, 0.05, 0.72)
 	UIKit.full(dim)
@@ -250,7 +269,7 @@ static func modal(parent: Node, min_width: int = 460, full_height: bool = false)
 	hatch.offset_bottom = 18
 	over.add_child(hatch)
 	card.add_child(over)
-	parent.add_child(root)
+	open_modal(parent, root)
 	root.modulate.a = 0.0
 	root.create_tween().tween_property(root, "modulate:a", 1.0, 0.14)
 	UIW.focus_first.call_deferred(body)
@@ -270,7 +289,9 @@ static func modal_head(body: Control, title: String, close: Callable, kicker: St
 	head.add_child(x)
 	body.add_child(head)
 	if body.has_meta("modal_root"):
-		(body.get_meta("modal_root") as Node).set_meta("close", close)
+		var root: Control = body.get_meta("modal_root")
+		root.set_meta("close", close)
+		only_one(root, kicker + "|" + title)
 
 ## A flat × button.
 static func close_button(cb: Callable) -> Button:

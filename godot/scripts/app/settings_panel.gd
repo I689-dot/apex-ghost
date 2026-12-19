@@ -66,7 +66,6 @@ static func build(app: App, on_change: Callable) -> Control:
 	var root := Control.new()
 	UIKit.full(root)
 	root.theme = UIKit.theme
-	root.set_meta("modal", true)
 	var dim := ColorRect.new()
 	dim.color = Color(0.012, 0.02, 0.05, 0.97)
 	UIKit.full(dim)
@@ -195,7 +194,7 @@ static func build(app: App, on_change: Callable) -> Control:
 		if (g[2] as Array).has(start):
 			ok = true
 	_self.show.call(start if ok else "graphics")
-	app.overlay_layer.add_child(root)
+	UIW.open_modal(app.overlay_layer, root, "settings")
 	root.modulate.a = 0.0
 	root.create_tween().tween_property(root, "modulate:a", 1.0, 0.15)
 	UIW.focus_first.call_deferred(holder)
@@ -479,10 +478,7 @@ static func _interface(col: Control, changed: Callable, app: App = null) -> void
 	var h: Dictionary = S.hud
 	var edit := UIKit.button(I18n.t("Edit layout"), func() -> void:
 		var ed := HudEditor.new()
-		if app != null:
-			app.overlay_layer.add_child(ed)
-		else:
-			col.get_tree().root.add_child(ed)
+		UIW.open_modal(app.overlay_layer if app != null else col.get_tree().root, ed, "hud_editor")
 		ed.closed.connect(changed), true)
 	col.add_child(_row(I18n.t("HUD layout"), edit, I18n.t("Move and size every block of the race HUD: the timing tower, the times, the dial, the map, the tyres.")))
 	_range(col, I18n.t("HUD size"), "", h, "scale", 0.7, 1.4, 0.05, _pct, changed)

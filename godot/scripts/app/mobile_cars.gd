@@ -319,9 +319,12 @@ static func reveal(app: App, id: String, on_done: Callable) -> void:
 	col.add_child(MobileUI.rarity_tag(id, 0))
 	col.add_child(UIKit.label(I18n.t("{n} PR", {"n": Garage.stats(car).pr}), 22, UIKit.TEXT, true, 700))
 	root.add_child(col)
-	var go := MobileUI.main_button(I18n.t("Continue"), func() -> void:
+	var close := func() -> void:
 		root.queue_free()
-		on_done.call())
+		on_done.call()
+	# (the back button closes it as Continue does: it left the page under it and the reveal stayed)
+	root.set_meta("close", close)
+	var go := MobileUI.main_button(I18n.t("Continue"), close)
 	go.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	go.position = Vector2(-280, -100)
 	var gh := Control.new()
@@ -330,5 +333,5 @@ static func reveal(app: App, id: String, on_done: Callable) -> void:
 	gh.add_child(go)
 	go.position = Vector2(-280, -96)
 	root.add_child(gh)
-	app.overlay_layer.add_child(root)
+	UIW.open_modal(app.overlay_layer, root, "reveal|" + id)
 	go.grab_focus.call_deferred()
