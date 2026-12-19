@@ -40,6 +40,8 @@ const STATES_PER_PACKET := 2
 const INTERP_DELAY_MS := 150
 const MAX_EXTRAPOLATION_MS := 250
 const SNAP_DISTANCE_M := 12
+## A car drawn in the present is snapped only when it is off by more than this many seconds of its own speed.
+const SNAP_SECONDS := 0.6
 
 const RECONNECT_GRACE_MS := 30000
 const LOAD_TIMEOUT_MS := 45000

@@ -21,6 +21,13 @@ var _ws: WebSocketPeer = null
 var _local: Variant = null  # LocalRoom.LocalSocket (offline) or P2p.P2pSocket (a race hosted on a device)
 var _samples: Array = []
 var _offset := 0.0
+## The newest estimate of it, which _offset is eased onto (server_now), and when it last moved.
+var _offset_to := 0.0
+var _slew_at := 0.0
+## A clock this far out (ms) is set, not eased.
+const OFFSET_STEP_MS := 250.0
+## The clock moves at most this much per ms of real time: never backwards, never a visible step.
+const OFFSET_SLEW := 0.03
 var _ping_at := -1.0
 var _ping_burst := 0
 var _ka_at := -1.0
@@ -184,6 +191,8 @@ func _on_json(msg: Dictionary) -> void:
 			_flush_backlog()
 			# first estimate (no round trip yet); kept relative to the local clock like the pong estimates
 			_offset = msg.serverTime - _now_ms()
+			_offset_to = _offset
+			_slew_at = _now_ms()
 			_samples = []
 			_set_state("open")
 			_start_timers()
@@ -194,7 +203,10 @@ func _on_json(msg: Dictionary) -> void:
 			if _samples.size() > 16:
 				_samples.pop_front()
 			var est := ClockSync.estimate_offset(_samples)
-			_offset = est.offset
+			# (a step of a few ms moved every other car, drawn in the present at 250 km/h, by a metre at once)
+			_offset_to = est.offset
+			if absf(_offset_to - _offset) > OFFSET_STEP_MS:
+				_offset = _offset_to
 			rtt = est.rtt
 			return
 		"error":
@@ -243,7 +255,11 @@ func _set_state(s: String) -> void:
 
 ## Current server time estimate (ms).
 func server_now() -> float:
-	return _now_ms() + _offset
+	var now := _now_ms()
+	if _offset != _offset_to:
+		_offset = move_toward(_offset, _offset_to, maxf(0.0, now - _slew_at) * OFFSET_SLEW)
+	_slew_at = now
+	return now + _offset
 
 func send_json(msg: Dictionary) -> void:
 	if not _is_open():

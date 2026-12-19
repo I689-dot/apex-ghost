@@ -9,8 +9,12 @@ extends RefCounted
 const BUF := 32
 ## A stamp this far off the stream is a clock jump, not a late packet.
 const RESYNC_MS := 3000.0
-## Drawn in the present: predicted at most this far past the newest sample (ms), then held.
-const PREDICT_MAX_MS := 500.0
+## Drawn in the present: predicted at most this far past the newest sample (ms), then held. A car at 250 km/h held after
+## half a second, then moved tens of metres when the connection caught up, read as a teleport: a late stream is predicted
+## for longer, its turn and its braking fading out so the guess stays on the road.
+const PREDICT_MAX_MS := 1200.0
+## The acceleration is measured over about this long (ms): from two samples 50 ms apart it was mostly noise.
+const ACC_WINDOW_MS := 150.0
 ## Prediction steps over that span (the path is integrated, not a straight line).
 const PREDICT_STEPS := 8
 
@@ -99,14 +103,21 @@ func sample(server_now: float, dt: float, delay_ms: float = Const.INTERP_DELAY_M
 		var ahead := minf(maxf(0.0, t - base.t), PREDICT_MAX_MS if delay_ms == 0.0 else Const.MAX_EXTRAPOLATION_MS) / 1000.0
 		o.extrapolating = ahead > 0.0
 		if ahead > 0.0:
-			# acceleration along the path, from the last two samples
+			# acceleration along the path, against the sample about ACC_WINDOW_MS older
 			var acc := 0.0
+			var wy := base.wy
 			if base == newest and _count > 1:
-				var prev: CarState = _states[(_head - 1 + BUF) % BUF]
+				var prev: CarState = newest
+				for k in range(1, _count):
+					prev = _states[(_head - k + BUF) % BUF]
+					if newest.t - prev.t >= ACC_WINDOW_MS:
+						break
 				var span2 := (newest.t - prev.t) / 1000.0
-				if span2 > 0.01 and span2 < 0.3:
+				if span2 > 0.02 and span2 < 0.5:
 					acc = (Vector2(newest.vx, newest.vz).length() - Vector2(prev.vx, prev.vz).length()) / span2
-			_predict(o, base, ahead, clampf(acc, -35.0, 15.0) * 0.8)
+				# (one sample's yaw rate is noisy over a kerb)
+				wy = newest.wy * 0.7 + prev.wy * 0.3
+			_predict(o, base, ahead, clampf(acc, -35.0, 15.0) * 0.8, wy)
 		o.t = t
 
 	# smooth out discontinuities: compare with where we would be if we continued last frame
@@ -115,13 +126,18 @@ func sample(server_now: float, dt: float, delay_ms: float = Const.INTERP_DELAY_M
 		var e := pred - (Vector3(o.px, o.py, o.pz) + _err)
 		var d2 := e.length_squared()
 		var tgt := _err + e
-		var snap2 := Const.SNAP_DISTANCE_M * Const.SNAP_DISTANCE_M
+		# (a fixed 12 m is under a fifth of a second at 250 km/h: fast cars teleported on every late packet)
+		var snap := float(Const.SNAP_DISTANCE_M)
+		if delay_ms == 0.0:
+			snap = maxf(snap, Vector2(o.vx, o.vz).length() * Const.SNAP_SECONDS)
+		var snap2 := snap * snap
 		if tgt.length_squared() > snap2 or d2 > snap2:
 			_err = Vector3.ZERO # too far: snap
 		elif d2 > 0.0004:
 			_err = tgt
 	# a prediction is corrected over a little longer: its errors are larger and a quick snap reads as a twitch
-	var decay := exp(-dt / (0.18 if delay_ms == 0.0 else 0.12))
+	# (a big one a little faster: a car drawn metres beside where it is hides where it is going)
+	var decay := exp(-dt / ((0.12 if _err.length_squared() > 4.0 else 0.2) if delay_ms == 0.0 else 0.12))
 	_err *= decay
 	o.px += _err.x
 	o.py += _err.y
@@ -135,9 +151,10 @@ func reset() -> void:
 	_has_last = false
 	_err = Vector3.ZERO
 
-## Dead reckoning over `ahead` s: the velocity turns at the sampled yaw rate and its speed changes at acc (m/s^2,
-## along the path, never through zero). Height follows the vertical speed; the orientation integrates the angular velocity.
-static func _predict(o: CarState, b: CarState, ahead: float, acc: float) -> void:
+## Dead reckoning over `ahead` s: the velocity turns at yaw rate wy and its speed changes at acc (m/s^2, along the path,
+## never through zero); past 0.3 s both are guesses and fade out (a car keeps its line, not its arc for ever). Height
+## follows the vertical speed; the heading follows the path's turn, so the car points where it moves.
+static func _predict(o: CarState, b: CarState, ahead: float, acc: float, wy: float) -> void:
 	var h := ahead / PREDICT_STEPS
 	var speed := Vector2(b.vx, b.vz).length()
 	var x := 0.0
@@ -146,7 +163,9 @@ static func _predict(o: CarState, b: CarState, ahead: float, acc: float) -> void
 	var vz := b.vz
 	for i in PREDICT_STEPS:
 		var tm := (i + 0.5) * h
-		var a := b.wy * tm
+		if tm >= 0.3:
+			tm = 0.3 + (tm - 0.3) * maxf(0.0, 1.0 - (tm - 0.3) / 0.6) * 0.5
+		var a := wy * tm
 		var k := maxf(0.0, 1.0 + (acc * tm) / speed) if speed > 0.5 else 1.0
 		var c := cos(a)
 		var s := sin(a)
@@ -159,7 +178,8 @@ static func _predict(o: CarState, b: CarState, ahead: float, acc: float) -> void
 	o.pz = b.pz + z
 	o.vx = vx
 	o.vz = vz
-	_integrate_rotation(o, b.wx * ahead, b.wy * ahead, b.wz * ahead)
+	var turn := atan2(b.vz * vx - b.vx * vz, b.vx * vx + b.vz * vz) if speed > 2.0 else wy * minf(ahead, 0.3)
+	_integrate_rotation(o, 0.0, turn, 0.0)
 
 static func _hermite(o: CarState, a: CarState, b: CarState, u: float, span: float) -> void:
 	var u2 := u * u
