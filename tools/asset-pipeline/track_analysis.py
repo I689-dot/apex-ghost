@@ -569,12 +569,14 @@ if TRACE_REVERSE:
     halfL, halfR = [halfR[0]] + halfR[1:][::-1], [halfL[0]] + halfL[1:][::-1]
     d0 = -d0
 p0 = pts[0].copy()
-k = 5
-ker = np.ones(2 * k + 1) / (2 * k + 1)
+# (not "k": the loops below use that name, and the padding read from it rotated the smoothed heights 6 points, 30 m,
+# along the lap: the centreline stood up to 3 m over or under the road on Suzuka's slopes)
+SMOOTH_PAD = 5
+ker = np.ones(2 * SMOOTH_PAD + 1) / (2 * SMOOTH_PAD + 1)
 
 
 def circ_smooth(a: np.ndarray) -> np.ndarray:
-    return np.convolve(np.concatenate([a[-k:], a, a[:k]]), ker, mode="valid")
+    return np.convolve(np.concatenate([a[-SMOOTH_PAD:], a, a[:SMOOTH_PAD]]), ker, mode="valid")
 
 
 def resample(xz: np.ndarray, n: int):

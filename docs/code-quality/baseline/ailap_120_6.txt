@@ -4,22 +4,22 @@ Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
 [boot] settings loaded
 [boot] packs
 ▶ AI lap: Wrenfeld F6 GT3 R on Shanghai International Circuit
-  racing line built in 3 ms
+  racing line built in 5 ms
   quasi-steady-state lap on the racing line: 1:54.749
     t=  0 s  lap distance   -10 m    0 km/h
     t= 20 s  lap distance   605 m   83 km/h
     t= 40 s  lap distance  1361 m   66 km/h
     t= 60 s  lap distance  2200 m  142 km/h
     t= 80 s  lap distance  2947 m   97 km/h
-    t=100 s  lap distance  3880 m  240 km/h
+    t=100 s  lap distance  3881 m  240 km/h
     t=120 s  lap distance  4838 m  186 km/h
-  lap 1: 2:12.248 (out)
-    t=140 s  lap distance  5812 m  132 km/h
-    t=160 s  lap distance  6500 m  184 km/h
-    t=180 s  lap distance  7333 m  178 km/h
-    t=200 s  lap distance  8093 m  195 km/h
-    t=220 s  lap distance  8848 m  199 km/h
-    t=240 s  lap distance  9956 m   77 km/h
-  lap 2: 2:07.019
-skill 0.97: lap 2:07.019, resets 0, top 259 km/h, finished=true, off the track 0 times
-exit=0 seconds=20
+  lap 1: 2:12.250 (out)
+    t=140 s  lap distance  5811 m  132 km/h
+    t=160 s  lap distance  6498 m  185 km/h
+    t=180 s  lap distance  7332 m  178 km/h
+    t=200 s  lap distance  8091 m  195 km/h
+    t=220 s  lap distance  8846 m  199 km/h
+    t=240 s  lap distance  9955 m   76 km/h
+  lap 2: 2:07.047
+skill 0.97: lap 2:07.047, resets 0, top 259 km/h, finished=true, off the track 0 times
+exit=0 seconds=21

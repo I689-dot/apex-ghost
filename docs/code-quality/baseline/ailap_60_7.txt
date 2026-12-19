@@ -10,14 +10,14 @@ Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
     t= 20 s  lap distance   659 m  131 km/h
     t= 40 s  lap distance  1546 m  154 km/h
     t= 60 s  lap distance  2327 m  140 km/h
-    t= 80 s  lap distance  3215 m  118 km/h
-    t=100 s  lap distance  4010 m  151 km/h
-  lap 1: 1:51.464 (out)
-    t=120 s  lap distance  5150 m   98 km/h
+    t= 80 s  lap distance  3214 m  118 km/h
+    t=100 s  lap distance  4009 m  152 km/h
+  lap 1: 1:51.481 (out)
+    t=120 s  lap distance  5149 m   98 km/h
     t=140 s  lap distance  6036 m  107 km/h
-    t=160 s  lap distance  6819 m  124 km/h
-    t=180 s  lap distance  7737 m  140 km/h
+    t=160 s  lap distance  6818 m  125 km/h
+    t=180 s  lap distance  7736 m  141 km/h
     t=200 s  lap distance  8431 m  151 km/h
-  lap 2: 1:44.935
-skill 0.97: lap 1:44.935, resets 0, top 256 km/h, finished=true, off the track 0 times
-exit=0 seconds=9
+  lap 2: 1:44.920
+skill 0.97: lap 1:44.920, resets 0, top 256 km/h, finished=true, off the track 0 times
+exit=0 seconds=11
