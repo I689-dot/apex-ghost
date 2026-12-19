@@ -2167,3 +2167,16 @@ Found while the new physics was checked in full races; both were there before it
   held down, both there to the end of the race (two or three of twelve, in some races). It is now not solid until clear
   of the others, the pit lane's rule. That rule itself was half a rule: a car that is not solid kept its collision layer,
   so the solid ones still hit it; it leaves the layer too.
+
+## Godot: open audit items closed after the physics pass (2026-12-19)
+
+- **The tyre in a spin** (A-PHYS-2, `tests/tyre_test.gd`): a hot tyre's stiffness took the slip angle past 90 degrees,
+  where the tangent flips: in 390 of 10,860 cases the side force pushed the car along its slide. The angle is capped at
+  87 degrees; normal driving is the same to the last digit.
+- **The slipstream** (A-AI-2, `tests/wake_test.gd`) is worked out in the physics step (75 ms to build up at any rate), from
+  every car, not once per drawn frame from the cars the camera saw: a race goes the same on a phone, a PC and with
+  another camera. An online guest's car reads the same list as the host's.
+- **Incidents** (A-SESS-5, `tests/incident_test.gd`): hits within 3 s are one incident, at the highest (iRacing's rule).
+  One touch of a wall had counted 4.4 on average, up to 16: Safety Ratings earned before are lower than they should be.
+- **Other drivers' cars** (A-NET-5, `tests/netsmooth_test.gd`): the website's smoothing of 2026-11-17. A 0.7 s hitch at
+  250 km/h: the biggest jump in a frame 7.04 -> 0.10 m, the worst error 7.10 -> 1.76 m.
