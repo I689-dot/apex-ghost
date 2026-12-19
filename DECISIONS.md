@@ -1771,35 +1771,6 @@ assumes the old peak; retune AI_GRIP if needed).
     round Barcelona and Shanghai, and at first all five new circuits, were another place's. Read from the file now.
 - Rendered tests run off-screen and silent (tools/godot/offscreen.sh; the user: no window, no sound).
 
-## Godot: Monza, Imola, Suzuka, Albert Park and Interlagos (2026-12)
-
-- The user added five more models to RESOURCES/CIRCUIT-MODELS ("add them the same way you have done until now"): Monza
-  2020, Imola 2024, Suzuka 2001, Albert Park 2018, Interlagos 2023 (its zip says "failed import"; the model is whole).
-  Built as Barcelona and Shanghai, brand-free, private models in downloadable packs.
-- Fitted onto OpenStreetMap, the laps lie on the real tracks: mean distance Imola 1.4 m, Suzuka 2.2 m (but the chicane and
-  130R, rebuilt in 2003), Interlagos 3.4 m, Monza 5.2 m, Albert Park 1.3 m where it runs on public streets. All at 1:1
-  except Monza (0.8 % small). Clean AI laps do not prove the route: Monza's lap first ran over the second chicane's
-  run-off, 22 m off, with clean laps.
-- Bots (skill 0.97, 120 / 60 Hz, no resets on any): Monza 1:55.0 / 1:54.9, Imola 1:50.3 / 1:50.5, Suzuka 2:11.7 / 2:13.2,
-  Albert Park 2:03.4 / 2:03.6, Interlagos 1:37.9 / 1:38.0; 0-3 excursions. Their learned grip comes from
-  tests/ai_learn_headless.gd: ai_learn.gd's rule at a fixed step, without a window, new tyres each lap (worn ones taught the
-  wrong grip), several circuits at once.
-- Colours. The user: "we have the same problem as before in multiple occasions: the colors". Each cause was in how the
-  source's materials were read, not in the light:
-  - a piece of road outside the look's road_re (added to close holes, or a photo of painted asphalt kept whole) is a
-    patch of another tone. Now every road surface takes the one scanned asphalt, and the paint of such photos alone is
-    laid over it (circuit/textures.py keyPaint, prep.py underlay);
-  - Assetto Corsa textures that are black where see-through (its shader coloured them) came out black: textures.py fill;
-  - a see-through layer drawn solid (Albert Park's tyre marks) is a dark, striped road;
-  - gravel targets near 0.33 read as white in the sun: 0.25; firs in Lombardy and Melbourne: no_conifers.
-- Two faults of the pipeline, in shipped circuits too:
-  - track_analysis.py rotated every centreline's heights 30 m along the lap (a smoothing read a global the loops
-    overwrote): up to 3 m off the road at Suzuka, 1.9 m at Barcelona, 2.3 m at Shanghai, 1.2 m at Silverstone, where a
-    reset car was put back under the road on slopes. Those three corrected: within 0.15 m, AI laps within 0.07 s.
-  - build_far.py took the elevation model's longitude spacing as 1.5", true only from 50 to 60 degrees north: the hills
-    round Barcelona and Shanghai, and at first all five new circuits, were another place's. Read from the file now.
-- Rendered tests run off-screen and silent (tools/godot/offscreen.sh; the user: no window, no sound).
-
 ## Godot: the mobile layout, after the user's references (2026-11-20)
 
 - The user put 28 screenshots of a free-to-play mobile racing game in RESOURCES/UI-MOBILE-REFERENCE and asked for a
