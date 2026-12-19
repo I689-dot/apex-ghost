@@ -128,6 +128,10 @@ func settle() -> void:
 	hub = rest_len - compression
 	spring_len = hub
 	vw = 0.0
+	# (both: the next step takes ground_d over as last_d)
 	last_d = INF
+	ground_d = INF
+	fx = 0.0
+	fy = 0.0
 	bristle_x = 0.0
 	bristle_y = 0.0

@@ -333,10 +333,13 @@ func limit_car_contact() -> void:
 	angular_velocity = _pre_ang + up * b.y + roll * b.z + pitch * b.x
 
 ## The same after a step in which it touched a wall (WALL_CONTACT).
-func limit_wall_contact() -> void:
+func limit_wall_contact(dt: float) -> void:
 	var wc := C.WALL_CONTACT
 	var v := linear_velocity
-	v.y = minf(v.y, maxf(_pre_vel.y, 0.0) + wc.maxDvy)
+	# (what its own springs gave it last step is not the wall's doing: without that share a car rubbing a wall up a
+	# climb sank onto the road: 60 m/s up a 300 m radius needs 12 m/s2)
+	var own := maxf(0.0, (_a_force.y / mass - C.G) * dt)
+	v.y = minf(v.y, maxf(_pre_vel.y, 0.0) + own + wc.maxDvy)
 	linear_velocity = v
 	var b := global_transform.basis
 	var w := angular_velocity
@@ -362,18 +365,15 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 			impacts.append({"impulse": imp, "point": state.get_contact_collider_position(i), "other": state.get_contact_collider_object(i)})
 
 func _touching_car() -> bool:
-	for b in get_colliding_bodies():
-		if b is Vehicle:
-			return true
-		if b is CollisionObject3D and (b.collision_layer & C.LAYER_PROXY) != 0:
-			return true
-	return false
+	return (_touched_layers() & (C.LAYER_CAR | C.LAYER_PROXY)) != 0
 
-func _touching_wall() -> bool:
+## The layers of what this car touched in the last solver step (one look at the list serves every question).
+func _touched_layers() -> int:
+	var layers := 0
 	for b in get_colliding_bodies():
-		if b is CollisionObject3D and (b.collision_layer & C.LAYER_WALL) != 0:
-			return true
-	return false
+		if b is CollisionObject3D:
+			layers |= C.LAYER_CAR if b is Vehicle else (b as CollisionObject3D).collision_layer
+	return layers
 
 func _physics_process(dt: float) -> void:
 	Prof.b("vehicle")
@@ -383,10 +383,11 @@ func _physics_process(dt: float) -> void:
 func _phys_inner(dt: float) -> void:
 	if not auto_step or ground == null:
 		return
-	if _touching_car():
+	var touched := _touched_layers()
+	if (touched & (C.LAYER_CAR | C.LAYER_PROXY)) != 0:
 		limit_car_contact()
-	if _touching_wall():
-		limit_wall_contact()
+	if (touched & (C.LAYER_WALL | C.LAYER_GARAGE)) != 0:
+		limit_wall_contact(dt)
 	step(dt, controls)
 	_pre_vel = linear_velocity
 	_pre_ang = angular_velocity
@@ -477,8 +478,9 @@ func step_gather() -> bool:
 				var r := w.radius
 				for x in C.ENVELOPE_X:
 					d = minf(d, ground.road_dist(w.hp + f * x, -u, reach) + r - sqrt(r * r - x * x))
-			# (a damaged corner hangs lower)
-			w.ground_d = d - drop
+			# (a damaged corner hangs lower: to its wheel the road is that much further down. The other way round, as the
+			# web game has it, a flat tyre stood 45 mm high and carried the car)
+			w.ground_d = d + drop
 	return true
 
 ## The last part, on the main thread: what compute left, in the single step's order.
@@ -747,7 +749,7 @@ func step_compute(dt: float, c: Controls) -> void:
 	tel.absActive = false
 	var brake_total: float = float(s.brakeTorqueNm) * brake
 	var BT := C.BRAKE_TEMP
-	if throttle_in >= 0.02 or speed > C.HOLD.above:
+	if (throttle_in >= 0.02 and not frozen) or speed > C.HOLD.above:
 		_held = false
 	elif speed < C.HOLD.below and contacts >= 3:
 		_held = true

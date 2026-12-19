@@ -44,6 +44,8 @@ var reflected := 0.0
 var _boost := 0.0
 var _turbo := false
 var _clutch_nm := 0.0
+## The driven wheels' speed at the last step (rad/s).
+var _wheel_omega := 0.0
 
 func _init(specs: Dictionary) -> void:
 	s = specs
@@ -76,6 +78,10 @@ func request_shift(dir: int) -> void:
 	var target := cur + dir
 	if target > s.gears.size() or target < -1:
 		return
+	# a racing gearbox refuses a gear that would turn the engine past its limiter (the clutch then held the rear wheels
+	# back with all it had: 32 degrees of slide for three taps at 176 km/h)
+	if dir < 0 and target > 0 and absf(_wheel_omega * ratio(target)) / RPM_TO_RADS > float(s.limiterRpm):
+		return
 	if shift_timer > 0.0 and _pending_gear != -999:
 		_pending_gear = target
 		return
@@ -91,6 +97,7 @@ func set_gear(g: int) -> void:
 ## Advance the engine. wheel_omega is the mean angular speed of the driven wheels (rad/s).
 ## Returns the torque delivered to the driven axle(s) (Nm, after gearing).
 func update(dt: float, throttle: float, wheel_omega: float, speed_ms: float) -> float:
+	_wheel_omega = wheel_omega
 	if shift_timer > 0.0:
 		shift_timer -= dt
 		if shift_timer <= 0.0 and _pending_gear != -999:
@@ -103,7 +110,8 @@ func update(dt: float, throttle: float, wheel_omega: float, speed_ms: float) -> 
 	var idle := float(s.idleRpm)
 	var redline := float(s.redlineRpm)
 	var limiter := float(s.limiterRpm)
-	var wheel_rpm := absf(wheel_omega * rt) / RPM_TO_RADS
+	# (wheels turning against the gear turn the engine nowhere: the clutch slips, as getting away)
+	var wheel_rpm := maxf(0.0, wheel_omega * rt) / RPM_TO_RADS
 	var launch_rpm := idle + throttle * (redline * 0.45 - idle)
 
 	# the engine's own torque at its revs
@@ -146,8 +154,6 @@ func update(dt: float, throttle: float, wheel_omega: float, speed_ms: float) -> 
 		var tc := clampf(tq + (rpm - launch_rpm) * RPM_TO_RADS * INERTIA / LAUNCH_TAU, 0.0, _clutch_nm)
 		rpm = clampf(rpm + (tq - tc) * rpm_per_nm, idle * 0.9, limiter)
 		return tc * rt * EFFICIENCY
-	if wheel_omega * rt <= 0.0:
-		tq = pull
 	if not locked:
 		# just engaged: the clutch passes what it holds until the two turn together
 		var sync := tq + (rpm - wheel_rpm) / rpm_per_nm

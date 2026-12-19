@@ -164,7 +164,9 @@ static func _predict(o: CarState, b: CarState, ahead: float, acc: float, wy: flo
 	for i in PREDICT_STEPS:
 		var tm := (i + 0.5) * h
 		if tm >= 0.3:
-			tm = 0.3 + (tm - 0.3) * maxf(0.0, 1.0 - (tm - 0.3) / 0.6) * 0.5
+			# (held at its largest, 0.6 s ahead: past it the fade ran back, and a braking car sped up again)
+			var past := minf(tm - 0.3, 0.3)
+			tm = 0.3 + past * (1.0 - past / 0.6) * 0.5
 		var a := wy * tm
 		var k := maxf(0.0, 1.0 + (acc * tm) / speed) if speed > 0.5 else 1.0
 		var c := cos(a)
