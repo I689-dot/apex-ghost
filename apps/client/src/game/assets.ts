@@ -6,15 +6,18 @@ import type { CarEntry, CarsFile, Surface, TrackData } from '@apex/shared';
 import { ASSET_BASE } from '../config';
 import { assetFetch } from '../mobile/assetCache';
 import { decodeCartoonData, type CartoonData, type CartoonDataFile } from './cartoonData';
+import { bakeCar } from './carBake';
 import type { CartoonKit } from './cartoonTrack';
 
 export type Progress = (loaded: number, total: number, label: string) => void;
 
 let loader: GLTFLoader | null = null;
+let gl: THREE.WebGLRenderer | null = null;
 let ktx2: KTX2Loader | null = null;
 
 export function initLoaders(renderer: THREE.WebGLRenderer): GLTFLoader {
   if (loader) return loader;
+  gl = renderer;
   ktx2 = new KTX2Loader().setTranscoderPath(`${import.meta.env.BASE_URL}libs/basis/`).detectSupport(renderer);
   loader = new GLTFLoader().setKTX2Loader(ktx2).setMeshoptDecoder(MeshoptDecoder);
   return loader;
@@ -232,17 +235,25 @@ const carModels = new Map<string, Promise<CarModel>>();
 
 /**
  * Loads LODs `firstLevel` … `lodsWanted - 1` of a car once; instances are cloned from these.
- * `cockpit`: your own car with its high-detail interior model in place of LOD0 (when the car has one).
+ * `bakeFrom`: levels from this one on are baked into a few draws (carBake.ts): rivals' lightest always, their middle one
+ * on the weaker presets. `cockpit`: your own car with its high-detail interior model in place of LOD0 (when the car has one).
  */
-export function loadCarModel(entry: CarEntry, onBytes: (n: number) => void = () => {}, lodsWanted = 3, cockpit = false, firstLevel = 0): Promise<CarModel> {
+export function loadCarModel(
+  entry: CarEntry,
+  onBytes: (n: number) => void = () => {},
+  lodsWanted = 3,
+  cockpit = false,
+  firstLevel = 0,
+  bakeFrom = 2,
+): Promise<CarModel> {
   const files = cockpit && entry.cockpit ? [entry.cockpit, ...entry.lods.slice(1)] : entry.lods;
   const first = Math.min(firstLevel, files.length - 1);
-  const key = `${entry.id}:${first}-${lodsWanted}:${cockpit && !!entry.cockpit}`;
+  const key = `${entry.id}:${first}-${lodsWanted}:${cockpit && !!entry.cockpit}:${bakeFrom}`;
   return cached(carModels, key, async () => {
     const lods: THREE.Group[] = [];
     for (const f of files.slice(first, lodsWanted)) {
       const g = await parseGltf(await fetchWithProgress(f, onBytes));
-      lods.push(g.scene);
+      lods.push(gl && first + lods.length >= bakeFrom ? bakeCar(g.scene, entry, gl) : g.scene);
     }
     return { entry, lods, firstLevel: first };
   });

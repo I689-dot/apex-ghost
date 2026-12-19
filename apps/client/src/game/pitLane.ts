@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { MAX_PLAYERS, nearestCenterlineIndex, type PitLane, type TrackData } from '@apex/shared';
 import { t } from '../i18n';
 
@@ -243,6 +244,7 @@ export class PitLaneMonitor {
         depthWrite: false,
         // the strips are laid out towards the garages, which is left or right of the lane: either winding
         side: THREE.DoubleSide,
+        forceSinglePass: true,
         polygonOffset: true,
         polygonOffsetFactor: -2,
         polygonOffsetUnits: -2,
@@ -250,6 +252,12 @@ export class PitLaneMonitor {
     const white = paint(0xf2f2f2, 0.8);
     const yellow = paint(0xffd60a, 0.9);
     const fill = paint(0xffd60a, 0.22);
+    // every strip of one colour drawn together (they were 60 draws)
+    const paints = new Map<THREE.Material, THREE.BufferGeometry[]>([
+      [white, []],
+      [yellow, []],
+      [fill, []],
+    ]);
     const half = HALF;
     // across the lane: away from the circuit, each box moved in front of its garage (measureBoxes)
     const strip = (from: number, to: number, offset: number, width: number, mat: THREE.Material) => {
@@ -269,9 +277,7 @@ export class PitLaneMonitor {
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
       geo.setIndex(idx);
-      const m = new THREE.Mesh(geo, mat);
-      m.renderOrder = 2;
-      g.add(m);
+      paints.get(mat)?.push(geo);
     };
     // a line across the lane at point i (the box's front or back), `t` m thick along the lane
     const bar = (i: number, mat: THREE.Material, t = 0.15) => {
@@ -296,9 +302,7 @@ export class PitLaneMonitor {
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
       geo.setIndex([0, 2, 1, 1, 2, 3]);
-      const m = new THREE.Mesh(geo, mat);
-      m.renderOrder = 2;
-      g.add(m);
+      paints.get(mat)?.push(geo);
     };
     const boxes = this.boxes();
     const own = mine ? this.boxOf(mine.slot) : -1;
@@ -341,6 +345,12 @@ export class PitLaneMonitor {
     // the line between the fast lane and the working lane, along the boxes' outer edge
     if (boxes.length) strip(boxes[0][0], boxes[boxes.length - 1][1], -half - 0.35, 0.14, white);
     if (boxes.length) board(boxes[0][0], t('PIT SERVICE'), t('STOP IN ANY BOX · TYRES · REPAIRS'), '#ffd60a');
+    for (const [mat, geos] of paints) {
+      if (!geos.length) continue;
+      const m = new THREE.Mesh(mergeGeometries(geos), mat);
+      m.renderOrder = 2;
+      g.add(m);
+    }
     if (own >= 0 && mine) board(Math.round((boxes[own][0] + boxes[own][1]) / 2), mine.name.toUpperCase(), t('YOUR BOX'), '#ffd60a');
     return g;
   }

@@ -155,6 +155,47 @@ function tiled(
   return out;
 }
 
+/** The ground's tiles (m): only those in the picture are drawn (the whole circuit was, 370k triangles a view). */
+const GROUND_TILE_M = 360;
+/** Layers too thin to see from far, and how far they are drawn (m, × the quality's propScale). */
+const THIN: Record<string, number> = { kerb: 1300, lines: 900, barrier: 1500, shoulder: 1100, gravel: 1500, patch_gravel: 1800, patch_sand: 1800 };
+
+/** A geometry cut into square tiles by its triangles' first corners, its normals kept (no seams). */
+function cutTiles(g: THREE.BufferGeometry, size: number): THREE.BufferGeometry[] {
+  const pos = g.getAttribute('position');
+  const idx = g.getIndex() as THREE.BufferAttribute;
+  const tiles = new Map<number, number[]>();
+  for (let i = 0; i < idx.count; i += 3) {
+    const a = idx.getX(i);
+    const k = (Math.floor(pos.getX(a) / size) + 1000) * 4096 + Math.floor(pos.getZ(a) / size) + 1000;
+    let t = tiles.get(k);
+    if (!t) tiles.set(k, (t = []));
+    t.push(a, idx.getX(i + 1), idx.getX(i + 2));
+  }
+  const to = new Int32Array(pos.count).fill(-1);
+  return [...tiles.values()].map((t) => {
+    const used: number[] = [];
+    const ix = t.map((v) => {
+      if (to[v] < 0) to[v] = used.push(v) - 1;
+      return to[v];
+    });
+    const out = new THREE.BufferGeometry();
+    for (const [name, a] of Object.entries(g.attributes)) {
+      const n = a.itemSize;
+      const from = a.array;
+      const arr = new Float32Array(used.length * n);
+      used.forEach((v, i) => {
+        for (let c = 0; c < n; c++) arr[i * n + c] = from[v * n + c];
+      });
+      out.setAttribute(name, new THREE.BufferAttribute(arr, n));
+    }
+    out.setIndex(used.length < 65536 ? new THREE.Uint16BufferAttribute(ix, 1) : new THREE.Uint32BufferAttribute(ix, 1));
+    out.computeBoundingSphere();
+    for (const v of used) to[v] = -1;
+    return out;
+  });
+}
+
 /** Mown stripes along the roads, by the vertex's distance from the asphalt edge (attribute edgeDist): soft-edged
  *  bands (a stripe narrower than a pixel blends into the mean colour instead of shimmering), faded out far off. */
 function mown<M extends THREE.MeshLambertMaterial>(m: M): M {
@@ -254,16 +295,28 @@ function tyreModel(): THREE.BufferGeometry {
 /* ------------------------------------------------------------------------------------------------- build --- */
 
 /** The cartoon circuit for a layout (with its realistic map's shape when it has one): the track and its collision. */
-export function buildCartoonTrack(data: TrackData, shape: CartoonData | null, kit: CartoonKit | null = null): { track: Track; collision: CollisionMesh[] } {
+export function buildCartoonTrack(
+  data: TrackData,
+  shape: CartoonData | null,
+  kit: CartoonKit | null = null,
+  plain = false,
+): { track: Track; collision: CollisionMesh[] } {
   const plan = planCartoon(data, shape);
   const t = new Track(data);
   t.root.name = 'track_cartoon';
   const L = plan.layers;
 
   // ground, roads and paint: one group, never culled, receiving shadows
-  const roadMat = layered(new THREE.MeshStandardMaterial({ name: 'asph_cartoon', vertexColors: true, roughness: 0.9, metalness: 0 }), 4);
-  const pitMat = layered(new THREE.MeshStandardMaterial({ name: 'pits_cartoon', vertexColors: true, roughness: 0.9, metalness: 0 }), 3);
-  const apronMat = layered(new THREE.MeshStandardMaterial({ name: 'asph_apron_cartoon', vertexColors: true, roughness: 0.92, metalness: 0 }), 2);
+  // (wetness changes their colour and roughness: a plain road only darkens)
+  const paved = (o: THREE.MeshStandardMaterialParameters): THREE.MeshStandardMaterial =>
+    plain
+      ? (Object.assign(new THREE.MeshLambertMaterial({ name: o.name, vertexColors: true }), {
+          roughness: o.roughness,
+        }) as unknown as THREE.MeshStandardMaterial)
+      : new THREE.MeshStandardMaterial(o);
+  const roadMat = layered(paved({ name: 'asph_cartoon', vertexColors: true, roughness: 0.9, metalness: 0 }), 4);
+  const pitMat = layered(paved({ name: 'pits_cartoon', vertexColors: true, roughness: 0.9, metalness: 0 }), 3);
+  const apronMat = layered(paved({ name: 'asph_apron_cartoon', vertexColors: true, roughness: 0.92, metalness: 0 }), 2);
   for (const m of [roadMat, pitMat, apronMat]) t.roadMaterials.push({ mat: m, color: m.color.clone(), roughness: m.roughness });
   const ground = new THREE.Group();
   ground.name = 'cartoon_ground';
@@ -276,9 +329,14 @@ export function buildCartoonTrack(data: TrackData, shape: CartoonData | null, ki
       for (let i = 0; i < e.length; i++) e[i] = Math.min(500, plan.edgeAt(p[i * 3], p[i * 3 + 2]));
       g.setAttribute('edgeDist', new THREE.BufferAttribute(e, 1));
     }
-    const mesh = new THREE.Mesh(g, mat);
-    mesh.name = name;
-    ground.add(mesh);
+    const range = THIN[name];
+    for (const tile of cutTiles(g, GROUND_TILE_M)) {
+      const mesh = new THREE.Mesh(tile, mat);
+      mesh.name = name;
+      ground.add(mesh);
+      const bs = tile.boundingSphere as THREE.Sphere;
+      t.chunks.push({ object: mesh, kind: range ? 'paint' : 'track', center: bs.center.clone(), radius: bs.radius, range });
+    }
   };
   layer(L.terrain, mown(lambert('grass_cartoon')), 'terrain', true);
   const vergeMat = layered(mown(lambert('grass_verge_cartoon')), 1);
@@ -296,7 +354,6 @@ export function buildCartoonTrack(data: TrackData, shape: CartoonData | null, ki
   layer(L.lines, layered(lambert('lines_cartoon'), 8), 'lines');
   layer(L.barrier, lambert('wall_cartoon', { flatShading: true }), 'barrier');
   t.root.add(ground);
-  t.chunks.push({ object: ground, kind: 'track', center: new THREE.Vector3(), radius: 1e5 });
 
   // the island beyond: far ground, cliffs, mountains, balloons (no shadows)
   const far = new THREE.Group();
@@ -526,6 +583,8 @@ export function buildCartoonTrack(data: TrackData, shape: CartoonData | null, ki
   }
 
   t.root.updateMatrixWorld(true);
+  // nothing in it ever moves: not worked out again every frame
+  t.root.updateMatrixWorld = () => {};
   const collision: CollisionMesh[] = plan.collision.map((c) => ({ surface: c.surface, positions: c.positions, indices: c.indices }));
   return { track: t, collision };
 }
@@ -556,7 +615,15 @@ function addFence(t: Track, plan: CartoonPlan, tex: THREE.Texture): void {
   const f = plan.fences;
   const segs = f.length / 6;
   if (!segs) return;
-  const mat = new THREE.MeshLambertMaterial({ name: 'fence_cartoon', map: tex, transparent: true, depthWrite: false, side: THREE.DoubleSide, alphaTest: 0.02 });
+  const mat = new THREE.MeshLambertMaterial({
+    name: 'fence_cartoon',
+    forceSinglePass: true,
+    map: tex,
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    alphaTest: 0.02,
+  });
   // the pieces by tile, each tile one mesh
   const tiles = new Map<number, { pos: number[]; uv: number[]; idx: number[] }>();
   let u = 0;

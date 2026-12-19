@@ -11,7 +11,31 @@ const WHEELS = ['FL', 'FR', 'RL', 'RR'] as const;
  */
 const LOD_DIST = [0, 30, 130];
 /** The quality preset's car detail distance (QualityConfig.carLodScale): set before the cars are built. */
-export const CAR_LOD = { scale: 1 };
+export const CAR_LOD = { scale: 1, plain: false };
+
+/** The same look without reflections and highlights (QualityConfig.plain): what a small GPU spends most on. */
+function plainOf(m: THREE.MeshStandardMaterial): THREE.MeshLambertMaterial {
+  const l = new THREE.MeshLambertMaterial({
+    name: m.name,
+    map: m.map,
+    color: m.color,
+    vertexColors: m.vertexColors,
+    emissive: m.emissive,
+    emissiveMap: m.emissiveMap,
+    emissiveIntensity: m.emissiveIntensity,
+    alphaMap: m.alphaMap,
+    alphaTest: m.alphaTest,
+    alphaHash: m.alphaHash,
+    transparent: m.transparent,
+    opacity: m.opacity,
+    depthWrite: m.depthWrite,
+    side: m.side,
+    forceSinglePass: true,
+  });
+  l.onBeforeCompile = m.onBeforeCompile;
+  l.customProgramCacheKey = m.customProgramCacheKey;
+  return l;
+}
 /** Objects only shadow cameras render (environment.ts enables it on the sun). */
 export const SHADOW_LAYER = 1; // LOD0 is cockpit-grade (100–200k tris): only very close remote cars use it
 
@@ -235,6 +259,9 @@ export class CarVisual {
           c = m.clone();
           cache.set(m, c);
           const sm = c as THREE.MeshStandardMaterial;
+          // one pass for glass seen from both sides: three.js draws it twice by default and looks its shader up again
+          // each time, every frame
+          c.forceSinglePass = true;
           if (sm.name.startsWith('LIGHT_HEAD_')) {
             if (!sm.emissiveMap && sm.emissive.getHex() === 0) sm.emissive.setRGB(1, 0.97, 0.9);
             this.headMats.push(sm);
@@ -256,6 +283,14 @@ export class CarVisual {
             // stochastic transparency: fades without sorting and without recompiling later
             if (!sm.transparent) sm.alphaHash = true;
             this.fadeMats.push(sm);
+          }
+          if (CAR_LOD.plain && sm.isMeshStandardMaterial) {
+            c = plainOf(sm);
+            cache.set(m, c);
+            for (const l of [this.headMats, this.tailMats, this.fadeMats] as THREE.Material[][]) {
+              const i = l.indexOf(sm);
+              if (i >= 0) l[i] = c;
+            }
           }
         }
         return c;
@@ -286,6 +321,15 @@ export class CarVisual {
       sw.add(pivot);
       for (const c of kids) pivot.attach(c);
       steering = pivot;
+    }
+    if (!this.local) {
+      // only the wheels move within another car: the rest is placed once
+      root.traverse((o) => {
+        o.updateMatrix();
+        o.matrixAutoUpdate = false;
+      });
+      for (const w of wheels) w.hub.matrixAutoUpdate = w.spin.matrixAutoUpdate = true;
+      if (steering) steering.matrixAutoUpdate = true;
     }
     return { root, wheels, steering };
   }

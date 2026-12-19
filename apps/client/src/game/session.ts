@@ -106,6 +106,8 @@ import { IS_DEV } from '../config';
 import { t } from '../i18n';
 import { rumble } from '../input/gamepad';
 
+const CREW_VIEW = new THREE.Frustum();
+const _viewM = new THREE.Matrix4();
 const FIXED_DT = 1 / PHYSICS_HZ;
 /**
  * Rejoining after a reset, as the sims keep a car out of the way while it is not racing (iRacing's ghost driving,
@@ -463,6 +465,7 @@ export class RaceSession {
   async load(progress: Progress): Promise<void> {
     progress(0, 1, t('Starting physics'));
     CAR_LOD.scale = this.gfx.quality.carLodScale;
+    CAR_LOD.plain = this.gfx.quality.plain;
     await initRapier();
     this.trackData = await loadTrackFile(this.race.trackId);
     // the racing line is optimised in a worker meanwhile (seconds on a phone)
@@ -495,9 +498,10 @@ export class RaceSession {
     const td = this.trackData;
     const [trackRes, myModel, myOutside, ...remoteModels] = await Promise.all([
       // (main-thread work, 0.5-3 s: after its shape file has arrived, while the cars download)
-      Promise.all([loadCartoonData(td, onBytes), loadCartoonKit(onBytes)]).then(([shape, kit]) => buildCartoonTrack(td, shape, kit)),
+      Promise.all([loadCartoonData(td, onBytes), loadCartoonKit(onBytes)]).then(([shape, kit]) => buildCartoonTrack(td, shape, kit, this.gfx.quality.plain)),
       loadCarModel(myEntry, onBytes, 1, this.gfx.quality.cockpitDetail),
-      withCockpit ? loadCarModel(myEntry, onBytes, 1, false) : Promise.resolve(null),
+      // on the weaker presets the outside cameras show the middle level, baked into a few draws (carBake.ts)
+      withCockpit ? loadCarModel(myEntry, onBytes, 1, false) : this.gfx.quality.lite ? loadCarModel(myEntry, onBytes, 2, false, 1, 1) : Promise.resolve(null),
       // other cars: their lightest level now (~0.5 MB each instead of ~2.3), the others after loading
       // (streamRemoteDetail): with 7 AI cars in the lobby the light levels alone were 16 MB of a race's download
       ...remoteEntries.map((r) => loadCarModel(r.entry, onBytes, 3, false, 2)),
@@ -628,7 +632,7 @@ export class RaceSession {
     await step(t('Drawing the racing line'));
     this.racingLine = new RacingLineFx(this.trackData, tuned.specs, this.track.groundQuery(this.world), this.air.airDensity);
     this.roadWear = new RoadWear(this.trackData, tuned.specs, this.track.groundQuery(this.world), this.air.airDensity);
-    this.scene.add(this.roadWear.object);
+    if (!this.gfx.quality.plain) this.scene.add(this.roadWear.object);
     this.racingLine.setMode(this.spectator ? 'off' : settings.racingLine);
     this.scene.add(this.racingLine.object);
     if (this.trackData.pitLane) {
@@ -716,7 +720,10 @@ export class RaceSession {
         if (h !== null) return h;
         return gq.cast(x, y + 2.5, z, 0, -1, 0, 6, hit) ? hit.py : y;
       };
-      this.scene.add(this.pit.buildMarkings(paintGround, this.spectator ? null : { slot: this.race.slots[this.me] ?? 0, name: this.names.get(this.me) ?? '' }));
+      const marks = this.pit.buildMarkings(paintGround, this.spectator ? null : { slot: this.race.slots[this.me] ?? 0, name: this.names.get(this.me) ?? '' });
+      marks.updateMatrixWorld(true);
+      marks.updateMatrixWorld = () => {};
+      this.scene.add(marks);
       // a crew in front of every entrant's garage, in the car's colour
       const lane = this.trackData.pitLane;
       const boxes = this.pit.boxes();
@@ -740,11 +747,11 @@ export class RaceSession {
         this.crewPool.push({ car: null, u: 0, events: null });
         crewBoxes.push({ centre, along: new THREE.Vector3(q1[0] - q0[0], 0, q1[2] - q0[2]).normalize(), away: new THREE.Vector3(ax, 0, az), colour: e.color });
       }
-      if (crewBoxes.length) {
+      if (crewBoxes.length && this.gfx.quality.crews > 0) {
         const crews = (this.crews = new PitCrews(crewBoxes));
         this.scene.add(crews.object);
         // the user's mechanic, trolley and engineers, when they have loaded (simple figures until then)
-        void loadCrewModels().then((m) => !this.disposed && crews.setModels(m));
+        if (this.gfx.quality.crews > 1) void loadCrewModels().then((m) => !this.disposed && crews.setModels(m));
       }
     }
 
@@ -860,6 +867,7 @@ export class RaceSession {
       const q = vehicle.body.rotation();
       const pos = new THREE.Vector3(t.x, t.y, t.z);
       const rot = new THREE.Quaternion(q.x, q.y, q.z, q.w);
+      this.botOf = -1; // the order again (a new host takes the bots over mid-session)
       r.bot = {
         vehicle,
         ai: new AiDriver(this.trackData, vehicle, skill, lane, persona, seed),
@@ -1008,11 +1016,13 @@ export class RaceSession {
   private async streamRemoteDetail(): Promise<void> {
     const mySlot = this.race.slots[this.me] ?? 0;
     const order = [...this.remotes.values()].sort((a, b) => Math.abs(a.slot - mySlot) - Math.abs(b.slot - mySlot));
+    // the weaker presets keep the light level: each car's middle one is another 60-110 draws
+    if (this.gfx.quality.lite) return;
     for (const level of this.gfx.quality.remoteDetail ? [1, 0] : [1])
       for (const r of order) {
         if (!this.running) return;
         try {
-          const model = await loadCarModel(r.entry, () => {}, level + 1, false, level);
+          const model = await loadCarModel(r.entry, () => {}, level + 1, false, level, this.gfx.quality.remoteDetail ? 2 : 1);
           if (!this.running) return;
           await r.visual.addDetailLevel(
             model.lods[0],
@@ -1088,7 +1098,6 @@ export class RaceSession {
     this.cockpit.applySeat();
     this.racingLine?.setMode(this.spectator ? 'off' : settings.racingLine);
     this.gfx.applyQuality();
-    if (this.mirror) this.mirror.every = this.gfx.quality.mirrorEvery;
     this.env.setQuality(this.gfx.quality);
     this.track.applyQuality(this.gfx.quality);
     if (!this.gfx.quality.envOnTrack) for (const m of this.track.materials()) m.envMap = null;
@@ -1406,13 +1415,17 @@ export class RaceSession {
 
   /* --------------------------------------------------------------- frame --- */
 
+  /** The last frame's work on the processor (ms). */
+  private frameCpuMs = 0;
   private frame = (now: number): void => {
     if (!this.running) return;
     this.raf = requestAnimationFrame(this.frame);
     let dt = (now - this.lastFrame) / 1000;
     this.lastFrame = now;
     this.perf?.begin();
-    this.gfx.trackFrame(dt * 1000, now);
+    // (the intro loads and compiles behind its shots: no measure of the race)
+    if (!this.cinematic) this.gfx.trackFrame(dt * 1000, now, this.frameCpuMs);
+    const tFrame = performance.now();
     if (dt > MAX_FRAME_DT) dt = MAX_FRAME_DT; // tab hiccup: never spiral
     const serverNow = this.conn.serverNow();
     const raceT = this.startAt !== null ? serverNow - this.startAt : -Infinity;
@@ -1598,7 +1611,7 @@ export class RaceSession {
     this.crashFx.update(dt);
     // aerial shots see the whole circuit: distance culling (meant for the cockpit) would leave holes
     if (this.cinematic?.aerial) this.track.showAll();
-    else this.track.updateVisibility(_camPos, this.gfx.quality);
+    else this.track.updateVisibility(_camPos, this.gfx.quality, this.gfx.drawScale);
     if (!this.spectator)
       this.windshield.update(
         dt,
@@ -1627,9 +1640,12 @@ export class RaceSession {
     if (mirror) {
       mirror.visible = settings.mirror && !this.cinematic && !this.tvOn && !this.gfx.contextLost && this.cockpit.lookingForward && !this.kb.held('lookBack');
       document.body.classList.toggle('mirror-on', mirror.visible);
-      mirror.render(this.gfx.renderer, this.scene);
+      mirror.every = this.gfx.mirrorEvery;
+      mirror.far = this.gfx.quality.mirrorFar;
+      mirror.render(this.gfx.renderer, this.scene, this.gfx.direct);
     }
     const tEnd = performance.now();
+    this.frameCpuMs = tEnd - tFrame;
     if (IS_DEV) {
       const w = window as unknown as { __timings?: Record<string, number>; __apex?: unknown };
       w.__timings = { physics: tPhysEnd - tPhys, env: tRender - tEnv, other: tEnv - tPhysEnd, render: tEnd - tRender };
@@ -2353,18 +2369,33 @@ export class RaceSession {
    * apart, in grid order) instead of all launching side by side onto the same line, and they keep their distance
    * behind a car directly ahead (cars pass through each other here, so without this they drove through it).
    */
+  /** The bots by grid slot (made again when a car joins or leaves, not every step). */
+  private botOrder: Remote[] = [];
+  private botOf = -1;
   private stepBots(raceT: number, serverNow: number): void {
-    const bots = [...this.remotes.values()].filter((r) => r.bot).sort((a, b) => a.slot - b.slot);
+    const bots = this.botOrder;
+    if (this.remotes.size !== this.botOf) {
+      this.botOf = this.remotes.size;
+      bots.length = 0;
+      for (const r of this.remotes.values()) if (r.bot) bots.push(r);
+      bots.sort((a, b) => a.slot - b.slot);
+    }
+    if (!bots.length) return;
+    this.seeTraffic();
+    // a processor that can't keep up (Graphics' strain): each bot every other step, half of them on each, for twice
+    // as long. Lap times within a second (tools/sim/ailap.ts --half), a little less sure on the limit
+    const half = this.gfx.behind;
+    const dt = half ? FIXED_DT * 2 : FIXED_DT;
     bots.forEach((r, order) => {
       const b = r.bot;
-      if (!b) return;
+      if (!b || (half && (order + this.stepCount) % 2 === 1)) return;
       // qualifying: one at a time; the race: everyone at the green light
       const started = raceT >= (this.race.kind === 'race' ? 0 : order * BOT_RELEASE_MS);
       b.vehicle.frozen = !started || b.serviceEnd > 0;
       const tr = this.localTracker?.players.get(r.id);
       const gates = this.trackData.gates;
       const cp = tr && tr.passed >= 0 ? gates[(tr.nextGate - 1 + gates.length) % gates.length].s : undefined;
-      const c = b.ai.update(FIXED_DT, started, b.vehicle.weatherGrip * b.vehicle.tyreGripAvg, cp, started ? this.followCap(r) : Infinity);
+      const c = b.ai.update(dt, started, b.vehicle.weatherGrip * b.vehicle.tyreGripAvg, cp, started ? this.followCap(r, dt) : Infinity);
       // the bot put itself back on the track: tell the others (the reset flag) and rejoin as a ghost
       if (b.ai.resetRequested) {
         b.ai.resetRequested = false;
@@ -2373,8 +2404,34 @@ export class RaceSession {
         // too badly damaged to go on: towed to its box instead
         if (!b.ai.inPitLane) this.towBot(r, serverNow);
       }
-      b.vehicle.step(FIXED_DT, c);
+      b.vehicle.step(dt, c);
     });
+  }
+
+  /** Every car as the bots see it this step (seeTraffic), and that list without the bot looking. */
+  private traffic: (TrafficCar & { of: Remote | null })[] = [];
+  private othersSeen: TrafficCar[] = [];
+
+  /** Where every car is, once a step for all the bots (nothing moves until the world steps). */
+  private seeTraffic(): void {
+    const list = this.traffic;
+    let n = 0;
+    const put = (of: Remote | null, p: RAPIER.Vector, q: RAPIER.Rotation, speed: number) => {
+      const c = (list[n++] ??= { of, x: 0, y: 0, z: 0, speed: 0, fx: 0, fz: 0 });
+      c.of = of;
+      c.x = p.x;
+      c.y = p.y;
+      c.z = p.z;
+      c.speed = speed;
+      c.fx = 2 * (q.x * q.z + q.y * q.w);
+      c.fz = 1 - 2 * (q.x * q.x + q.y * q.y);
+    };
+    for (const o of this.remotes.values()) {
+      const body = o.bot?.vehicle.body;
+      put(o, body ? body.translation() : o.visual.object.position, body ? body.rotation() : o.visual.object.quaternion, o.vel.length());
+    }
+    if (!this.spectator) put(null, this.vehicle.body.translation(), this.vehicle.body.rotation(), this.vehicle.telemetry.speed);
+    list.length = n;
   }
 
   /**
@@ -2383,7 +2440,7 @@ export class RaceSession {
    * is about to run into one before it has moved over. Returns the speed cap (cars are ghosts: before this the
    * bots queued 12 m behind a car parked on the grid, then reset themselves, or drove through it).
    */
-  private followCap(r: Remote): number {
+  private followCap(r: Remote, dt: number): number {
     const b = r.bot;
     if (!b) return Infinity;
     const v = b.vehicle;
@@ -2391,20 +2448,9 @@ export class RaceSession {
     const q = v.body.rotation();
     const fwd = (qx: number, qy: number, qz: number, qw: number): [number, number] => [2 * (qx * qz + qy * qw), 1 - 2 * (qx * qx + qy * qy)];
     const [fx, fz] = fwd(q.x, q.y, q.z, q.w);
-    const others: TrafficCar[] = [];
-    for (const o of this.remotes.values()) {
-      if (o === r) continue;
-      const op = o.bot ? o.bot.vehicle.body.translation() : o.visual.object.position;
-      const oq = o.bot ? o.bot.vehicle.body.rotation() : o.visual.object.quaternion;
-      const [ofx, ofz] = fwd(oq.x, oq.y, oq.z, oq.w);
-      others.push({ x: op.x, y: op.y, z: op.z, speed: o.vel.length(), fx: ofx, fz: ofz });
-    }
-    if (!this.spectator) {
-      const me = this.vehicle.body.translation();
-      const mq = this.vehicle.body.rotation();
-      const [mfx, mfz] = fwd(mq.x, mq.y, mq.z, mq.w);
-      others.push({ x: me.x, y: me.y, z: me.z, speed: this.vehicle.telemetry.speed, fx: mfx, fz: mfz });
-    }
+    const others = this.othersSeen;
+    others.length = 0;
+    for (const t of this.traffic) if (t.of !== r) others.push(t);
     const view = trafficView({ x: p.x, y: p.y, z: p.z, fx, fz, speed: v.telemetry.speed }, b.ai.passTarget !== 0, others);
     let cap = view.cap;
     // the safety car: queue behind it, seen from far enough to stop behind it (the 40 m of a car ahead were too
@@ -2418,7 +2464,7 @@ export class RaceSession {
     }
     // no overtaking under a caution (FCY, safety car, a yellow flag here): follow instead
     const caution = this.rc.course !== 'green' || this.inYellow(this.localTracker?.players.get(r.id)?.progressS ?? -1e9);
-    b.ai.applyTraffic(view, caution, FIXED_DT);
+    b.ai.applyTraffic(view, caution, dt);
     return cap;
   }
 
@@ -3037,7 +3083,10 @@ export class RaceSession {
       if (i !== undefined && r.vel.lengthSq() < 0.4 && r.visual.object.position.distanceToSquared(this.crewCentre[i]) < 20)
         set(r.id, r.visual.object, r.entry, 0, null);
     }
-    crews.update(dt, _camPos, work);
+    // what the camera saw last frame: near enough for who is worth posing
+    const cam = this.gfx.activeCamera;
+    const view = cam ? CREW_VIEW.setFromProjectionMatrix(_viewM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)) : null;
+    crews.update(dt, _camPos, work, this.gfx.quality.crews > 1 ? 140 : 70, view);
   }
 
   /** Slipstream for my car and the bots I simulate, from every car's position and velocity. */
@@ -3404,7 +3453,7 @@ export class RaceSession {
     });
     this.mapTimer -= dt;
     if (this.mapTimer <= 0 && r) {
-      this.mapTimer = 0.1;
+      this.mapTimer = this.gfx.quality.lite ? 0.2 : 0.1;
       const dots = MAP_DOTS;
       dots.length = 0;
       for (const o of this.remotes.values()) {
@@ -3509,7 +3558,7 @@ export class RaceSession {
     // minimap at ~10 Hz
     this.mapTimer -= dt;
     if (this.mapTimer <= 0) {
-      this.mapTimer = 0.1;
+      this.mapTimer = this.gfx.quality.lite ? 0.2 : 0.1;
       const dots = MAP_DOTS;
       dots.length = 0;
       for (const r of this.remotes.values()) {

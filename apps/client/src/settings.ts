@@ -1,6 +1,6 @@
 import type { PadLayout } from './input/padMap';
 import { defaultLang, type Lang } from './i18n';
-export type QualityPreset = 'low' | 'medium' | 'high' | 'ultra';
+export type QualityPreset = 'verylow' | 'low' | 'medium' | 'high' | 'ultra';
 
 export const CONTROL_ACTIONS = [
   'throttle',
@@ -380,11 +380,57 @@ export interface QualityConfig {
   softShadows: boolean;
   anisotropy: number;
   envMapSize: number;
-  /** The rear-view mirror is redrawn every n-th frame. */
+  /** The rear-view mirror is redrawn every n-th frame, and sees this far (m). */
   mirrorEvery: number;
+  mirrorFar: number;
+  /** × the cartoon circuits' draw distances (cartoonTrack.ts RANGE). */
+  propScale: number;
+  /** Pit crews: 0 none, 1 simple figures, 2 the animated mechanics up close. */
+  crews: 0 | 1 | 2;
+  /** The page without blurred glass behind its panels (backdrop-filter: the browser redraws it every frame). */
+  lite: boolean;
+  /** Plain shading (Lambert) on the cars and the road, and no worn-in rubber on it: half of a small GPU's frame. */
+  plain: boolean;
 }
 
 export const QUALITY: Record<QualityPreset, QualityConfig> = {
+  // Very low: for PCs with ten-year-old or no real graphics; no multisampling (Graphics asks for it when the page
+  // opens), the nearest scenery only
+  verylow: {
+    shadowMapSize: 1024,
+    shadows: false,
+    superSample: 1,
+    aoQuality: 'Low',
+    aoFullRes: false,
+    carLodScale: 1,
+    grade: false,
+    shadowRange: 60,
+    pixelRatioCap: 1,
+    bloom: false,
+    antialias: 'native',
+    envOnTrack: false,
+    sceneryShadows: false,
+    pbrScenery: false,
+    treeDistance: 120,
+    sceneryDistance: 250,
+    rainParticles: 1200,
+    ao: false,
+    cockpitDetail: false,
+    remoteDetail: false,
+    cloudDetail: 0,
+    ownHeadlightSpots: false,
+    ownHeadlightShadows: false,
+    treeShadows: false,
+    softShadows: false,
+    anisotropy: 1,
+    envMapSize: 64,
+    mirrorEvery: 4,
+    mirrorFar: 150,
+    propScale: 0.35,
+    crews: 0,
+    lite: true,
+    plain: true,
+  },
   low: {
     shadowMapSize: 1024,
     shadows: false,
@@ -413,7 +459,12 @@ export const QUALITY: Record<QualityPreset, QualityConfig> = {
     softShadows: false,
     anisotropy: 1,
     envMapSize: 64,
-    mirrorEvery: 2,
+    mirrorEvery: 3,
+    mirrorFar: 260,
+    propScale: 0.6,
+    crews: 1,
+    lite: true,
+    plain: false,
   },
   medium: {
     shadowMapSize: 2048,
@@ -435,7 +486,7 @@ export const QUALITY: Record<QualityPreset, QualityConfig> = {
     rainParticles: 6000,
     ao: false,
     cockpitDetail: true,
-    remoteDetail: true,
+    remoteDetail: false,
     cloudDetail: 1,
     ownHeadlightSpots: false,
     ownHeadlightShadows: false,
@@ -444,6 +495,11 @@ export const QUALITY: Record<QualityPreset, QualityConfig> = {
     anisotropy: 4,
     envMapSize: 128,
     mirrorEvery: 2,
+    mirrorFar: 450,
+    propScale: 1,
+    crews: 1,
+    lite: false,
+    plain: false,
   },
   high: {
     shadowMapSize: 2048,
@@ -474,6 +530,11 @@ export const QUALITY: Record<QualityPreset, QualityConfig> = {
     anisotropy: 8,
     envMapSize: 256,
     mirrorEvery: 1,
+    mirrorFar: 600,
+    propScale: 1.4,
+    crews: 2,
+    lite: false,
+    plain: false,
   },
   // Ultra: picture quality only, whatever it costs (the user's rule): 2× supersampling with TAA on top (the
   // smoothest distant edges and textures), full-resolution AO, the longest view and the most trees
@@ -506,6 +567,11 @@ export const QUALITY: Record<QualityPreset, QualityConfig> = {
     anisotropy: 16,
     envMapSize: 1024,
     mirrorEvery: 1,
+    mirrorFar: 600,
+    propScale: 4,
+    crews: 2,
+    lite: false,
+    plain: false,
   },
 };
 
@@ -556,10 +622,17 @@ export function qualityConfig(): QualityConfig {
 
 /** First-launch guess from the GPU renderer string. */
 export function detectQuality(gl: WebGL2RenderingContext | null): QualityPreset {
-  if (!gl) return 'low';
+  if (!gl) return 'verylow';
   const ext = gl.getExtension('WEBGL_debug_renderer_info');
   const r = (ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : String(gl.getParameter(gl.RENDERER))).toLowerCase();
-  if (/swiftshader|llvmpipe|software|basic render/.test(r)) return 'low';
+  if (/swiftshader|llvmpipe|software|basic render/.test(r)) return 'verylow';
+  // old or tiny GPUs: Intel's before UHD and Iris Xe, GeForce up to the 700s' small ones, Radeon HD, early phone chips;
+  // or two processor threads, which cannot feed any GPU
+  if (
+    /hd graphics|\bgma\b|g4[15]\b|geforce (8|9)\d{3}|geforce (gt|g|210)\b|geforce \d{3}m|radeon hd|mali-[4t]|adreno \(tm\) [345]/.test(r) ||
+    (navigator.hardwareConcurrency ?? 4) <= 2
+  )
+    return 'verylow';
   if (/rtx\s*(30[6-9]|40|50)|rx\s*(6[7-9]|7[7-9]|9)\d\d|apple m[2-4] (pro|max)/.test(r)) return 'ultra';
   if (/rtx|gtx\s*1(07|08)|rx\s*(5[67]|6[0-6])\d\d|radeon pro|apple m[1-4]/.test(r)) return 'high';
   // integrated GPUs (Intel Iris Xe/UHD, AMD Vega/Radeon Graphics APUs) start on Low; dynamic resolution helps further

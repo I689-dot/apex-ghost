@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { nearestCenterlineIndex, pointAtDistance, progressAt, type Surface, type TrackData } from '@apex/shared';
 import type { CollisionMesh } from './assets';
+import { GroundMesh, STEEP_MIN, type GroundPart, type MeshHit } from '../physics/groundMesh';
 import { RAY_GROUPS, TRACK_GROUPS, WALL_GROUPS, type GroundHit, type GroundQuery } from '../physics/vehicle';
 import type { QualityConfig } from '../settings';
 import { cutWallsAcrossLine } from './wallCut';
@@ -17,7 +18,7 @@ type R = typeof RAPIER;
 export interface Chunk {
   object: THREE.Object3D;
   /** 'track' and 'terrain' are never culled; 'trees' and 'scenery' beyond their distance. */
-  kind: 'track' | 'terrain' | 'trees' | 'scenery';
+  kind: 'track' | 'paint' | 'terrain' | 'trees' | 'scenery';
   center: THREE.Vector3;
   radius: number;
   /** At least this draw distance (m) whatever the quality (the cartoon circuits' cheap trees and props). */
@@ -33,6 +34,8 @@ export class Track {
   readonly startLights: { red: THREE.MeshStandardMaterial[]; green: THREE.MeshStandardMaterial[] } = { red: [], green: [] };
   private colliderSurface = new Map<number, Surface>();
   private ray: RAPIER.Ray | null = null;
+  /** The same triangles as the colliders', for the wheels' rays (groundMesh.ts). */
+  private ground: GroundMesh | null = null;
   /** The local car body, excluded from wheel ray casts. */
   excludeBody: RAPIER.RigidBody | undefined;
 
@@ -42,6 +45,7 @@ export class Track {
 
   /** Build Rapier trimesh colliders; one per surface sub-mesh. */
   buildColliders(R: R, world: RAPIER.World, meshes: CollisionMesh[], layout?: TrackData): void {
+    const parts: GroundPart[] = [];
     for (const m of meshes) {
       // walls across this layout's own lap line (a road the map closes for another layout) are not there
       const idx = layout && m.surface === 'wall' ? cutWallsAcrossLine(m.positions, m.indices, layout) : m.indices;
@@ -51,7 +55,9 @@ export class Track {
         .setRestitution(m.surface === 'wall' ? 0.15 : 0.0);
       const col = world.createCollider(desc);
       this.colliderSurface.set(col.handle, m.surface);
+      parts.push({ surface: m.surface, positions: m.positions, indices: idx });
     }
+    this.ground = new GroundMesh(parts);
     this.ray = new R.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 });
   }
 
@@ -65,7 +71,9 @@ export class Track {
   buildSmoothSurfaces(world: RAPIER.World, td: TrackData): void {
     const ray = this.ray;
     if (!ray) return;
+    const h: MeshHit = { t: 0, nx: 0, ny: 1, nz: 0, surface: 'asphalt' };
     this.patches = RoadPatches.build(td, (x, yTop, z, maxD) => {
+      if (this.ground) return this.ground.cast(x, yTop, z, 0, -1, 0, maxD, h) && h.surface !== 'wall' ? yTop - h.t : null;
       ray.origin.x = x;
       ray.origin.y = yTop;
       ray.origin.z = z;
@@ -80,8 +88,23 @@ export class Track {
 
   /** Ground query for the wheels (excludes `excludeBody`, the local car). */
   groundQuery(world: RAPIER.World): GroundQuery {
+    const h: MeshHit = { t: 0, nx: 0, ny: 1, nz: 0, surface: 'asphalt' };
     return {
       cast: (ox, oy, oz, dx, dy, dz, maxDist, out: GroundHit) => {
+        if (this.ground && dy < -STEEP_MIN) {
+          if (!this.ground.cast(ox, oy, oz, dx, dy, dz, maxDist, h)) return null;
+          out.dist = h.t;
+          out.px = ox + dx * h.t;
+          out.py = oy + dy * h.t;
+          out.pz = oz + dz * h.t;
+          out.nx = h.nx;
+          out.ny = h.ny;
+          out.nz = h.nz;
+          out.surface = h.surface;
+          if (h.surface !== 'wall') this.patches?.apply(ox, oy, oz, dx, dy, dz, maxDist, out);
+          return out;
+        }
+        // a car on its side or roof: the general query
         const ray = this.ray;
         if (!ray) return null;
         ray.origin.x = ox;
@@ -122,7 +145,7 @@ export class Track {
   applyQuality(q: QualityConfig): void {
     for (const c of this.chunks) {
       const cast = c.kind === 'trees' ? q.treeShadows : c.kind === 'scenery' ? q.sceneryShadows : false;
-      const receive = c.kind === 'track' || (q.pbrScenery && c.kind === 'scenery');
+      const receive = c.kind === 'track' || c.kind === 'paint' || (q.pbrScenery && c.kind === 'scenery');
       c.object.traverse((o) => {
         const mesh = o as THREE.Mesh;
         if (!mesh.isMesh) return;
@@ -144,10 +167,10 @@ export class Track {
   }
 
   /** Distance culling of the chunks (frustum culling is done by three.js per mesh). */
-  updateVisibility(camPos: THREE.Vector3, q: QualityConfig): void {
+  updateVisibility(camPos: THREE.Vector3, q: QualityConfig, scale = q.propScale): void {
     for (const c of this.chunks) {
       if (c.kind === 'track' || c.kind === 'terrain') continue;
-      const max = Math.max(c.range ?? 0, c.kind === 'trees' ? q.treeDistance : q.sceneryDistance);
+      const max = c.range ? c.range * scale : c.kind === 'trees' ? q.treeDistance : q.sceneryDistance;
       c.object.visible = c.center.distanceTo(camPos) - c.radius < max;
     }
   }

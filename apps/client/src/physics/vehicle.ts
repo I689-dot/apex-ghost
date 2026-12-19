@@ -1016,8 +1016,10 @@ export class Vehicle {
       w.fs = 0;
       w.fz = 0;
     }
-    const hs = dt / WHEEL_SUB;
-    for (let sub = 0; sub < WHEEL_SUB; sub++) {
+    // (a car stepped at half rate: twice the substeps, as short)
+    const subs = dt > 0.0125 ? WHEEL_SUB * 2 : WHEEL_SUB;
+    const hs = dt / subs;
+    for (let sub = 0; sub < subs; sub++) {
       const tau = sub * hs;
       for (let i = 0; i < 4; i++) {
         const w = this.wheels[i];
@@ -1043,8 +1045,8 @@ export class Vehicle {
           w.hub = w.restLen;
           if (w.vw < vh[i]) w.vw = vh[i];
         }
-        w.fs += fs / WHEEL_SUB;
-        w.fz += fa / WHEEL_SUB;
+        w.fs += fs / subs;
+        w.fz += fa / subs;
       }
     }
     contacts = 0;

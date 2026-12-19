@@ -11,6 +11,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { CarsFile, Surface, TrackData } from '../../packages/shared/src/index.ts';
+import { GroundMesh, STEEP_MIN, type GroundPart, type MeshHit } from '../../apps/client/src/physics/groundMesh.ts';
 import { TYRE_TEMP, Vehicle, type GroundHit, type GroundQuery } from '../../apps/client/src/physics/vehicle.ts';
 import { DamageState } from '../../apps/client/src/physics/damage.ts';
 import type { Controls } from '../../apps/client/src/physics/input.ts';
@@ -63,6 +64,7 @@ function makeWorld() {
   const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
   world.timestep = DT;
   const surf = new Map<number, Surface>();
+  const parts: GroundPart[] = [];
   if (useTrack) {
     const track = loaded.track as TrackData;
     for (const part of collisionParts(collisionArg ? readCollisionFile(collisionArg) : loaded.collision)) {
@@ -71,6 +73,7 @@ function makeWorld() {
       const idx = surface === 'wall' ? cutWallsAcrossLine(part.pos, part.idx, track) : part.idx;
       const c = world.createCollider(RAPIER.ColliderDesc.trimesh(part.pos, idx));
       surf.set(c.handle, surface);
+      parts.push({ surface, positions: part.pos, indices: idx });
     }
   } else {
     const c = world.createCollider(RAPIER.ColliderDesc.cuboid(20000, 1, 20000).setTranslation(0, -1, 0));
@@ -78,11 +81,13 @@ function makeWorld() {
   }
   // ray casts (wheels, placing a car on the ground) only see colliders once the query structure is built
   world.updateSceneQueries();
-  return { world, surf };
+  // the wheels' rays as in the game (groundMesh.ts); --rapier-ground: Rapier's own, to compare
+  return { world, surf, mesh: parts.length && !args.includes('--rapier-ground') ? new GroundMesh(parts) : null };
 }
 
 function setup() {
-  const { world, surf } = makeWorld();
+  const { world, surf, mesh } = makeWorld();
+  const mh: MeshHit = { t: 0, nx: 0, ny: 1, nz: 0, surface: 'asphalt' };
   const ray = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 });
   const excl: { body?: RAPIER.RigidBody } = {};
   // the game's smoothed pit lane and rough stretches (roadPatches.ts)
@@ -97,6 +102,19 @@ function setup() {
     : null;
   const ground: GroundQuery = {
     cast(ox, oy, oz, dx, dy, dz, maxDist, out: GroundHit) {
+      if (mesh && dy < -STEEP_MIN) {
+        if (!mesh.cast(ox, oy, oz, dx, dy, dz, maxDist, mh)) return null;
+        out.dist = mh.t;
+        out.px = ox + dx * mh.t;
+        out.py = oy + dy * mh.t;
+        out.pz = oz + dz * mh.t;
+        out.nx = mh.nx;
+        out.ny = mh.ny;
+        out.nz = mh.nz;
+        out.surface = mh.surface;
+        if (out.surface !== 'wall') patches?.apply(ox, oy, oz, dx, dy, dz, maxDist, out);
+        return out;
+      }
       ray.origin = { x: ox, y: oy, z: oz };
       ray.dir = { x: dx, y: dy, z: dz };
       const hit = world.castRayAndGetNormal(ray, maxDist, true, undefined, undefined, undefined, excl.body);
@@ -127,8 +145,14 @@ function setup() {
   return { world, v, events };
 }
 
+/** --half: the car stepped every other step for twice as long (what the game does with bots on a slow PC). */
+const HALF = args.includes('--half');
+let odd = false;
 function step(s: ReturnType<typeof setup>, c: Controls) {
-  s.v.step(DT, c);
+  if (HALF) {
+    odd = !odd;
+    if (odd) s.v.step(DT * 2, c);
+  } else s.v.step(DT, c);
   s.world.step(s.events);
 }
 

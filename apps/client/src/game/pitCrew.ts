@@ -391,6 +391,7 @@ const _m = new THREE.Matrix4();
 const _v = new THREE.Vector3();
 const _w = new THREE.Vector3();
 const _c = new THREE.Color();
+const _crewAt = new THREE.Sphere();
 
 export class PitCrews {
   readonly object = new THREE.Group();
@@ -553,15 +554,17 @@ export class PitCrews {
   }
 
   /** Pose and draw the crews within `range` m of the camera. `work[i]`: what crew i is doing. */
-  update(dt: number, cam: THREE.Vector3, work: (CrewWork | null)[], range = 140): void {
+  update(dt: number, cam: THREE.Vector3, work: (CrewWork | null)[], range = 140, view: THREE.Frustum | null = null): void {
     this.time += dt;
     let k = 0;
     this.crews.forEach((c, ci) => {
       const d2 = c.centre.distanceToSquared(cam);
       // the garage's props, once the models are in
       if (this.models && !c.props && (c.props = this.makeProps(c))) this.object.add(c.props);
-      if (c.props) c.props.visible = d2 < 160 * 160;
-      const rig = !!this.models && d2 < RIG_RANGE * RIG_RANGE;
+      if (c.props) c.props.visible = d2 < 110 * 110;
+      // (a crew out of the picture costs nothing: 30 bones posed and 50 draws a mechanic otherwise)
+      const seen = !view || view.intersectsSphere(_crewAt.set(c.centre, 12));
+      const rig = !!this.models && seen && d2 < RIG_RANGE * RIG_RANGE;
       if (rig && !c.rigged) {
         const mats = new Map<THREE.Material, THREE.Material>();
         c.rigged = c.figures.map(() => this.makeRigged(c.colour, mats));
@@ -613,6 +616,7 @@ export class PitCrews {
     });
     for (const m of this.meshes.values()) {
       m.count = k;
+      m.visible = k > 0;
       m.instanceMatrix.needsUpdate = true;
       if (m.instanceColor) m.instanceColor.needsUpdate = true;
     }

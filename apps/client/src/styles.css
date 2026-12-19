@@ -8572,3 +8572,12 @@ select,
 .hud-flag.fcy {
   animation: none;
 }
+
+/* Low and Very low: no blurred glass (the browser blurs the moving game behind every panel again each frame). The
+   panels' own backgrounds stay; the ones that relied on the blur get a little darker. */
+body.lite *,
+body.lite *::before,
+body.lite *::after {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}

@@ -586,6 +586,11 @@ const ES: Record<string, string> = {
   Language: 'Idioma',
   Graphics: 'Gráficos',
   'Quality preset': 'Calidad',
+  'Very low': 'Muy baja',
+  'Very low: for old or weak PCs. Reload the page after choosing it for its full effect.':
+    'Muy baja: para PC antiguos o poco potentes. Recarga la página después de elegirla para que haga todo su efecto.',
+  'Lowers resolution and draw distance when needed to stay above 45 fps':
+    'Baja la resolución y la distancia de dibujado cuando hace falta para no bajar de 45 fps',
   Low: 'Baja',
   High: 'Alta',
   Ultra: 'Ultra',

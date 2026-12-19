@@ -190,6 +190,7 @@ export function settingsPanel(onClose: () => void, onChange: () => void): HTMLEl
       select<QualityPreset>(
         settings.quality,
         [
+          ['verylow', t('Very low')],
           ['low', t('Low')],
           ['medium', t('Medium')],
           ['high', t('High')],
@@ -225,7 +226,7 @@ export function settingsPanel(onClose: () => void, onChange: () => void): HTMLEl
         settings.dynamicResolution = v;
         changed();
       }),
-      t('Lowers resolution briefly to stay above 45 fps'),
+      t('Lowers resolution and draw distance when needed to stay above 45 fps'),
     ),
     ...(IS_APP ? [frameRateRow()] : []),
     presetNote,
@@ -1103,6 +1104,7 @@ export function settingsPanel(onClose: () => void, onChange: () => void): HTMLEl
 
 /** What each preset changes, under the preset menu. */
 const PRESET_NOTE: Record<QualityPreset, string> = {
+  verylow: 'Very low: for old or weak PCs. Reload the page after choosing it for its full effect.',
   low: 'Low: no shadows or post-processing, short view distance. For integrated graphics and phones.',
   medium: 'Medium: sun shadows, the full cockpit.',
   high: 'High: soft shadows, ambient occlusion, bloom, reflections on the track, longer view distance.',
