@@ -371,8 +371,11 @@ func show_classic_menu(tab: String) -> void:
 	back_to = func() -> void: show_menu()
 	set_ui(MenuScreen.build(self))
 
-## The solo career's page (rank, licence, Driver Rating, record, achievements).
+## The solo career's page (rank, licence, Driver Rating, record, achievements); the phone's is in the driver's.
 func show_career() -> void:
+	if mobile_layout():
+		MobileProfile.show(self, "career")
+		return
 	screen = "career"
 	set_backdrop("pole")
 	set_ui(CareerScreen.build(self))
