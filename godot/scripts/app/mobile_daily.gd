@@ -87,7 +87,7 @@ static func _day(app: App, i: int, got: bool, now: bool, ctl: Dictionary) -> Con
 		what = I18n.t("blueprints for the {car}", {"car": MobileStore.short_car(goal)})
 	var pic: Control
 	if last and not goal.is_empty():
-		pic = MobileStore.big(MobileStore.car_picture(goal), 1.5, 1.5)
+		pic = MobileStore.big(MobileStore.car_picture(goal), 1.36, 1.5)
 	elif rw[0] == "credits":
 		pic = MobileStore.big(MobileKit.picture("credit_%d" % (2 if int(rw[1]) > 20000 else (1 if int(rw[1]) > 8000 else 0))), 1.2)
 	else:
@@ -204,7 +204,7 @@ static func _goal_car(app: App, head: String) -> Control:
 		c.add_child(MobileKit.wrap(MobileKit.title(I18n.t("Every car is in your garage."), 2.2)))
 		return MobileKit.card_face(c, {"glow": BLUE, "w": 26.0, "pad": Vector2(1.4, 1.2)})
 	var car := CarsDb.by_id(id)
-	c.add_child(MobileStore.big(MobileStore.car_picture(car), 1.5, 1.6))
+	c.add_child(MobileStore.big(MobileStore.car_picture(car), 1.36, 1.6))
 	c.add_child(MobileKit.title(MobileStore.short_car(car), 2.2))
 	var need := Garage.blueprints_needed(id)
 	var slots := GridContainer.new()

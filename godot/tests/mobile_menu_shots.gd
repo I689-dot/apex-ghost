@@ -17,7 +17,7 @@ func _shot(n: String, wait: float = 0.9) -> void:
 	print("shot ", n)
 
 func _clear() -> void:
-	for c in app.overlay_layer.get_children():
+	for c in app.overlay_layer.get_children() + app.toasts.get_children():
 		if c != app.toasts:
 			c.queue_free()
 	await get_tree().process_frame
@@ -147,6 +147,13 @@ func _driver_screens() -> Array:
 			for i in 9:
 				rows.append({"position": i + 1, "nick": ["Yuki T", "Ana Torres", "Max K"][i % 3], "carId": VANGUARD, "lapMs": 98412.0 + i * 317.0, "laps": 12, "me": i == 1})
 			MobileProfile.record_rows(lists.call()[0], rows), 0.6],
+		["driver_choice", func() -> void:
+			as_ana.call()
+			MobileProfile.show(app, "records")
+			await get_tree().create_timer(0.5).timeout
+			for b: Node in app.ui.find_children("*", "Button", true, false):
+				if (b as Button).tooltip_text == "Circuit":
+					(b as Button).pressed.emit(), 1.0],
 		["driver_offline", func() -> void: Account.current = null; MobileProfile.show(app, "ranking"), 1.0],
 		["friends", func() -> void:
 			as_ana.call()
@@ -156,6 +163,7 @@ func _driver_screens() -> Array:
 				friend.call("Iker Sanz", "incoming", null), friend.call("Marta Ruiz", "friend", {"state": "racing", "room": "7K4PQ", "trackId": "suzuka", "session": "race"}),
 				friend.call("Leo Brandt", "friend", {"state": "menu", "room": null}), friend.call("Sofia Conti", "friend", {"state": "lobby", "room": "ABCDE"}),
 				friend.call("Hugo Petit", "friend", null, 3.0), friend.call("Nora Lind", "outgoing", null)]}, func() -> void: pass), 0.8],
+		["friends_error", func() -> void: as_ana.call(); MobileFriends.show(app); app.toast_error("Room not found. Check the code with your friend."); app.toast("Request sent", 4000.0), 1.2],
 		["friends_none", func() -> void: as_ana.call(); MobileFriends.show(app), 2.0],
 		["friends_offline", func() -> void: Account.current = null; MobileFriends.show(app), 1.0],
 		["friends_add", func() -> void: as_ana.call(); MobileFriends.show(app); MobileFriends._add(app, func() -> void: pass), 1.0],

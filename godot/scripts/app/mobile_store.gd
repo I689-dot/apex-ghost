@@ -350,7 +350,7 @@ static func _relay(app: App, redraw: Callable) -> Control:
 ## A promotional code, and your own invite with what it gives.
 static func _codes(app: App) -> Control:
 	var c := MobileKit.vbox(0.8)
-	c.add_child(MobileKit.title(I18n.t("Promotional code"), 2.0))
+	c.add_child(MobileKit.title(I18n.t("Promotional code"), 1.75 if narrow() else 2.0))
 	c.add_child(MobileKit.wrap(MobileKit.text(I18n.t("Codes come from events, partners, streams and the newsletter. One use per account."), 1.3, MobileKit.SOFT)))
 	var code := MobileKit.Edit.new("XXXX-XXXX", 20, 2.0)
 	code.text_changed.connect(func(t: String) -> void: code.text = t.to_upper(); code.caret_column = code.text.length())
@@ -376,13 +376,13 @@ static func _codes(app: App) -> Control:
 	c.add_child(MobileKit.gap())
 	if not StoreScreen.signed_in():
 		c.add_child(MobileKit.wrap(MobileKit.text(I18n.t("Try the preview's codes: WELCOME500, GRIDCORSA, SPA2026."), 1.2, MobileKit.SOFT)))
-	var left := MobileKit.card_face(c, {"w": 20.0 if narrow() else 23.0, "color": MobileKit.PANEL, "pad": Vector2(1.5, 1.1)})
+	var left := MobileKit.card_face(c, {"w": 18.2 if narrow() else 23.0, "color": MobileKit.PANEL, "pad": Vector2(1.5, 1.1)})
 
 	var inv := StoreScreen.my_invite()
 	var d := MobileKit.vbox(0.3)
 	d.add_child(MobileKit.title(I18n.t("Invite friends"), 2.0))
 	d.add_child(MobileKit.wrap(MobileKit.text(I18n.t("They get coins to start with, you get coins when they race."), 1.3, MobileKit.SOFT)))
-	var mine := MobileKit.title(str(inv.code), 2.3 if narrow() else 2.8, MobileKit.GO)
+	var mine := MobileKit.title(str(inv.code), 2.1 if narrow() else 2.8, MobileKit.GO)
 	mine.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var copy := func(what: String, note: String) -> Callable:
 		return func() -> void:
