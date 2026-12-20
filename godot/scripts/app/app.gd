@@ -831,34 +831,10 @@ func show_results(m: Dictionary) -> void:
 			"carId": str(my_info().get("carId", "")),
 		}, true)
 		gain = CareerData.add_session(s)
-		# the mobile layout's progression: pass XP, contracts, chests; a career cup race's trophies
-		prog = Progression.record_session(s)
-		var paid := 0
-		for k: String in bonus:
-			paid += int(bonus[k])
-		if paid > 0:
-			Progression.add_credits(paid)
-		var pev: Dictionary = Progression.data().event
-		if m.kind == "race" and not pev.is_empty():
-			var want := str(app_event_track(pev))
-			if want == "" or want == str(pending_race.get("trackId", "")):
-				if pev.has("difficulty"):
-					Settings.data.ai.difficulty = float(pev.difficulty)
-				var rival := Progression.current_boss()
-				if rival != "":
-					var bpos := 0
-					for r: Dictionary in m.rows:
-						if str(r.get("nick", "")) == rival:
-							bpos = int(r.get("position", 0))
-					var beat := int(s.position) > 0 and (bpos == 0 or int(s.position) < bpos)
-					var first := beat and not Progression.boss_beaten(str(pev.cup))
-					Progression.record_boss(str(pev.cup), beat)
-					ev_result = Progression.score_event(s.position, s.field, s)
-					# the rival's victory card after the rewards (MobileHome.race_rewards)
-					if first and not ev_result.is_empty():
-						ev_result.rivalBeaten = true
-				else:
-					ev_result = Progression.score_event(s.position, s.field, s)
+		# (saved as one: the app killed here loses the race's rewards or keeps them all)
+		var got: Dictionary = Progression.together(_score_progression.bind(m, s, bonus))
+		prog = got.prog
+		ev_result = got.event
 	_drop_session()
 	# a car tried for one race goes back (Garage.try_car)
 	if m.kind == "race":
@@ -875,6 +851,39 @@ func show_results(m: Dictionary) -> void:
 	set_ui(ResultsScreen.build(self, m, gain))
 	if mobile_layout() and not prog.is_empty():
 		MobileHome.race_rewards(self, prog, ev_result, gain)
+
+## The mobile layout's progression after a session: pass XP, contracts, chests, the callouts' credits (`bonus`); a
+## career cup race's trophies. {prog: Progression.record_session's, event: Progression.score_event's, {} for none}
+func _score_progression(m: Dictionary, s: Dictionary, bonus: Dictionary) -> Dictionary:
+	var out := {"prog": Progression.record_session(s), "event": {}}
+	var paid := 0
+	for k: String in bonus:
+		paid += int(bonus[k])
+	if paid > 0:
+		Progression.add_credits(paid)
+	var pev: Dictionary = Progression.data().event
+	if m.kind != "race" or pev.is_empty():
+		return out
+	var want := str(app_event_track(pev))
+	if want != "" and want != str(pending_race.get("trackId", "")):
+		return out
+	if pev.has("difficulty"):
+		Settings.data.ai.difficulty = float(pev.difficulty)
+	var rival := Progression.current_boss()
+	var first := false
+	if rival != "":
+		var bpos := 0
+		for r: Dictionary in m.rows:
+			if str(r.get("nick", "")) == rival:
+				bpos = int(r.get("position", 0))
+		var beat := int(s.position) > 0 and (bpos == 0 or int(s.position) < bpos)
+		first = beat and not Progression.boss_beaten(str(pev.cup))
+		Progression.record_boss(str(pev.cup), beat)
+	out.event = Progression.score_event(s.position, s.field, s)
+	# the rival's victory card after the rewards (MobileHome.race_rewards)
+	if first and not (out.event as Dictionary).is_empty():
+		out.event.rivalBeaten = true
+	return out
 
 ## The circuit of the career race being driven ("" for the week's featured race: MobileModes.weekly picks it).
 func app_event_track(ev: Dictionary) -> String:

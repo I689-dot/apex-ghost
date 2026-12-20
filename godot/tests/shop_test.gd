@@ -45,6 +45,7 @@ func _run() -> void:
 	_free_things()
 	_trial()
 	await _upgrade_button()
+	await _double_presses()
 	print("%d failures" % failures)
 	get_tree().quit(1 if failures > 0 else 0)
 
@@ -246,6 +247,136 @@ func _upgrade_button() -> void:
 			e.pressed = down
 			get_viewport().push_input(e, true)
 	_ok(Garage.stage(id, "engine") == 1 and START - Progression.credits() == cost, "Enter twice in one frame: %d stage(s), %d credits for a price of %d" % [Garage.stage(id, "engine"), START - Progression.credits(), cost])
+
+## A double tap's second press (DOUBLE_S after the first) that lands on a price drawn since the first: it buys nothing;
+## a press that comes later, on purpose, does (the audit, A-ECON-4).
+const DOUBLE_S := 0.2
+const ON_PURPOSE_S := 0.65
+
+func _wait(s: float) -> void:
+	await get_tree().create_timer(s).timeout
+
+func _tap(b: Button) -> void:
+	if b == null:
+		_ok(false, "the button to tap is there")
+		return
+	var at := b.get_global_rect().get_center()
+	for down: bool in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.position = at
+		e.global_position = at
+		e.pressed = down
+		get_viewport().push_input(e, true)
+
+func _key(k: Key) -> void:
+	for down: bool in [true, false]:
+		var e := InputEventKey.new()
+		e.keycode = k
+		e.physical_keycode = k
+		e.pressed = down
+		get_viewport().push_input(e, true)
+
+func _clear(app: App) -> void:
+	for c: Node in app.overlay_layer.get_children():
+		if c.has_meta("modal"):
+			c.queue_free()
+	await _wait(ON_PURPOSE_S)
+
+func _named(root: Node, text: String) -> Button:
+	for b: Node in root.find_children("*", "Button", true, false):
+		if not (b as Button).is_visible_in_tree():
+			continue
+		if (b as Button).text.to_upper() == text.to_upper():
+			return b
+		for l: Node in b.find_children("*", "Label", true, false):
+			if (l as Label).text.to_upper() == text.to_upper():
+				return b
+	return null
+
+func _double_presses() -> void:
+	var app: App = get_children().filter(func(c: Node) -> bool: return c is App)[0]
+	var id: String = Garage.STARTERS[0]
+	var price := func() -> String: return StoreScreen.fmt(Garage.stage_cost(id, "engine"))
+	for how: String in ["tap", "Enter"]:
+		await _clear(app)
+		Garage._g().upg = {}
+		_credits(START)
+		MobileCars.upgrades(app, id, func() -> void: pass)
+		await _wait(0.1)
+		var first := _buy_button(app.overlay_layer, price.call())
+		if how == "tap":
+			_tap(first)
+		else:
+			first.grab_focus()
+			_key(KEY_ENTER)
+		await _wait(DOUBLE_S)
+		var one := Garage.stage(id, "engine")
+		# (the window drawn again: the second press is on the new button; for the keys wherever the focus is)
+		if how == "tap":
+			_tap(_buy_button(app.overlay_layer, price.call()))
+		else:
+			_key(KEY_ENTER)
+		await get_tree().process_frame
+		_ok(one == 1 and Garage.stage(id, "engine") == 1, "%s twice, %.1f s apart, on Upgrade: one stage (%d, then %d)" % [how, DOUBLE_S, one, Garage.stage(id, "engine")])
+		# (from the first press: the one refused in between does not count)
+		await _wait(ON_PURPOSE_S - DOUBLE_S)
+		if how == "tap":
+			_tap(_buy_button(app.overlay_layer, price.call()))
+		else:
+			_key(KEY_ENTER)
+		await get_tree().process_frame
+		_ok(Garage.stage(id, "engine") == 2, "and %s again after %.2f s: the next stage (%d)" % [how, ON_PURPOSE_S, Garage.stage(id, "engine")])
+	# the button that opens the window, pressed twice: the second lands on the price
+	await _clear(app)
+	Garage._g().upg = {}
+	_credits(START)
+	Settings.data.lastCar = id
+	for c: String in Garage.unrevealed():
+		Garage.mark_revealed(c)
+	MobileCars.show(app, id)
+	await _wait(ON_PURPOSE_S)
+	_tap(_named(app.ui, I18n.t("Upgrade")))
+	await _wait(DOUBLE_S)
+	_tap(_buy_button(app.overlay_layer, price.call()))
+	await get_tree().process_frame
+	_ok(Garage.stage(id, "engine") == 0 and Progression.credits() == START, "a double tap that opens the window buys nothing in it (%d credits)" % (START - Progression.credits()))
+	# an ad's Claim, pressed twice: the second lands on the window under the ad (the day's ads are used up above)
+	await _clear(app)
+	Garage._g().adStages = 0
+	MobileCars.upgrades(app, id, func() -> void: pass)
+	await _wait(ON_PURPOSE_S)
+	_tap(_named(app.overlay_layer, I18n.t("Watch ad")))
+	await _wait(MobileAds.REWARDED_S + 0.6)
+	_tap(_named(app.overlay_layer, I18n.t("Claim reward")))
+	await _wait(DOUBLE_S)
+	_tap(_buy_button(app.overlay_layer, price.call()))
+	await get_tree().process_frame
+	_ok(Garage.stage(id, "engine") == 1 and Progression.credits() == START, "a double tap on an ad's Claim: its stage, no second one for credits (%d stages, %d credits)" % [Garage.stage(id, "engine"), START - Progression.credits()])
+	# a car: bought once, its reveal over it
+	await _clear(app)
+	var car := "bmw_m4_gt3_evo_2026"
+	(Garage._g().owned as Array).erase(car)
+	MobileCars.show(app, car)
+	await _wait(ON_PURPOSE_S)
+	_tap(_buy_button(app.ui, StoreScreen.fmt(Garage.price(car))))
+	await _wait(DOUBLE_S)
+	_ok(Garage.owns(car) and START - Progression.credits() == Garage.price(car), "a car's Buy button takes a press (%d credits)" % (START - Progression.credits()))
+	# an item for coins: Unlock opens the window whose own button spends them
+	await _clear(app)
+	var it: Dictionary = StoreScreen.ITEMS[0]
+	var coins := StoreScreen.preview_coins
+	var unlock := I18n.t("Unlock for {n} coins", {"n": StoreScreen.fmt(int(it.price))})
+	StoreScreen.spend_item(app, it, func() -> void: pass)
+	await _wait(DOUBLE_S)
+	_tap(_named(app.overlay_layer, unlock))
+	await get_tree().process_frame
+	_ok(StoreScreen.preview_coins == coins, "a double tap on an item's Unlock spends no coins (%d)" % (coins - StoreScreen.preview_coins))
+	await _wait(ON_PURPOSE_S)
+	var again := _named(app.overlay_layer, unlock)
+	if again != null:
+		_tap(again)
+	_ok(StoreScreen.preview_coins == coins - int(it.price), "a press on purpose does (%d)" % (coins - StoreScreen.preview_coins))
 
 func _buy_button(root: Node, price: String) -> Button:
 	for b: Node in root.find_children("*", "Button", true, false):

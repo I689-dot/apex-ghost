@@ -202,6 +202,28 @@ static func image(path: String, size: Vector2 = Vector2.ZERO, expand: bool = fal
 	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return r
 
+# --------------------------------------------------------------- spending ---
+
+## After a press that spends, or that opens or redraws something with a price in it, no button spends for this long
+## (ms): the second press of an accidental double tap lands on what was drawn since, and bought the next part at its
+## own, higher price (the audit, A-ECON-4). Godot's double click is 400 ms, Android's double tap 300; a press on
+## purpose comes later than this.
+const SPEND_REST_MS := 500
+static var _spend_rest_until := 0
+
+## The callback of a button that spends credits or coins: every such button goes through here. A press in the rest
+## does nothing, and does not make the rest longer (a finger's, a key's or the pad's alike).
+static func spend(cb: Callable) -> Callable:
+	return func() -> void:
+		if Time.get_ticks_msec() < _spend_rest_until:
+			return
+		cb.call()
+		rest_spending()
+
+## Starts the rest, once what the press did is done (a slow redraw does not use it up).
+static func rest_spending() -> void:
+	_spend_rest_until = Time.get_ticks_msec() + SPEND_REST_MS
+
 # ----------------------------------------------------------------- modals ---
 
 ## Puts a modal over the screen: every modal opens through here (the audit, A-APP-11). The control that opened it loses

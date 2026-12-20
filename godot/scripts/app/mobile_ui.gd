@@ -123,11 +123,20 @@ static func _slant(c: Color) -> StyleBoxFlat:
 
 ## A green buy button: the label on the left, the price (with its currency icon, if any) on the right.
 static func buy_button(text: String, price: String, icon_kind: String, cb: Callable) -> Button:
-	return _flat_button(text, price, icon_kind, BUY, Color.WHITE, cb)
+	var b := _flat_button(text, price, icon_kind, BUY, Color.WHITE, cb)
+	# (it opens an ad, a car's page, the parts' window: a double tap must not buy what is drawn under it there)
+	b.pressed.connect(UIW.rest_spending)
+	return b
+
+## The same button where the press itself takes the credits: not a double tap's second press (UIW.spend).
+static func spend_button(text: String, price: String, icon_kind: String, cb: Callable) -> Button:
+	return _flat_button(text, price, icon_kind, BUY, Color.WHITE, UIW.spend(cb))
 
 ## The screen's main action, yellow (SELECT, CONTINUE, CLAIM).
 static func main_button(text: String, cb: Callable) -> Button:
-	return _flat_button(text, "", "", MAIN, UIKit.INK, cb)
+	var b := _flat_button(text, "", "", MAIN, UIKit.INK, cb)
+	b.pressed.connect(UIW.rest_spending)  # (as buy_button: some open a window with prices)
+	return b
 
 static func _flat_button(text: String, price: String, icon_kind: String, c: Color, fg: Color, cb: Callable) -> Button:
 	var b := Button.new()

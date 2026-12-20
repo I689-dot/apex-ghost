@@ -96,8 +96,9 @@ static func blueprints_needed(id: String) -> int:
 static func buy(id: String) -> bool:
 	if owns(id) or Progression.credits() < price(id):
 		return false
-	Progression.add_credits(-price(id))
-	_unlock(id)
+	Progression.together(func() -> void:
+		Progression.add_credits(-price(id))
+		_unlock(id))
 	return true
 
 ## Blueprints for a car; it unlocks when they reach its number. Returns true when that unlocked it.
@@ -232,6 +233,9 @@ static func stars(id: String) -> int:
 
 ## One stage of a part; `by_ad`: paid with an ad (AD_STAGES_DAY a day), else with credits. False when it cannot.
 static func upgrade(id: String, part: String, by_ad: bool = false) -> bool:
+	return Progression.together(_upgrade.bind(id, part, by_ad))
+
+static func _upgrade(id: String, part: String, by_ad: bool) -> bool:
 	if not owns(id) or stage(id, part) >= MAX_STAGE:
 		return false
 	var g := _g()

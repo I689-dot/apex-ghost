@@ -130,9 +130,10 @@ static func gift_ready() -> bool:
 static func claim_gift() -> Array:
 	if not gift_ready():
 		return []
-	_s().giftDay = Progression.today()
-	Progression.save()
-	return [grant(["credits", 5000])]
+	return Progression.together(func() -> Array:
+		_s().giftDay = Progression.today()
+		Progression.save()
+		return [grant(["credits", 5000])])
 
 static func free_packs_left() -> int:
 	return maxi(0, FREE_PACKS_DAY - int(_s().packs))
@@ -148,6 +149,9 @@ static func odds_text(o: Array) -> String:
 
 ## A free pack (after its ad): one draw by FREE_PACK_ODDS. Returns its line, or "" with none left today.
 static func open_free_pack() -> String:
+	return Progression.together(_open_free_pack)
+
+static func _open_free_pack() -> String:
 	if free_packs_left() <= 0:
 		return ""
 	_s().packs = int(_s().packs) + 1
@@ -174,6 +178,9 @@ static func ladder_ads() -> int:
 
 ## One ad watched on the current step: the step's reward line when that completed it, else "".
 static func ladder_watched() -> String:
+	return Progression.together(_ladder_watched)
+
+static func _ladder_watched() -> String:
 	var s := _s()
 	var i := int(s.ladderStep)
 	if i >= LADDER.size():
