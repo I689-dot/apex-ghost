@@ -25,7 +25,7 @@ const VIEWS := {
 	"gearbox": [2.55, 0.14, 6.8, Vector3(0, 0.5, -0.8), Vector2(-0.03, 0.02)],
 	"weight": [1.57, 0.06, 11.5, Vector3(0, 0.5, 0), Vector2(-0.03, 0.02)],
 	"tyres": [1.32, 0.03, 4.8, Vector3(0.6, 0.42, 1.2), Vector2(-0.03, 0.02)],
-	"scan": [0.95, 0.1, 8.8, Vector3(0, 0.55, 0), Vector2.ZERO],
+	"scan": [0.95, 0.1, 9.6, Vector3(0, 0.55, 0), Vector2(-0.14, 0.0)],
 	"results": [0.36, 0.05, 9.4, Vector3(0, 0.62, 0), Vector2(0.005, 0.07)],
 	"reveal": [0.5, 0.07, 10.4, Vector3(0, 0.56, 0), Vector2(0.0, 0.02)],
 }
@@ -38,6 +38,11 @@ const GLIDE := 5.2
 ## A finger across the whole screen turns the car this far (rad).
 const DRAG_TURN := 5.0
 
+## A car's model is in the studio (set_car loads it in the background).
+signal shown
+
+## The view the camera was last sent to (VIEWS).
+var view := "home"
 var entry: Dictionary = {}
 var livery: Dictionary = {}
 
@@ -61,6 +66,13 @@ var _car: CarVisual = null
 var _copy: CarVisual = null
 var _wash: ShaderMaterial = null
 var _load := 0
+var _loading := false
+# one tween at a time each: the car's fade, the wash along it, the word on the wall
+var _fade: Tween = null
+var _wash_run: Tween = null
+var _word_run: Tween = null
+var _word_to := ""
+var _word_room := 1.0
 var _phone := false
 
 # the camera's place now and where it goes: [azimuth, elevation, distance, target, shift]
@@ -74,6 +86,7 @@ var _sway := 0.0
 var _swaying := false
 var _light := 1.0
 var _light_to := 1.0
+var _glow := 0.0
 var _floor := Color.WHITE
 var _floor_to := Color.WHITE
 var _shots: Array = []
@@ -104,8 +117,8 @@ static func close(app: App) -> void:
 		s.name = "stage_old"
 		s.queue_free()
 
-## Your car seen from a screen's view; `word` across the wall (the car's own when empty).
-static func show_car(app: App, view: String, word: String = "", car: Dictionary = {}) -> MobileStage:
+## Your car seen from a screen's view (`at`); `word` across the wall (the car's own when empty).
+static func show_car(app: App, at: String, word: String = "", car: Dictionary = {}) -> MobileStage:
 	var s := of(app)
 	var c := car if not car.is_empty() else CarStudio.my_car()
 	if c.is_empty():
@@ -116,7 +129,7 @@ static func show_car(app: App, view: String, word: String = "", car: Dictionary 
 	s.lights(1.0)
 	s.dim(0.0)
 	s._box.visible = true
-	s.look(view)
+	s.look(at)
 	s.word(word if word != "" else word_of(c))
 	return s
 
@@ -286,8 +299,9 @@ func set_car(car: Dictionary, paint: Dictionary) -> void:
 	entry = car
 	_load += 1
 	var mine := _load
+	_loading = true
 	MobileKit.wake(2500)
-	_box.create_tween().tween_property(_box, "modulate:a", 0.0, 0.14)
+	_fade_car(0.0, 0.14)
 	await CarStudio.load_model_async(car, true)
 	if mine != _load or not is_inside_tree():
 		return
@@ -296,7 +310,9 @@ func set_car(car: Dictionary, paint: Dictionary) -> void:
 			old.queue_free()
 	_car = CarStudio._car(car, livery)
 	_copy = CarStudio._car(car, livery)
+	_loading = false
 	if _car == null or _copy == null:
+		shown.emit()
 		return
 	_pivot.add_child(_car)
 	_mirror.add_child(_copy)
@@ -309,7 +325,21 @@ func set_car(car: Dictionary, paint: Dictionary) -> void:
 	_cur[0] = float(_cur[0]) + 0.5
 	_cur[2] = float(_cur[2]) + 0.8
 	MobileKit.wake(2500)
-	_box.create_tween().tween_property(_box, "modulate:a", 1.0, 0.2)
+	_fade_car(1.0, 0.2)
+	shown.emit()
+
+func _fade_car(to: float, s: float) -> void:
+	if _fade != null:
+		_fade.kill()
+	_fade = _box.create_tween()
+	_fade.tween_property(_box, "modulate:a", to, s)
+
+## Calls back once the car asked for is there: now, when it already is.
+func when_shown(cb: Callable) -> void:
+	if _loading:
+		shown.connect(cb, CONNECT_ONE_SHOT)
+	else:
+		cb.call()
 
 ## New paint on the same car, a light running along it.
 func set_livery(paint: Dictionary) -> void:
@@ -324,8 +354,13 @@ func _repaint() -> void:
 			CarPaint.apply(v, livery)
 
 ## A light that runs along the car from the nose (a new coat of paint).
-func sweep() -> void:
-	_run_wash(0.0, Color.WHITE, 0.6)
+func sweep(c: Color = Color.WHITE) -> void:
+	_run_wash(0.0, c, 0.6)
+
+## The light behind the car in a colour and this strong in a dark room (a new car's rarity); as it was by default.
+func glow(c: Color = Color.WHITE, strength: float = 0.0) -> void:
+	_rim.light_color = c
+	_glow = strength
 
 ## A lit grid that runs along the car (a part being fitted).
 func scan(s: float = 1.2) -> void:
@@ -344,8 +379,13 @@ func _run_wash(grid: float, c: Color, s: float) -> void:
 	var meshes: Array = _car.find_children("*", "MeshInstance3D", true, false)
 	for m: MeshInstance3D in meshes:
 		m.material_overlay = _wash
+	if _wash_run != null:
+		_wash_run.kill()
 	var t := create_tween()
-	t.tween_method(func(z: float) -> void: _wash.set_shader_parameter("at", z), half, -half - 2.6 * grid, s)
+	_wash_run = t
+	# (its own hold on it: another car's clears _wash while the light still runs)
+	var wash := _wash
+	t.tween_method(func(z: float) -> void: wash.set_shader_parameter("at", z), half, -half - 2.6 * grid, s)
 	t.finished.connect(func() -> void:
 		for m: Variant in meshes:
 			if is_instance_valid(m):
@@ -403,11 +443,16 @@ func _paint_wall() -> void:
 	_floor_to = c[2]
 	_word.add_theme_color_override("font_color", Color(c[3], 0.2))
 
-## The word across the wall, as wide as the screen.
-func word(t: String) -> void:
-	if t == _word.text:
+## The word across the wall, as wide as the screen or as this share of it from the left (the rest is behind a panel).
+func word(t: String, room: float = 1.0) -> void:
+	if t == _word_to:
 		return
+	_word_to = t
+	_word_room = room
+	if _word_run != null:
+		_word_run.kill()
 	var tw := create_tween()
+	_word_run = tw
 	tw.tween_property(_word, "modulate:a", 0.0, 0.1 if _word.text != "" else 0.0)
 	tw.tween_callback(func() -> void:
 		_word.text = t
@@ -421,10 +466,18 @@ func _fit_word() -> void:
 		return
 	var f := MobileKit.font(900, true, 125)
 	var w := f.get_string_size(_word.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 100).x
-	var px := minf(MobileKit.r(23.0), size.x * 0.98 / maxf(1.0, w) * 100.0)
+	var wide := size.x * _word_room
+	var px := minf(MobileKit.r(23.0), wide * 0.98 / maxf(1.0, w) * 100.0)
 	_word.add_theme_font_size_override("font_size", roundi(px))
-	_word.size = Vector2(size.x, px * 1.2)
+	_word.size = Vector2(wide, px * 1.2)
 	_word.position = Vector2(0, MobileKit.r(3.6) - px * 0.2)
+
+## What is on the wall, and whether the car is in front of it.
+func written() -> String:
+	return _word_to
+
+func car_shown() -> bool:
+	return visible and _box.visible
 
 ## The page without its car.
 func flat(t: String) -> void:
@@ -455,11 +508,12 @@ func lights(to: float, floor_c: Color = Color(0, 0, 0, 0)) -> void:
 # ---------------------------------------------------------------- camera ---
 
 ## The camera goes to a screen's view (VIEWS).
-func look(view: String) -> void:
+func look(to: String) -> void:
+	view = to
 	_shot = {}
 	_shots = []
-	_to = (VIEWS.get(view, VIEWS.home) as Array).duplicate()
-	_swaying = view == "home" or view == "garage" or view == "results" or view == "reveal"
+	_to = (VIEWS.get(to, VIEWS.home) as Array).duplicate()
+	_swaying = to == "home" or to == "garage" or to == "results" or to == "reveal"
 	# the turn the finger gave it unwinds the short way
 	_cur[0] = float(_to[0]) + wrapf(float(_cur[0]) - float(_to[0]), -PI, PI)
 	_turn = 0.0
@@ -529,7 +583,7 @@ func _process(dt: float) -> void:
 	_env.ambient_light_energy = 1.0 * _light
 	_env.background_energy_multiplier = 1.0 * _light
 	_key.light_energy = 1.1 * _light
-	_rim.light_energy = 0.9 * minf(1.0, _light * 1.6 + 0.04)
+	_rim.light_energy = maxf(_glow, 0.9 * minf(1.0, _light * 1.6 + 0.04))
 	_place_camera()
 
 func _place_camera() -> void:

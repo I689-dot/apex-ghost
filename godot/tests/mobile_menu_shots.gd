@@ -53,6 +53,66 @@ func _run() -> void:
 ## [name, how to open it, seconds to settle]
 func _screens() -> Array:
 	return [
+		["garage", func() -> void: Garage.drive(VANGUARD); MobileCars.show(app), 4.0],
+		["garage_mine", func() -> void: MobileCars.show(app, "ford_mustang_gt3"), 3.0],
+		["garage_locked", func() -> void: MobileCars.show(app, "2020_audi_r8_lms_evo"), 3.0],
+		["garage_other", func() -> void: MobileCars.show(app, "2024_porsche_992_gt3_r"), 3.0],
+		["garage_search", func() -> void:
+			MobileCars.show(app)
+			((app.ui.get_child(-1)) as MobileCars.Lot)._filter(MobileCars.SEARCH), 1.5],
+		["garage_none", func() -> void:
+			MobileCars.show(app)
+			var lot := app.ui.get_child(-1) as MobileCars.Lot
+			lot._filter(MobileCars.SEARCH)
+			lot.query = "zzz"
+			lot._cars(), 1.5],
+		["garage_trial", func() -> void:
+			Garage.try_car("2020_audi_r8_lms_evo")
+			MobileCars.show(app, "2020_audi_r8_lms_evo"), 3.0],
+		["up_trial", func() -> void: MobileCars.upgrades(app, "2020_audi_r8_lms_evo", func() -> void: pass), 2.0],
+		["paint_boss", func() -> void:
+			Garage.end_trial()
+			Progression.data().bosses = {}
+			MobilePaint.show(app)
+			_tab("design")
+			_booth()._pick("design", "chevron"), 3.0],
+		["garage_short", func() -> void: MobileCars._short(app, 135000), 1.0],
+		["up_engine", func() -> void: MobileCars.upgrades(app, VANGUARD, func() -> void: pass), 2.5],
+		["up_turbo", func() -> void: _part("turbo"), 1.8],
+		["up_gearbox", func() -> void: _part("gearbox"), 1.8],
+		["up_weight", func() -> void: _part("weight"), 1.8],
+		["up_tyres", func() -> void: _part("tyres"), 1.8],
+		["up_scan", func() -> void: (app.ui.get_child(-1) as MobileCars.Workshop)._buy(), 0.5],
+		["up_stage", func() -> void: pass, 0.8],
+		["up_max", func() -> void:
+			Progression.data().garage.upg[VANGUARD].engine = 5
+			MobileCars.upgrades(app, VANGUARD, func() -> void: pass), 2.0],
+		["reveal_1", func() -> void:
+			MobileCars.show(app, "2024_porsche_992_gt3_r")
+			await get_tree().create_timer(1.5).timeout
+			MobileCars.reveal(app, "2024_porsche_992_gt3_r", func() -> void: pass), 0.9],
+		["reveal_2", func() -> void:
+			MobileCars.reveal(app, "2024_porsche_992_gt3_r", func() -> void: pass)
+			await get_tree().create_timer(2.0).timeout, 0.0],
+		["reveal", func() -> void: MobileCars.reveal(app, "2024_porsche_992_gt3_r", func() -> void: pass), 5.0],
+		["paint_base", func() -> void: MobilePaint.show(app), 2.5],
+		["paint_finish", func() -> void: _tab("finish"), 1.8],
+		["paint_design", func() -> void: _tab("design"), 1.8],
+		["paint_locked", func() -> void: _booth()._pick("design", "split"), 1.2],
+		["paint_accent", func() -> void: _tab("accent"), 1.8],
+		["paint_number", func() -> void: _tab("number"), 1.8],
+		["paint_aero", func() -> void: _tab("aero"), 1.8],
+		["paint_calipers", func() -> void: _tab("calipers"), 1.8],
+		["paint_surprise", func() -> void:
+			_tab("base")
+			_booth()._surprise(), 2.0],
+		["paint_other", func() -> void: MobilePaint.show(app, "2024_porsche_992_gt3_r", func() -> void: pass), 3.0],
+		["controls", func() -> void:
+			TouchPrefs.set_pref("steer", "buttons")
+			MobileControls.show(app, func() -> void: pass, func() -> void: pass), 1.2],
+		["controls_tilt", func() -> void:
+			TouchPrefs.set_pref("steer", "tilt")
+			MobileControls.show(app, func() -> void: pass), 1.2],
 		["home", func() -> void: app.show_menu(), 3.0],
 		["home_ardent", func() -> void: Garage.drive("ford_mustang_gt3"); app.show_menu(), 3.0],
 		["home_corsari", func() -> void: Garage.drive("ferrari_296_gt3_verstappen"); app.show_menu(), 3.0],
@@ -182,3 +242,12 @@ func _press(words: String) -> void:
 		if b.find_children("*", "Label", true, false).any(func(l: Label) -> bool: return l.text == words):
 			(b as Button).pressed.emit()
 			return
+
+func _part(key: String) -> void:
+	(app.ui.get_child(-1) as MobileCars.Workshop)._pick(key)
+
+func _booth() -> MobilePaint.Booth:
+	return app.ui.get_child(-1) as MobilePaint.Booth
+
+func _tab(key: String) -> void:
+	_booth()._pick_cat(key)

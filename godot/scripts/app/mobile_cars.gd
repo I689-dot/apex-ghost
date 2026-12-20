@@ -1,347 +1,633 @@
 class_name MobileCars
 extends RefCounted
-## The phone layout's car screen (docs/prompts/mobile-f2p-pass.md 6, 7, 8, B; references 011, 045, 046, 067, 089):
-## the shown car large in the middle; its name, rarity, rating and stat bars on the left; on the right what it takes:
-## SELECT for a car you own, else its blueprints ("7 left to unlock") and its credit price; along the bottom the
-## rarity tabs, a search and the line-up as cards, a padlock on the locked ones. A car unlocked shows the full-screen
-## reveal once (reveal()). The screen keeps its state to itself (CLAUDE.md: no static UI state set from elsewhere).
+## The phone's garage (the user, 2026-12-20: the approved prototype's): the car shown stands in the studio (MobileStage);
+## who makes it and its rating at the left, at the right its figures and what it takes (drive, upgrade and paint it, or
+## its blueprints, its price and a race on trial), the line-up along the bottom with its filters. Choosing a car changes
+## the car and the panels, not the page. Also a car's performance parts (upgrades()) and the moment a car becomes yours
+## (reveal()). Each page keeps its state to itself.
 
-const ALL := "all"
-
+## The garage, on this car (the one you drive when not said).
 static func show(app: App, start_id: String = "") -> void:
 	app.screen = "m_cars"
 	app.back_to = func() -> void: app.show_menu()
-	var holder := Control.new()
-	UIKit.full(holder)
-	var st := {"id": start_id if start_id != "" else str(CarStudio.my_car().get("id", "")), "tab": ALL, "q": ""}
-	var _self := {}
-	_self.render = func() -> void:
-		for c in holder.get_children():
-			c.queue_free()
-		holder.add_child(_build(app, st, _self.render))
-	_self.render.call()
-	app.set_ui(holder)
+	var page := Lot.new(app, start_id)
+	app.set_ui(page)
 	# a car unlocked elsewhere (a chest's blueprints) is revealed when the garage opens
-	_reveal_pending(app, _self.render)
+	_reveal_pending(app, page)
 
-static func _cars(st: Dictionary) -> Array:
-	var q := str(st.q).to_lower()
-	return CarsDb.selectable().filter(func(c: Dictionary) -> bool:
-		return (st.tab == ALL or Garage.rarity(c.id) == st.tab) and (q == "" or str(c.name).to_lower().contains(q)))
-
-static func _build(app: App, st: Dictionary, rerender: Callable) -> Control:
-	var root := Control.new()
-	UIKit.full(root)
-	var car := CarsDb.by_id(str(st.id))
-	if car.is_empty():
-		car = CarStudio.my_car()
-		st.id = car.get("id", "")
-	var owned := Garage.owns(car.id)
-
-	# the car, large, between the columns
-	var shade := ColorRect.new()
-	shade.color = Color(0.0, 0.01, 0.03, 0.6)
-	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	UIKit.full(shade)
-	root.add_child(shade)
-	var pv := CarStudio.Preview.new(car, CarStudio.my_livery())
-	pv.anchor_left = 0.24
-	pv.anchor_right = 0.78
-	pv.anchor_top = 0.1
-	pv.anchor_bottom = 0.72
-	if not owned:
-		pv.modulate = Color(0.75, 0.75, 0.8)
-	root.add_child(pv)
-
-	# the top bar: back, the count owned, the currencies
-	var top := UIW.top_bar({"title": I18n.t("Cars") + "  ·  " + I18n.t("{n}/{m} owned", {"n": Garage.owned().size(), "m": CarsDb.selectable().size()}),
-		"back": func() -> void: app.show_menu(),
-		"right": [MobileUI.currency("credit", Progression.credits(), func() -> void: MobileHome.open_store(app, "coins")),
-			MobileUI.currency("coin", StoreScreen.coins(), func() -> void: MobileHome.open_store(app, "coins"))]})
-	top.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	root.add_child(top)
-
-	# left: name, rarity, rating, stats. A phone has about 480 units of height (UIKit.ui_scale): there each stat is one
-	# line with its bar beside it and the maker is left out, so the column ends above the car strip (it ran into it)
-	var touch := UIKit.touch()
-	var left := UIW.vbox(4 if touch else 8)
-	left.position = Vector2(22, 62 if touch else 70)
-	left.custom_minimum_size = Vector2(330, 0)
-	if not touch:
-		left.add_child(UIKit.label(str(car.get("manufacturer", "")).to_upper(), 15, UIKit.SOFT, true, 600))
-	left.add_child(UIKit.label(str(car.name).to_upper(), 22 if touch else 26, UIKit.TEXT, true, 800))
-	left.add_child(MobileUI.rarity_tag(car.id, Garage.stars(car.id)))
-	var s := Garage.stats(car)
-	var pr := UIW.hbox(8)
-	pr.add_child(UIKit.label(str(int(s.pr) + Garage.upgrade_pr(car.id)), 26 if touch else 34, UIKit.TEXT, true, 800))
-	pr.add_child(UIKit.label(I18n.t("PR"), 16, UIKit.SOFT, true, 700))
-	if Garage.upgrade_pr(car.id) > 0:
-		pr.add_child(UIKit.label(I18n.t("(+{n} career parts)", {"n": Garage.upgrade_pr(car.id)}), 14, UIKit.GOOD, true, 600))
-	left.add_child(pr)
-	for row: Array in [[I18n.t("Top speed"), "%d km/h" % roundi(s.top), "top", s.top], [I18n.t("Power"), "%d hp/t" % roundi(s.hpT), "hpT", s.hpT],
-			[I18n.t("Downforce"), "%.2f m²" % s.downforce, "downforce", s.downforce], [I18n.t("Braking"), "%.1f kN·m/t" % s.brake, "brake", s.brake]]:
-		var line := UIW.hbox(8)
-		var n := UIKit.label(String(row[0]).to_upper(), 14 if touch else 15, UIKit.SOFT, true, 600)
-		n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		line.add_child(n)
-		var b := MobileUI.bar(Garage.stat_share(row[2], row[3]), UIKit.TEXT, 4)
-		if touch:
-			b.custom_minimum_size = Vector2(90, 4)
-			b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-			line.add_child(b)
-		line.add_child(UIKit.label(row[1], 15 if touch else 17, UIKit.TEXT, true, 700))
-		left.add_child(line)
-		if not touch:
-			left.add_child(b)
-	root.add_child(left)
-
-	# right: select, or what unlocking takes
-	var right := UIW.vbox(10)
-	right.custom_minimum_size = Vector2(300, 0)
-	right.alignment = BoxContainer.ALIGNMENT_END
-	if owned:
-		var uid: String = car.id
-		right.add_child(MobileUI.buy_button(I18n.t("Upgrade"), "", "", func() -> void: upgrades(app, uid, rerender)))
-		if car.id == CarStudio.my_car().get("id", ""):
-			right.add_child(MobileUI.badge(I18n.t("In your garage · driving").to_upper(), Color(0, 0, 0, 0.7), UIKit.GOOD))
-		else:
-			var id: String = car.id
-			right.add_child(MobileUI.main_button(I18n.t("Select"), func() -> void:
-				Settings.data.lastCar = id
-				Settings.save()
-				app.show_menu()))
-	else:
-		right.add_child(_blueprint_card(car, rerender))
-		var id2: String = car.id
-		var buy := MobileUI.spend_button(I18n.t("Buy"), StoreScreen.fmt(Garage.price(car.id)), "credit", func() -> void:
-			if Garage.buy(id2):
-				reveal(app, id2, rerender)
-			else:
-				app.toast(I18n.t("Not enough credits: race, open chests or get more in the store.")))
-		right.add_child(buy)
-		# one race in it by an ad (reference 028)
-		var tid: String = car.id
-		right.add_child(MobileUI.main_button(I18n.t("Try it · one race") if Garage.trial() != tid else I18n.t("On trial: race it now"), func() -> void:
-			if Garage.trial() == tid:
-				MobileModes.show(app)
-				return
-			MobileAds.rewarded(app, I18n.t("One race in the {car}", {"car": str(car.name)}), func(ok: bool) -> void:
-				if ok:
-					Garage.try_car(tid)
-					app.toast(I18n.t("The {car} is yours for one race.", {"car": str(car.name)}))
-				rerender.call())))
-	var rh := Control.new()
-	rh.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	rh.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	rh.add_child(right)
-	right.position = Vector2(-322, 120)
-	root.add_child(rh)
-
-	# bottom: rarity tabs, search, the line-up
-	var bottom := UIW.vbox(8)
-	bottom.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	bottom.offset_top = -150 if touch else -200
-	bottom.offset_left = 22
-	bottom.offset_right = -22
-	bottom.offset_bottom = -10
-	var tabs := UIW.hbox(6)
-	for t: String in [ALL] + Garage.RARITY:
-		var tab := t
-		var label := I18n.t("All") if t == ALL else I18n.t(Garage.RARITY_NAME[t])
-		var tb := UIW.TabButton.new(label.to_upper(), st.tab == t, true)
-		tb.pressed.connect(func() -> void: st.tab = tab; rerender.call())
-		tabs.add_child(tb)
-	var sp := Control.new()
-	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	tabs.add_child(sp)
-	tabs.add_child(MobileUI.Icon.make("search", 22, UIKit.SOFT))
-	var q := LineEdit.new()
-	q.placeholder_text = I18n.t("Search")
-	q.text = str(st.q)
-	q.custom_minimum_size = Vector2(220, 40)
-	q.text_submitted.connect(func(v: String) -> void: st.q = v; rerender.call())
-	tabs.add_child(q)
-	bottom.add_child(tabs)
-	var strip := UIW.hbox(8)
-	for c: Dictionary in _cars(st):
-		strip.add_child(_card(c, c.id == st.id, func() -> void: st.id = c.id; rerender.call()))
-	var sc := UIW.scroll(strip)
-	sc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
-	sc.custom_minimum_size = Vector2(0, 96 if touch else 130)
-	bottom.add_child(sc)
-	root.add_child(bottom)
-	return root
-
-## The car's performance parts (references 048-054; decision A: they count in the career only): the parts as tabs, the
-## chosen one's stage dots and effect, the rating it adds, UPGRADE for credits or one stage by an ad (a few a day).
+## A car's performance parts (they count in the career only), a page of its own. `on_change` runs on the way back.
 static func upgrades(app: App, id: String, on_change: Callable) -> void:
-	var m := UIW.modal(app.overlay_layer, 900)
-	var st := {"part": "engine"}
-	var _self := {}
-	_self.render = func() -> void:
-		var b: VBoxContainer = m.body
-		# (drawn again after an upgrade: the keys' and the pad's focus goes back to the new Upgrade button)
-		var f := b.get_viewport().gui_get_focus_owner()
-		var refocus := f != null and f.has_meta("upgrade")
-		var hidden := refocus and not f.has_focus(true)
-		for c in b.get_children():
-			c.queue_free()
-		UIW.modal_head(b, I18n.t("Upgrade"), func() -> void: m.root.queue_free(); on_change.call(), str(CarsDb.by_id(id).get("name", "")))
-		var tabs := UIW.hbox(6)
-		for p: Array in Garage.PARTS:
-			var key: String = p[0]
-			var tb := UIW.TabButton.new("%s  %d/%d" % [I18n.t(p[1]).to_upper(), Garage.stage(id, key), Garage.MAX_STAGE], st.part == key, true)
-			tb.pressed.connect(func() -> void: st.part = key; _self.render.call())
-			tabs.add_child(tb)
-		b.add_child(tabs)
-		var part: Array = []
-		for p: Array in Garage.PARTS:
-			if p[0] == st.part:
-				part = p
-		var row := UIW.hbox(16)
-		var info := UIW.vbox(8)
-		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		info.add_child(UIKit.label(I18n.t(part[1]).to_upper(), 40, UIKit.TEXT, true, 800))
-		var dots := UIW.hbox(6)
-		for i in Garage.MAX_STAGE:
-			dots.add_child(MobileUI.Icon.make("dot", 18, MobileUI.BUY if i < Garage.stage(id, st.part) else Color(1, 1, 1, 0.2)))
-		info.add_child(dots)
-		info.add_child(UIKit.label(I18n.t("Each stage: {e} · +{pr} PR", {"e": I18n.t(part[3]), "pr": int(part[2])}), 18, UIKit.SOFT, true, 600))
-		info.add_child(UIKit.label(I18n.t("Rating with parts: {n} PR", {"n": int(Garage.stats(CarsDb.by_id(id)).pr) + Garage.upgrade_pr(id)}), 20, UIKit.TEXT, true, 700))
-		info.add_child(UIW.muted(I18n.t("Parts count in career races only: online and quick races stay equal."), 14))
-		row.add_child(info)
-		var acts := UIW.vbox(10)
-		acts.custom_minimum_size = Vector2(300, 0)
-		if Garage.stage(id, st.part) >= Garage.MAX_STAGE:
-			acts.add_child(UIKit.label(I18n.t("Fully upgraded"), 22, UIKit.GOOD, true, 800))
+	var stage := MobileStage.of(app)
+	var was := {"screen": app.screen, "back_to": app.back_to, "view": stage.view, "word": stage.written(), "car": stage.car_shown(), "page": null, "left": false}
+	# (the results have nothing that draws them again: their page waits here and comes back)
+	if app.screen == "m_results" and app.ui.get_child_count() > 0:
+		was.page = app.ui.get_child(app.ui.get_child_count() - 1)
+		app.ui.remove_child(was.page)
+	var page := Workshop.new(app, id)
+	app.screen = "m_upgrades"
+	# (one call and nothing after it: the way back is replaced while it runs, and it loses what it captured then)
+	app.back_to = func() -> void: _leave_upgrades(app, page, was, on_change)
+	if was.page != null:
+		page.tree_exiting.connect(func() -> void: if not was.left: (was.page as Control).queue_free(), CONNECT_ONE_SHOT)
+	page.build()
+	app.set_ui(page)
+
+static func _leave_upgrades(app: App, page: Workshop, was: Dictionary, on_change: Callable) -> void:
+	was.left = true
+	app.screen = was.screen
+	app.back_to = was.back_to
+	if was.page != null:
+		app.set_ui(was.page)
+		if was.car:
+			MobileStage.show_car(app, was.view, was.word)
 		else:
-			var up := MobileUI.spend_button(I18n.t("Upgrade"), StoreScreen.fmt(Garage.stage_cost(id, st.part)), "credit", func() -> void:
-				if Garage.upgrade(id, st.part):
-					_self.render.call()
-				else:
-					app.toast(I18n.t("Not enough credits.")))
-			up.set_meta("upgrade", true)
-			acts.add_child(up)
-			var ad := MobileUI.buy_button(I18n.t("Watch ad"), I18n.t("{n} left today", {"n": Garage.ad_stages_left()}), "tv", func() -> void:
-				MobileAds.rewarded(app, I18n.t("One {part} stage", {"part": I18n.t(part[1])}), func(ok: bool) -> void:
-					if ok:
-						Garage.upgrade(id, st.part, true)
-					_self.render.call()))
-			ad.disabled = Garage.ad_stages_left() <= 0
-			acts.add_child(ad)
-		row.add_child(acts)
-		b.add_child(row)
-		if refocus:
-			# (the last stage bought: no Upgrade any more, the part's tabs instead)
-			var next: Array = acts.get_children().filter(func(c: Node) -> bool: return c.has_meta("upgrade"))
-			(next[0] if not next.is_empty() else tabs.get_child(0) as Control).grab_focus(hidden)
-	_self.render.call()
+			MobileStage.hide_for(app)
+	on_change.call()
+	# (it opened nothing: the home)
+	if page.get_parent() == app.ui and not page.is_queued_for_deletion():
+		app.show_menu()
 
-## A card of the line-up: its picture, name, rarity edge, a padlock when locked.
-static func _card(c: Dictionary, on: bool, cb: Callable) -> Button:
-	var b := UIW.card_button(on, 6)
-	b.custom_minimum_size = Vector2(160, 92) if UIKit.touch() else Vector2(200, 126)
-	var col := UIW.vbox(2)
-	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var pic := CarStudio.picture_rect(c, CarStudio.my_livery(), Vector2(0, 52 if UIKit.touch() else 80))
-	if not Garage.owns(c.id):
-		pic.modulate = Color(0.55, 0.55, 0.6)
-	col.add_child(pic)
-	var row := UIW.hbox(6)
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var n := UIKit.label(str(c.name).to_upper(), 13, UIKit.TEXT, true, 600)
-	n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	n.clip_text = true
-	n.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	row.add_child(n)
-	if not Garage.owns(c.id):
-		row.add_child(MobileUI.Icon.make("lock", 16, UIKit.TEXT))
-	col.add_child(row)
-	var edge := ColorRect.new()
-	edge.color = Garage.RARITY_COLOUR[Garage.rarity(c.id)]
-	edge.custom_minimum_size = Vector2(0, 4)
-	edge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	col.add_child(edge)
-	b.get_node("content").add_child(UIW.margins(col, 6, 4, 6, 4))
-	b.pressed.connect(cb)
-	return b
+# ------------------------------------------------------------------ shared ---
 
-## A locked car's blueprints: how many, how many left, and the button making it the goal chests and bonuses fill.
-static func _blueprint_card(car: Dictionary, rerender: Callable) -> Control:
-	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", UIKit.box(MobileUI.GLASS, Color(1, 1, 1, 0.14), 1, 6, Vector2(12, 10)))
-	var col := UIW.vbox(6)
-	var have := Garage.blueprints(car.id)
-	var need := Garage.blueprints_needed(car.id)
-	var top := UIW.hbox(8)
-	top.add_child(MobileUI.Icon.make("blueprint", 26, MobileUI.TEAL))
-	var t := UIKit.label(I18n.t("{n} left to unlock", {"n": need - have}).to_upper(), 16, UIKit.TEXT, true, 700)
-	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_child(t)
-	top.add_child(UIKit.label("%d/%d" % [have, need], 16, UIKit.SOFT, true, 700))
-	col.add_child(top)
-	col.add_child(MobileUI.bar(have / float(need), MobileUI.TEAL))
-	var id: String = car.id
-	if Garage.goal() == id:
-		col.add_child(UIW.muted(I18n.t("Chests, the free bonus and goals give blueprints for this car."), 13))
-	else:
-		col.add_child(UIKit.button(I18n.t("Collect blueprints for this car"), func() -> void: Garage.set_goal(id); rerender.call()))
-	p.add_child(col)
-	return p
+## A car's name without its maker.
+static func model(car: Dictionary) -> String:
+	return str(car.get("name", "")).trim_prefix(str(car.get("manufacturer", ""))).strip_edges()
 
-## Cars unlocked and not yet shown: their reveals one after the other.
-static func _reveal_pending(app: App, then: Callable) -> void:
+## The way back to the garage, on this car. (Made here, not in the page: a page's own lambda is lost with it.)
+static func _again(app: App, id: String) -> Callable:
+	return func() -> void: show(app, id)
+
+## A line, its name, its rarity and rating, written straight on the wall.
+static func _plate(car: Dictionary, over: String, size: float) -> VBoxContainer:
+	var id := str(car.id)
+	var ink := MobileStage.ink_on_wall(Garage.livery_of(id))
+	var tags := MobileKit.row([MobileKit.rarity_tag(id), MobileKit.tag(I18n.t("{n} PR", {"n": MobileKit.rating(id)}), MobileKit.INK, Color.WHITE, "gauge")], 0.6)
+	return MobileKit.col([MobileKit.text(over, 1.5, Color(ink, 0.85), 700), MobileKit.title(model(car), size, ink), MobileKit.pad(tags, 0.0, 0.6, 0.0, 0.0)], 0.1)
+
+## Not enough credits for a car: how many are missing and the two ways to them.
+static func _short(app: App, missing: int) -> void:
+	var m := MobileKit.modal(app, I18n.t("{n} credits short", {"n": StoreScreen.fmt(missing)}), Callable(), 44.0, "short")
+	var body: VBoxContainer = m.body
+	body.add_child(MobileKit.wrap(MobileKit.text(I18n.t("Win races, finish today's goals or swap coins for credits."), 1.5, MobileKit.SOFT)))
+	var race := MobileKit.btn(I18n.t("Race"), "white", func() -> void:
+		(m.close as Callable).call()
+		MobileModes.show(app))
+	var get_some := MobileKit.btn(I18n.t("Get credits"), "go", func() -> void:
+		(m.close as Callable).call()
+		MobileHome.open_store(app, "coins"))
+	for b: Control in [race, get_some]:
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.add_child(MobileKit.row([race, get_some]))
+	get_some.grab_focus.call_deferred()
+
+# ------------------------------------------------------------------ garage ---
+
+const ALL := "all"
+const OWNED := "own"
+const SEARCH := "search"
+## The rating every part at its last stage adds (the sum of Garage.PARTS, times its stages).
+const PARTS_PR := 55
+
+class Lot:
+	extends Control
+	var app: App
+	var id := ""
+	var tab := ALL
+	var query := ""
+	var _name := MarginContainer.new()
+	var _side := MarginContainer.new()
+	var _tabs := MarginContainer.new()
+	var _field := MarginContainer.new()
+	var _line := MarginContainer.new()
+	var _cards := {} # car id -> Card
+
+	func _init(app_: App, start_id: String) -> void:
+		app = app_
+		MobileKit.measure(app)
+		UIKit.full(self)
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		id = start_id if not CarsDb.by_id(start_id).is_empty() else str(CarStudio.my_car().get("id", ""))
+		for h: Control in [_name, _side, _tabs, _field, _line]:
+			h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		MobileKit.pin(self, MobileKit.enter(_name, "l", 0.03), "tl", MobileKit.PAD, MobileKit.TOP)
+		MobileKit.pin(self, MobileKit.enter(MobileKit.sized(MobileKit.panel(_side, Vector2(1.2, 0.8)), 27.0), "r", 0.03), "tr", MobileKit.PAD, MobileKit.TOP)
+		MobileKit.pin(self, MobileKit.enter(_tabs, "b", 0.03), "bl", MobileKit.PAD, 11.0)
+		MobileKit.pin(self, _field, "tl", 19.4, 1.2)
+		# the line-up runs off both edges of the screen
+		_line.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+		_line.offset_top = MobileKit.r(-10.4)
+		_line.offset_bottom = MobileKit.r(-1.2)
+		add_child(MobileKit.enter(_line, "b", 0.06))
+		MobileKit.top_bar(app, self, I18n.t("Garage"), func() -> void: app.show_menu())
+		_filters()
+		_cars()
+		refresh(false)
+
+	## The car shown, its name and its panel, as they are now.
+	func refresh(slide: bool = true) -> void:
+		var car := CarsDb.by_id(id)
+		if car.is_empty():
+			return
+		MobileStage.show_car(app, "garage", "", car)
+		var engine := str((car.get("info", {}) as Dictionary).get("engine", "")).get_slice(",", 0)
+		MobileKit.swap(_name, MobileCars._plate(car, I18n.t("{maker}, {engine}", {"maker": str(car.get("manufacturer", "")), "engine": engine}), 3.4), slide)
+		MobileKit.swap(_side, _panel(car), slide)
+		for c: String in _cards:
+			(_cards[c] as Card).light(c == id)
+
+	func _choose(car_id: String) -> void:
+		if car_id != id:
+			id = car_id
+			refresh()
+
+	func _panel(car: Dictionary) -> Control:
+		var s := Garage.stats(car)
+		var c := MobileKit.vbox(0.0)
+		for f: Array in [[I18n.t("Top speed"), "%d" % roundi(s.top), "km/h", "top"], [I18n.t("Power"), "%d" % roundi(s.hpT), "hp/t", "hpT"],
+				[I18n.t("Downforce"), "%.2f" % s.downforce, "m²", "downforce"], [I18n.t("Braking"), "%.1f" % s.brake, "kN·m/t", "brake"]]:
+			c.add_child(_figure(f[0], f[1], f[2], Garage.stat_share(f[3], s[f[3]])))
+		if Garage.owns(id):
+			# (counted in the rating above)
+			c.add_child(_figure(I18n.t("Career parts"), "+%d" % Garage.upgrade_pr(id), I18n.t("PR"), Garage.upgrade_pr(id) / float(MobileCars.PARTS_PR)))
+		c.add_child(MobileKit.sized(Control.new(), 0.0, 0.4))
+		c.add_child(_mine(car) if Garage.owns(id) else _locked(car))
+		return c
+
+	func _figure(title: String, value: String, unit: String, share: float) -> Control:
+		var num := MobileKit.row([MobileKit.text(value, 1.5, Color.WHITE, 700), MobileKit.text(unit, 1.15, MobileKit.SOFT)], 0.4)
+		num.alignment = BoxContainer.ALIGNMENT_END
+		var line := MobileKit.row([MobileKit.sized(MobileKit.text(title, 1.3), 7.4), MobileKit.bar(share), MobileKit.sized(num, 8.4)], 0.8)
+		# (closer than the letters' own line height: five of them and the buttons end above the line-up)
+		line.set_anchors_preset(Control.PRESET_HCENTER_WIDE)
+		line.grow_vertical = Control.GROW_DIRECTION_BOTH
+		var host := MobileKit.sized(Control.new(), 0.0, 2.0)
+		host.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		host.add_child(line)
+		return host
+
+	## A car of yours: drive it (or home, when you do), its parts and its paint.
+	func _mine(car: Dictionary) -> Control:
+		var first: Control
+		if id == Garage.driven():
+			first = MobileKit.btn(I18n.t("Your car"), "dark", func() -> void: app.show_menu(), {"icon": "check", "h": 4.2})
+		else:
+			first = MobileKit.btn(I18n.t("Drive this car"), "go", func() -> void:
+				Garage.drive(id)
+				app.toast(I18n.t("{car} is now your car", {"car": MobileCars.model(car)}))
+				_cars()
+				refresh(), {"h": 4.2})
+		UIW.default_focus(first)
+		var of := id
+		var up := MobileKit.btn(I18n.t("Upgrade"), "white", func() -> void: MobileCars.upgrades(app, of, MobileCars._again(app, of)), {"icon": "wrench", "h": 4.2, "size": 1.5})
+		if Garage.can_upgrade(id):
+			MobileKit.red_dot(up)
+		var paint := MobileKit.btn(I18n.t("Paint"), "white", func() -> void: MobilePaint.show(app, of, MobileCars._again(app, of)), {"icon": "paint-brush", "h": 4.2, "size": 1.5})
+		for b: Control in [up, paint]:
+			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		return MobileKit.col([first, MobileKit.row([up, paint], 0.7)], 0.7)
+
+	## A locked car: its blueprints and whether the chests fill them, its price, one race in it for an ad.
+	func _locked(car: Dictionary) -> Control:
+		var have := Garage.blueprints(id)
+		var need := Garage.blueprints_needed(id)
+		var head := MobileKit.row([MobileKit.icon("blueprint", 2.0), MobileKit.trim(MobileKit.text(I18n.t("{n} left to unlock", {"n": need - have}), 1.25, MobileKit.SOFT, 700)),
+			MobileKit.text("%d / %d" % [have, need], 1.4, Color.WHITE, 700)], 0.6)
+		var goal: Control
+		if Garage.goal() == id:
+			goal = MobileKit.row([MobileKit.icon("target", 1.6, MobileKit.GO), MobileKit.trim(MobileKit.text(I18n.t("Chests, bonuses and goals fill it"), 1.2))], 0.6)
+			goal.custom_minimum_size.y = MobileKit.r(2.5)
+		else:
+			goal = MobileKit.btn(I18n.t("Collect blueprints for this car"), "dark", func() -> void:
+				Garage.set_goal(id)
+				refresh(), {"icon": "target", "h": 2.5, "size": 1.25})
+		var price := Garage.price(id)
+		var buy := MobileKit.btn(I18n.t("Buy"), "buy", _buy.bind(price), {"price": StoreScreen.fmt(price), "size": 1.5, "h": 4.0})
+		buy.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		UIW.default_focus(buy)
+		var on_trial := Garage.trial() == id
+		var test := MobileKit.btn(I18n.t("Race it") if on_trial else I18n.t("Try"), "go" if on_trial else "white", _try.bind(car),
+			{"size": 1.5, "h": 4.0, "tip": I18n.t("On trial: race it now")} if on_trial else {"icon": "video", "size": 1.5, "h": 4.0, "tip": I18n.t("Try it · one race")})
+		return MobileKit.col([head, MobileKit.bar(have / float(need), MobileKit.BLUEPRINT, 0.6), goal, MobileKit.row([buy, test], 0.7)], 0.45)
+
+	func _buy(price: int) -> void:
+		var bought := id
+		if Garage.buy(bought):
+			MobileCars.reveal(app, bought, MobileCars._again(app, bought))
+		else:
+			MobileCars._short(app, price - Progression.credits())
+
+	## One race in it by an ad; on trial already, to the races.
+	func _try(car: Dictionary) -> void:
+		var of := id
+		if Garage.trial() == of:
+			MobileModes.show(app)
+			return
+		MobileAds.rewarded(app, I18n.t("One race in the {car}", {"car": str(car.name)}), func(ok: bool) -> void:
+			if ok:
+				Garage.try_car(of)
+				app.toast(I18n.t("The {car} is yours for one race.", {"car": str(car.name)}))
+			if is_inside_tree():
+				_cars()
+				refresh())
+
+	# the filters, the search and the line-up
+
+	func _filters() -> void:
+		var items: Array = [[ALL, I18n.t("All")], [OWNED, I18n.t("Owned {n}/{m}", {"n": Garage.owned().size(), "m": CarsDb.selectable().size()})]]
+		for k: String in Garage.RARITY:
+			items.append([k, I18n.t(Garage.RARITY_NAME[k])])
+		items.append([SEARCH, "", "magnifying-glass"])
+		MobileKit.swap(_tabs, MobileKit.tabs(items, tab, _filter, 1.2), false)
+		MobileKit.swap(_field, _search() if tab == SEARCH else Control.new(), is_inside_tree())
+
+	func _filter(key: String) -> void:
+		if key == tab:
+			return
+		tab = key
+		query = ""
+		_filters()
+		_cars()
+
+	## The search field: beside the page's name, where a phone's keyboard does not cover it.
+	func _search() -> Control:
+		var e := LineEdit.new()
+		e.placeholder_text = I18n.t("Search")
+		e.add_theme_font_override("font", MobileKit.font(600))
+		e.add_theme_font_size_override("font_size", roundi(MobileKit.r(1.5)))
+		for st: String in ["normal", "focus", "read_only"]:
+			e.add_theme_stylebox_override(st, MobileKit.box(Color(1, 1, 1, 0), 0.7))
+		e.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		e.text_changed.connect(func(t: String) -> void:
+			query = t
+			_cars())
+		e.grab_focus.call_deferred()
+		return MobileKit.sized(MobileKit.panel(MobileKit.row([MobileKit.icon("magnifying-glass", 1.7, MobileKit.SOFT), e], 0.7), Vector2(1.0, 0.0), MobileKit.PANEL, 0.7), 17.0, 3.9)
+
+	func _shown(c: Dictionary) -> bool:
+		match tab:
+			ALL:
+				return true
+			OWNED:
+				return Garage.owns(c.id)
+			SEARCH:
+				return query.strip_edges() == "" or str(c.name).to_lower().contains(query.strip_edges().to_lower())
+		return Garage.rarity(c.id) == tab
+
+	func _cars() -> void:
+		_cards.clear()
+		# (the first card starts at the margin; the strip itself runs to the edge)
+		var row: Array = [MobileKit.sized(Control.new(), MobileKit.PAD - 0.9)]
+		var cars := CarsDb.selectable().filter(_shown)
+		# the common ones first, as they unlock
+		var order := {}
+		for i in cars.size():
+			order[cars[i].id] = Garage.RARITY.find(Garage.rarity(cars[i].id)) * 100 + i
+		cars.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return order[a.id] < order[b.id])
+		for c: Dictionary in cars:
+			var of := str(c.id)
+			var card := Card.new(c, func() -> void: _choose(of))
+			card.light(of == id)
+			_cards[of] = card
+			row.append(card)
+		if _cards.is_empty():
+			var none := MobileKit.panel(MobileKit.text(I18n.t("No car by that name"), 1.4, MobileKit.SOFT, 700), Vector2(1.6, 1.0))
+			none.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			row.append(none)
+		row.append(MobileKit.sized(Control.new(), MobileKit.PAD - 0.9))
+		var s := MobileKit.strip(row)
+		if _cards.has(id):
+			MobileKit.centre_on(s, _cards[id])
+		MobileKit.swap(_line, s, is_inside_tree())
+
+## A car of the line-up: its picture in its own paint, its rating, its rarity along the edge; a padlock on a locked one, a
+## wheel on the one you drive.
+class Card:
+	extends MobileKit.Tap
+	var _ring := Panel.new()
+
+	func _init(c: Dictionary, cb: Callable) -> void:
+		var edge := MobileKit.box(MobileKit.PANEL, 1.0)
+		edge.border_width_left = roundi(MobileKit.r(0.5))
+		edge.border_color = MobileKit.RARITY[Garage.rarity(c.id)]
+		super(edge, null, MobileKit.v(15.0, 9.2))
+		var face := Control.new()
+		face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		body.add_child(face)
+		var owned := Garage.owns(c.id)
+		var pic := CarStudio.picture_rect(c, Garage.livery_of(c.id), Vector2(0.0, MobileKit.r(7.0)))
+		# (the picture has room round its car: larger than the card, cut at its edges)
+		face.clip_contents = true
+		MobileKit.inset(face, pic, -1.8, -0.7, -2.6, -0.7)
+		if not owned:
+			pic.modulate = Color(0.5, 0.5, 0.55)
+		var mark := ""
+		if c.id == Garage.driven():
+			mark = "steering-wheel"
+		elif not owned:
+			mark = "lock-simple"
+		if mark != "":
+			MobileKit.pin(face, MobileKit.icon(mark, 1.6, Color.WHITE if mark == "lock-simple" else MobileKit.GO), "tl", 1.1, 0.7)
+		MobileKit.pin(face, MobileKit.text(str(MobileKit.rating(c.id)), 1.25, Color.WHITE, 800), "tr", 0.9, 0.4)
+		MobileKit.pin(face, MobileKit.text(MobileCars.model(c), 1.25, Color.WHITE, 700), "bl", 1.2, 0.4)
+		_ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_ring.add_theme_stylebox_override("panel", MobileKit.box(Color(1, 1, 1, 0), 1.0, Vector2.ZERO, 0.28))
+		UIKit.full(_ring)
+		add_child(_ring)
+		tooltip_text = str(c.name)
+		pressed.connect(cb)
+		pressed.connect(UIW.rest_spending)
+
+	func light(on: bool) -> void:
+		_ring.visible = on
+
+# ---------------------------------------------------------------- upgrades ---
+
+## Each part's icon and what it is for (its numbers: Garage.PARTS). The camera's view of it has the part's name.
+const PART_LOOK := {
+	"engine": ["engine", "More pull everywhere"],
+	"turbo": ["wind", "More boost out of slow corners"],
+	"gearbox": ["gear-six", "Quicker shifts"],
+	"weight": ["scales", "Carbon panels, a lighter battery"],
+	"tyres": ["tire", "A softer compound"],
+}
+## The moment a part goes on (s): the lit grid runs along the car, then its new stage is on the wall.
+const FIT_SCAN_S := 0.85
+const FIT_SHOW_S := 1.9
+
+class Workshop:
+	extends Control
+	var app: App
+	var id := ""
+	var part: Array = Garage.PARTS[0]
+	var _rail := MarginContainer.new()
+	var _side := MarginContainer.new()
+	var _note: Control
+	var _badge := MarginContainer.new()
+	var _moment: Tween = null
+
+	func _init(app_: App, car_id: String) -> void:
+		app = app_
+		id = car_id
+		MobileKit.measure(app)
+		UIKit.full(self)
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		# (the page left behind: its moment must not move the next page's camera)
+		tree_exiting.connect(func() -> void: if _moment != null: _moment.kill())
+
+	func build() -> void:
+		for h: Control in [_rail, _side, _badge]:
+			h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		MobileKit.pin(self, MobileKit.enter(_rail, "l", 0.03), "tl", MobileKit.PAD, MobileKit.TOP)
+		MobileKit.pin(self, MobileKit.enter(MobileKit.sized(MobileKit.panel(_side, Vector2(1.4, 1.2)), 27.0), "r", 0.03), "tr", MobileKit.PAD, MobileKit.TOP)
+		_note = MobileKit.tag(I18n.t("Upgrades count in the career only. Online, every car is equal."))
+		MobileKit.pin(self, MobileKit.enter(_note, "b", 0.06), "bl", MobileKit.PAD, 1.6)
+		var mid := CenterContainer.new()
+		mid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		mid.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+		mid.offset_right = MobileKit.r(-29.4)
+		mid.offset_top = MobileKit.r(-12.6)
+		mid.offset_bottom = MobileKit.r(-1.6)
+		mid.add_child(_badge)
+		add_child(mid)
+		MobileKit.top_bar(app, self, I18n.t("Upgrades"), app.back_to)
+		MobileStage.show_car(app, part[0], "", CarsDb.by_id(id))
+		_parts()
+		MobileKit.swap(_side, _panel(), false)
+
+	func _parts() -> void:
+		var items: Array = []
+		for p: Array in Garage.PARTS:
+			items.append([p[0], I18n.t(p[1]), MobileCars.PART_LOOK[p[0]][0], "%d/%d" % [Garage.stage(id, p[0]), Garage.MAX_STAGE]])
+		MobileKit.swap(_rail, MobileKit.rail(items, part[0], _pick, 20.0, 4.7), false)
+
+	func _pick(key: String) -> void:
+		if key == part[0]:
+			return
+		part = Garage.PARTS.filter(func(p: Array) -> bool: return p[0] == key)[0]
+		_parts()
+		MobileKit.swap(_side, _panel())
+		MobileStage.of(app).look(key)
+
+	func _panel() -> Control:
+		var n := Garage.stage(id, part[0])
+		var pr := MobileKit.rating(id)
+		var name_ := I18n.t(part[1])
+		var c := MobileKit.col([MobileKit.title(name_, 2.6),
+			MobileKit.text(I18n.t(MobileCars.PART_LOOK[part[0]][1]), 1.3, MobileKit.SOFT),
+			MobileKit.text(I18n.t("Each stage: {e} · +{pr} PR", {"e": I18n.t(part[3]), "pr": int(part[2])}), 1.25, Color.WHITE, 700),
+			MobileKit.pad(MobileKit.pips(n, Garage.MAX_STAGE), 0.0, 0.5, 0.0, 0.2)], 0.4)
+		var rating := MobileKit.row([MobileKit.title(str(pr), 2.9)], 1.2)
+		if n < Garage.MAX_STAGE:
+			rating.add_child(MobileKit.icon("arrow-right", 2.0, MobileKit.SOFT))
+			rating.add_child(MobileKit.title(str(pr + int(part[2])), 2.9, MobileKit.BUY))
+		c.add_child(MobileKit.col([MobileKit.text(I18n.t("Rating with parts"), 1.2, MobileKit.SOFT), rating], 0.0))
+		c.add_child(MobileKit.sized(Control.new(), 0.0, 0.2))
+		if not Garage.owns(id):
+			# (a car driven on trial)
+			c.add_child(MobileKit.btn(I18n.t("Unlock the car first"), "white", func() -> void: MobileCars.show(app, id), {"icon": "lock-simple"}))
+			return c
+		if n >= Garage.MAX_STAGE:
+			c.add_child(MobileKit.btn(I18n.t("Fully upgraded"), "dark", func() -> void: pass, {"icon": "check"}).off(true))
+			return c
+		c.add_child(UIW.default_focus(MobileKit.btn(I18n.t("Upgrade"), "buy", _buy, {"price": StoreScreen.fmt(Garage.stage_cost(id, part[0]))})))
+		var left := Garage.ad_stages_left()
+		var ad := MobileKit.Tap.new(MobileKit.box(MobileKit.PANEL2, 0.7, Vector2(1.5, 0.0)), MobileKit.row([MobileKit.icon("video", 1.9), MobileKit.text(I18n.t("Watch ad"), 1.5, Color.WHITE, 800),
+			MobileKit.gap(), MobileKit.text(I18n.t("{n} left today", {"n": left}), 1.2, MobileKit.SOFT)], 0.8), MobileKit.v(0.0, 4.2)).off(left <= 0)
+		ad.add_theme_stylebox_override("disabled", MobileKit.box(MobileKit.OFF, 0.7))
+		ad.pressed.connect(func() -> void: MobileAds.rewarded(app, I18n.t("One {part} stage", {"part": name_}), func(ok: bool) -> void:
+			var was := MobileKit.rating(id)
+			if ok and Garage.upgrade(id, part[0], true) and is_inside_tree():
+				_fitted(was)))
+		ad.pressed.connect(UIW.rest_spending)
+		c.add_child(ad)
+		return c
+
+	func _buy() -> void:
+		var credits := Progression.credits()
+		var was := MobileKit.rating(id)
+		if not Garage.upgrade(id, part[0]):
+			app.toast(I18n.t("Not enough credits."))
+			return
+		MobileKit.recount(app, credits)
+		_fitted(was)
+
+	## The part goes on: the studio dims, a lit grid runs along the car, the new stage lands on the wall. The panel stays in
+	## hand: the next stage can be bought at once, and the moment starts again.
+	func _fitted(was: int) -> void:
+		_parts()
+		MobileKit.swap(_side, _panel(), false)
+		MobileKit.tick(25)
+		var stage := MobileStage.of(app)
+		if _moment != null:
+			_moment.kill()
+		_badge.visible = false
+		_away(true)
+		stage.look("scan")
+		stage.dim(0.82, 0.2)
+		stage.lights(0.3, Color("17181c"))
+		stage.word("")
+		stage.scan(FIT_SCAN_S + 0.2)
+		_moment = create_tween()
+		_moment.tween_interval(FIT_SCAN_S)
+		_moment.tween_callback(func() -> void:
+			stage.lights(1.0)
+			stage.dim(0.0)
+			stage.word(I18n.t("Stage {n}", {"n": Garage.stage(id, part[0])}).to_upper(), 1.0 - 29.4 / MobileKit.screen.x)
+			MobileKit.tick(40)
+			_land(was))
+		_moment.tween_interval(FIT_SHOW_S)
+		_moment.tween_callback(func() -> void:
+			_badge.visible = false
+			_away(false)
+			stage.look(part[0])
+			stage.word(MobileStage.word_of(CarsDb.by_id(id))))
+
+	## The rail and the note make room for the moment, then come back.
+	func _away(gone: bool) -> void:
+		for c: Control in [_rail, _note]:
+			c.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED if gone else Control.MOUSE_BEHAVIOR_INHERITED
+			c.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED if gone else Control.FOCUS_BEHAVIOR_INHERITED
+			c.create_tween().tween_property(c, "modulate:a", 0.0 if gone else 1.0, 0.18)
+
+	func _land(was: int) -> void:
+		var n := Garage.stage(id, part[0])
+		var pips := MobileKit.pips(n, Garage.MAX_STAGE, 6.0, 1.4, MobileKit.GO, Color(MobileKit.INK, 0.35))
+		var sum := MobileKit.title(str(was), 3.2)
+		var rating := MobileKit.panel(MobileKit.row([MobileKit.icon("gauge", 2.8), sum, MobileKit.title("+%d" % int(part[2]), 2.2, MobileKit.BUY)], 0.9), Vector2(1.8, 0.4), MobileKit.INK, 0.9)
+		var what := MobileKit.tag(I18n.t(part[1]), MobileKit.INK, Color.WHITE, MobileCars.PART_LOOK[part[0]][0])
+		for c: Control in [what, pips, rating]:
+			c.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		_badge.visible = true
+		MobileKit.swap(_badge, MobileKit.enter(MobileKit.col([what, pips, rating], 1.1), "in"), false)
+		MobileKit.count(sum, was, MobileKit.rating(id), 0.6)
+		var fresh := pips.get_child(n - 1) as Control
+		fresh.offset_transform_enabled = true
+		fresh.offset_transform_pivot_ratio = Vector2(0.5, 0.5)
+		fresh.offset_transform_scale = Vector2(2.2, 2.2)
+		fresh.create_tween().tween_property(fresh, "offset_transform_scale", Vector2.ONE, 0.5).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+
+# ------------------------------------------------------------------ reveal ---
+
+## Cars unlocked and not yet shown: their reveals one after the other, then the garage on the last.
+static func _reveal_pending(app: App, page: Lot) -> void:
 	var ids := Garage.unrevealed()
 	if ids.is_empty():
 		return
-	reveal(app, ids[0], func() -> void:
-		then.call()
-		_reveal_pending(app, then))
+	var id := str(ids[0])
+	reveal(app, id, func() -> void:
+		if is_instance_valid(page) and page.is_inside_tree():
+			show(app, id))
 
-## NEW CAR UNLOCKED (references 046, 089): the car over the whole screen, its name, rarity and rating; once.
+## The room dark but for a light in the colour of its rarity behind it, the camera along its flank; then the studio in its
+## paint and the car whole. [s, from, to, light]; a view: [azimuth, elevation, distance, target, shift] (MobileStage.VIEWS).
+const REVEAL_SHOTS := [
+	[1.6, [2.0, 0.04, 5.4, Vector3(0, 0.5, 0.2), Vector2.ZERO], [1.2, 0.04, 5.0, Vector3(0, 0.5, 0.6), Vector2.ZERO], [0.03, 0.22]],
+	[1.8, [0.9, 0.03, 5.5, Vector3(0, 0.5, 0.4), Vector2.ZERO], [0.5, 0.07, 10.4, Vector3(0, 0.56, 0), Vector2(0.0, 0.02)], [0.5, 1.0]],
+]
+
+## A car is yours: its entrance over the whole screen, once; a tap goes to its end. "Drive it" makes it your car, on the
+## home; "To the garage", back and Esc go on with on_done.
 static func reveal(app: App, id: String, on_done: Callable) -> void:
 	Garage.mark_revealed(id)
 	var car := CarsDb.by_id(id)
 	if car.is_empty():
 		on_done.call()
 		return
+	MobileKit.measure(app)
+	var stage := MobileStage.show_car(app, "reveal", " ", car)
+	var glow: Color = Garage.RARITY_COLOUR[Garage.rarity(id)]
 	var root := Control.new()
 	UIKit.full(root)
+	root.theme = UIKit.theme
 	root.mouse_filter = Control.MOUSE_FILTER_STOP
-	var bg := ColorRect.new()
-	bg.color = Color(0.03, 0.03, 0.05, 0.97)
-	UIKit.full(bg)
-	root.add_child(bg)
-	var pv := CarStudio.Preview.new(car, CarStudio.my_livery())
-	pv.anchor_left = 0.38
-	pv.anchor_right = 1.0
-	pv.anchor_top = 0.15
-	pv.anchor_bottom = 0.9
-	root.add_child(pv)
-	var col := UIW.vbox(10)
-	col.position = Vector2(60, 90)
-	var head := UIKit.label(I18n.t("New car\nunlocked").to_upper(), 64, Garage.RARITY_COLOUR[Garage.rarity(id)], true, 800)
-	head.add_theme_font_override("font", UIKit.font(true, 800, true))
-	col.add_child(head)
-	col.add_child(UIKit.label(str(car.get("manufacturer", "")).to_upper(), 20, UIKit.SOFT, true, 600))
-	col.add_child(UIKit.label(str(car.name).to_upper(), 36, UIKit.TEXT, true, 800))
-	col.add_child(MobileUI.rarity_tag(id, 0))
-	col.add_child(UIKit.label(I18n.t("{n} PR", {"n": Garage.stats(car).pr}), 22, UIKit.TEXT, true, 700))
-	root.add_child(col)
+	# the page under it steps aside: the studio is behind it
+	app.ui.visible = false
+	root.tree_exiting.connect(func() -> void: app.ui.visible = true)
 	var close := func() -> void:
 		root.queue_free()
+		app.ui.visible = true
+		stage.glow()
 		on_done.call()
-	# (the back button closes it as Continue does: it left the page under it and the reveal stayed)
+	# (the back button closes it as "To the garage" does: it left the page under it and the reveal stayed)
 	root.set_meta("close", close)
-	var go := MobileUI.main_button(I18n.t("Continue"), close)
-	go.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	go.position = Vector2(-280, -100)
-	var gh := Control.new()
-	gh.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	gh.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	gh.add_child(go)
-	go.position = Vector2(-280, -96)
-	root.add_child(gh)
+	stage.dim(1.0, 0.0)
+	stage.lights(0.02, Color("08090b"))
+	stage.glow(glow, 2.2)
+	var bars := _cinema(root)
+	var ended := {"v": false}
+	var light_up := func() -> void:
+		stage.glow()
+		stage.dim(0.0, 0.25)
+		stage.lights(1.0)
+		stage.word(MobileStage.word_of(car))
+		stage.sweep(glow)
+		MobileKit.tick(40)
+	var finish := func() -> void:
+		if ended.v or not is_instance_valid(root) or root.is_queued_for_deletion():
+			return
+		ended.v = true
+		for c: Node in root.get_children():
+			if c != bars:
+				c.queue_free()
+		_cinema_out(bars)
+		_reveal_end(app, root, car, close)
+	var skip := func() -> void:
+		if ended.v:
+			return
+		stage.look("reveal")
+		light_up.call()
+		finish.call()
+	root.gui_input.connect(func(e: InputEvent) -> void:
+		if e is InputEventMouseButton and (e as InputEventMouseButton).pressed:
+			skip.call())
+	var sk := MobileKit.btn(I18n.t("Skip"), "dark", skip, {"h": 3.8})
+	MobileKit.pin(root, sk, "br", MobileKit.PAD, 4.2)
 	UIW.open_modal(app.overlay_layer, root, "reveal|" + id)
-	go.grab_focus.call_deferred()
+	sk.grab_focus.call_deferred(UIKit.touch())
+	# the entrance starts when its model is there (a car never shown loads first)
+	stage.when_shown(func() -> void:
+		if ended.v or not is_instance_valid(root) or root.is_queued_for_deletion():
+			return
+		var a: Array = REVEAL_SHOTS[0]
+		var b: Array = REVEAL_SHOTS[1]
+		stage.play([{"s": a[0], "from": a[1], "to": a[2], "light": a[3]}, {"s": b[0], "from": b[1], "to": b[2], "light": b[3], "out": true, "on": light_up}], finish))
+
+## The film's black bands, top and bottom.
+static func _cinema(root: Control) -> Control:
+	var box := Control.new()
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UIKit.full(box)
+	for top: bool in [true, false]:
+		var b := ColorRect.new()
+		b.color = Color.BLACK
+		b.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.set_anchors_preset(Control.PRESET_TOP_WIDE if top else Control.PRESET_BOTTOM_WIDE)
+		b.offset_top = 0.0 if top else MobileKit.r(-3.0)
+		b.offset_bottom = MobileKit.r(3.0) if top else 0.0
+		box.add_child(b)
+	root.add_child(box)
+	return box
+
+static func _cinema_out(box: Control) -> void:
+	var t := box.create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	for i in 2:
+		var b := box.get_child(i) as Control
+		t.tween_property(b, "position:y", b.position.y + MobileKit.r(-3.2 if i == 0 else 3.2), 0.45)
+
+## The car shown: its name and rating, drive it or back to the garage.
+static func _reveal_end(app: App, root: Control, car: Dictionary, close: Callable) -> void:
+	var id := str(car.id)
+	var plate := _plate(car, I18n.t("New car") + " · " + str(car.get("manufacturer", "")), 4.6)
+	MobileKit.pin(root, MobileKit.enter(plate, "l"), "tl", 3.4, 2.6)
+	var drive := MobileKit.go_button(I18n.t("Drive it"), func() -> void:
+		Garage.drive(id)
+		if not Garage.unrevealed().is_empty():
+			close.call()
+			return
+		root.queue_free()
+		app.ui.visible = true
+		app.show_menu())
+	var stay := MobileKit.btn(I18n.t("To the garage"), "dark", close, {"h": 5.0})
+	stay.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	MobileKit.pin(root, MobileKit.enter(MobileKit.row([stay, drive], 2.0), "r", 0.05), "br", 3.0, 2.0)
+	drive.grab_focus.call_deferred(UIKit.touch())
