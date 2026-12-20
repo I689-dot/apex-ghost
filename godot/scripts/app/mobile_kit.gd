@@ -39,7 +39,11 @@ static func measure(app: App) -> void:
 	var win := Vector2(DisplayServer.window_get_size())
 	var size := app.get_viewport().get_visible_rect().size
 	if win.x > 1.0 and win.y > 1.0 and DisplayServer.get_name() != "headless":
-		size = win / (minf(win.x / 1280.0, win.y / 720.0) * UIKit.ui_scale())
+		# (a PC's canvas follows its interface size, 1600 x 900 by default: Graphics.UI_CANVAS; a phone's is the project's)
+		var canvas := Vector2(app.get_window().content_scale_size)
+		if canvas.x < 1.0 or canvas.y < 1.0:
+			canvas = Vector2(1280, 720)
+		size = win / (minf(win.x / canvas.x, win.y / canvas.y) * UIKit.ui_scale())
 	rem = minf(size.y / 39.0, size.x / 76.0)
 	screen = size / rem
 
