@@ -65,7 +65,10 @@ a full page for each; a car is picked automatically (the last one used).
   drives a stretch with the car held on a lateral line (onto the kerbs) and prints the roll and vertical speed.
 * `node tools/asset-pipeline/conform_apxc.mjs <collision.apxc>`: subdivides long kerb triangles, brings kerbs within a few cm of
   the road, lifts the ground behind them and closes the gaps with a skirt (the pipeline does the same in optimize.mjs).
-* Stretches whose source road is broken get `smoothRoad` in the map's config (tools/asset-pipeline/maps/<map>.json).
+* Stretches whose source road is broken get `smoothRoad` in the map's config (tools/asset-pipeline/maps/<map>.json):
+  `[from, to]` in lap metres, averaged; `[from, to, 0.12]`, fitted to within that many metres of the road (steep or sharply
+  turning places). `godot --headless --path godot -s tests/line_bumps.gd -- <layout>` prints what is left of the bumps on
+  the bots' line and how far the wheels are from the road one sees.
 * Spa for this app is built from the new source model, apart from the web game's Spa:
   `node tools/asset-pipeline/spa_godot/collision.mjs [--glb spa.glb]` writes `godot/assets/maps/spa/collision.apxc` from
   `source/spa.glb` of `RESOURCES/CIRCUIT-MODELS/circuit-de-spa-francorchamps-2022-layout.zip` (default path
@@ -79,6 +82,10 @@ a full page for each; a car is picked automatically (the last one used).
 (on Wayland a covered, vsync'd window gets no frames and the laps crawl; real time: the
 physics does not survive a faster clock) drives laps with the AI alone and writes `data/ai_learned/<layout>.json`, a grip
 multiplier per 25 m that every bot plans with (AiDriver.learned_grip). Retrain after changing the tyres or the cars.
+
+Where a layout's centreline turns a corner in one or two points, `tools/sim/raceline_refit.py` fits the bots' line again
+over that stretch after `raceline.ts`. The Nürburgring's short link: `python3 tools/sim/raceline_refit.py
+godot/data/tracks/nurburgring_short.json <line from raceline.ts> <out> 1700:1775 1785:1850 1860:1925`.
 
 ## Cars
 

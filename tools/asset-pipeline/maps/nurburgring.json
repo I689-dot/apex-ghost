@@ -15,6 +15,7 @@
     }
   },
   "fixPitEntry": true,
+  "smoothRoad": { "nurburgring_short": [[1715, 1750, 0.12], [1790, 1885, 0.12]] },
   "forest": true,
   "analysis": null,
   "signage": [
