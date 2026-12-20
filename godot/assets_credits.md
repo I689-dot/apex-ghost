@@ -47,7 +47,8 @@ game: it must be in the include filters of `export_presets.cfg` (the test checks
 | What | Source | Author | Licence | Used for |
 |---|---|---|---|---|
 | Barlow and Barlow Condensed (fonts) | [Barlow](https://github.com/jpt/barlow) | Jeremy Tribby and the Barlow Project Authors | OFL 1.1 (`assets_static/fonts/OFL-Barlow.txt`) | every text of the game, the ad boards' lettering (`assets_static/fonts`) |
-| Interface icons (19, the "fill" and "bold" weights, made white; the light car profile on the blueprint) | [Phosphor Icons 2.1.1](https://phosphoricons.com) (npm `@phosphor-icons/core`) | Phosphor Icons | MIT (`assets_static/ui/icons/LICENSE-phosphor.txt`) | the phone's icons (`assets_static/ui/icons`, `MobileUI.Icon`) |
+| Saira (the phone menus' font) | [Saira](https://github.com/Omnibus-Type/Saira) | The Saira Project Authors (Omnibus-Type) | OFL 1.1 (`assets_static/fonts/OFL-Saira.txt`) | the phone menus (`MobileKit`) (`assets_static/fonts`) |
+| Interface icons (77, the "fill" and "bold" weights, made white; the light car profile on the blueprint) | [Phosphor Icons 2.1.1](https://phosphoricons.com) (npm `@phosphor-icons/core`) | Phosphor Icons | MIT (`assets_static/ui/icons/LICENSE-phosphor.txt`) | the phone's icons (`assets_static/ui/icons`, `MobileUI.Icon`) |
 | Country flags | [Flagpedia](https://flagpedia.net) | Flagpedia | Public domain | the driver profile (`assets_static/flags`, `tools/godot/fetch-flags.mjs`) |
 
 ## Sound

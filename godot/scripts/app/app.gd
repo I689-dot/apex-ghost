@@ -27,6 +27,8 @@ var decor: MenuDecor
 var bg: CanvasLayer
 var ui_layer: CanvasLayer
 var ui: Control
+## The phone's page just left, fading under the new one (MobileKit.leave).
+var leaving: Control
 var hud_layer: CanvasLayer
 var touch_layer: CanvasLayer
 var overlay_layer: CanvasLayer
@@ -61,6 +63,8 @@ func _ready() -> void:
 			Input.emulate_touch_from_mouse = true
 		add_child(TouchScroll.new())
 	print("[boot] layers")
+	# every button of the phone's menus answers the finger, the older windows' too (MobileKit.Tap does it by itself)
+	get_tree().node_added.connect(func(n: Node) -> void: if n is BaseButton and screen != "race" and mobile_layout(): MobileKit.feel(n as BaseButton))
 	cars = CarsDb.file()
 	track_index = TrackData.list_layouts()
 	print("[boot] data")
@@ -130,6 +134,11 @@ func _build_layers() -> void:
 	# the menus' theme on their layer's root (the window's theme stops at the CanvasLayer)
 	ui.theme = UIKit.theme
 	ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	leaving = Control.new()
+	UIKit.full(leaving)
+	leaving.theme = UIKit.theme
+	leaving.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ui_layer.add_child(leaving)
 	ui_layer.add_child(ui)
 	overlay_layer = CanvasLayer.new()
 	overlay_layer.layer = 30
@@ -162,6 +171,13 @@ func _build_layers() -> void:
 
 ## A short message at the top (ms on screen).
 func toast(text: String, ms: float = 2500.0) -> void:
+	if mobile_layout() and screen != "race":
+		var note := MobileKit.panel(MobileKit.text(text, 1.5, MobileKit.INK, 700), Vector2(1.8, 0.9), Color.WHITE, 0.8)
+		note.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		note.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		toasts.add_child(MobileKit.enter(note, "in"))
+		get_tree().create_timer(ms / 1000.0).timeout.connect(func() -> void: if is_instance_valid(note): note.queue_free())
+		return
 	var p := PanelContainer.new()
 	p.add_theme_stylebox_override("panel", UIKit.box(Color(0.04, 0.04, 0.05, 0.92), UIKit.LINE, 1, 20, Vector2(18, 8)))
 	var l := UIKit.label(text, 18)
@@ -201,11 +217,16 @@ func set_ui(c: Control) -> void:
 		while n != old:
 			keep.insert(0, n.get_index())
 			n = n.get_parent()
+	# the phone: the page left fades back under the new one, whose parts come in on their own (MobileKit.enter)
+	var phone := mobile_layout() and (screen == "menu" or screen.begins_with("m_"))
 	for ch in ui.get_children():
-		ch.queue_free()
+		if phone and key != _ui_key and ch == old:
+			MobileKit.leave(old, leaving)
+		else:
+			ch.queue_free()
 	UIKit.full(c)
 	ui.add_child(c)
-	if key != _ui_key:
+	if key != _ui_key and not phone:
 		c.modulate.a = 0.0
 		c.create_tween().tween_property(c, "modulate:a", 1.0, 0.18)
 	_ui_key = key
@@ -231,6 +252,7 @@ func _restore_focus(root: Control, path: PackedInt32Array, hidden: bool) -> void
 func set_backdrop(name: String, track_id: String = "") -> void:
 	# the 3D world is drawn first: the backdrop layer must not cover it during a race
 	bg.visible = name != ""
+	MobileStage.hide_for(self)
 	if name == "":
 		backdrop.texture = null
 		return
@@ -582,14 +604,16 @@ func _apply_ui_scale() -> void:
 
 ## A phone's menus at MENU_FPS (the user, 2026-12-02: "menus 30 fps", automatic, no setting): the garage home and the
 ## 2D screens drew at the display's full rate (up to 120 Hz) while nothing in them needs it; a race and its loading
-## keep the player's cap (Settings display.maxFps, 0: none). Desktops unchanged.
+## keep the player's cap (Settings display.maxFps, 0: none). Desktops unchanged. While something moves or a finger is
+## down they draw at MENU_FPS_MOVING (the new menus' answers and camera moves, 2026-12-20: at 30 they read as steps).
 const MENU_FPS := 30
+const MENU_FPS_MOVING := 60
 
 func _apply_frame_cap() -> void:
 	if not OS.has_feature("mobile"):
 		return
 	var racing := screen == "race" or screen == "loading"
-	var want := int(Settings.data.display.maxFps) if racing else MENU_FPS
+	var want := int(Settings.data.display.maxFps) if racing else (MENU_FPS_MOVING if MobileKit.lively() else MENU_FPS)
 	if Engine.max_fps != want:
 		Engine.max_fps = want
 	# the display at 120 Hz for a race (AndroidDisplay: a 25 ms frame shows at 40 fps there, at 30 on 60 Hz)
@@ -641,6 +665,7 @@ func start_loading(race: Dictionary, start_at: Variant) -> void:
 	pending_race = race
 	pending_start_at = start_at
 	set_backdrop("aerial", race.trackId)
+	MobileStage.close(self)
 	_drop_session()
 	var bar := UIW.bar(Vector2(520, 4))
 	var label := UIKit.label(I18n.t("Preparing…"), 17, UIKit.SOFT)
@@ -935,6 +960,11 @@ func _play_intro() -> void:
 		intro.queue_free()
 		Assets.forget_car_model(entry, 1, false))
 	intro.play()
+
+## A finger on the menus: they draw at the display's rate for a while (MobileKit.lively).
+func _input(e: InputEvent) -> void:
+	if screen != "race" and (e is InputEventScreenTouch or e is InputEventScreenDrag or e is InputEventMouseButton):
+		MobileKit.wake()
 
 ## Esc and the pad's B (GamepadInput sends Esc) step back in the menus: the top modal closes, a lobby page returns to
 ## its overview, the career to the menu. The race keeps Esc for its pause menu.

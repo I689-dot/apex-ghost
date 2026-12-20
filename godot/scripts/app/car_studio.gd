@@ -50,6 +50,10 @@ static func picture_rect(entry: Dictionary, livery: Dictionary, size: Vector2) -
 static func my_livery() -> Dictionary:
 	return Settings.data.get("livery", {})
 
+## The paint a car wears in your garage: each keeps its own (Garage.drive).
+static func livery_of(id: String) -> Dictionary:
+	return Garage.livery_of(id)
+
 ## The player's car: the one last driven, else the first one a player can pick ({} without cars).
 static func my_car() -> Dictionary:
 	var cars := CarsDb.selectable()

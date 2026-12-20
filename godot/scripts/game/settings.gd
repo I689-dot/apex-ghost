@@ -121,6 +121,8 @@ static func default_settings() -> Dictionary:
 		"savedSetups": {}, "profiles": {}, "privacy": {"showOnline": true}, "online": {"region": "auto"}, "ghost": true, "bindings": DEFAULT_BINDINGS.duplicate(true),
 		# your car's paint (CarPaint, the car page of the lobby): colours, finish, design, race number, rims, calipers
 		"livery": {"base": "#c8102e", "accent": "#f2f2f2", "finish": "gloss", "design": "stripes", "aero": "carbon", "number": 7, "showNumber": true, "numberColor": "#ffffff", "rims": "#1c1c1e", "calipers": "#ffd60a"},
+		# the paint of your other cars, by car id ("livery" is the paint of the one you drive: Garage.drive)
+		"liveries": {},
 		"wheel": {"mode": "auto", "rotationDeg": 900, "brakeCurve": 1.0},
 		# wheels, pedals, shifters, handbrakes (DeviceBindings): function -> {dev, nth, kind, index, min, max, deadzone}
 		"devices": {},

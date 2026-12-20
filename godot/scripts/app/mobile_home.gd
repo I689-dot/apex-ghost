@@ -1,143 +1,80 @@
 class_name MobileHome
 extends RefCounted
-## The mobile layout's home (the user, 2026-11-20: a phone UI after RESOURCES/UI-MOBILE-REFERENCE): the garage. Your car
-## turns in the middle; the left column carries the season pass, the featured event and the special offer; the top
-## right your currencies and the icons (contracts, friends, news, settings); the right side the free bonus (a rewarded
-## ad placeholder), the daily-wins chests and the championship; the bottom bar Shop, Cars, Paint, Contracts and RACE
-## (MobileModes). On a touch screen unless Display › Menu layout says otherwise (App.mobile_layout()).
+## The phone's home (the user, 2026-12-20: the approved prototype's menu): your car in the studio (MobileStage), who you
+## are and your wallet along the top, what is on (the pass, the week's event, the free bonus, the chests) down the left,
+## the career's next race with the big RACE at the bottom right, the garage's and the game's pages in the dock. On a
+## touch screen unless Display › Menu layout says otherwise (App.mobile_layout()). Also what the pages share: the
+## after-race rewards, the rivals' cards, the free bonus.
 
 static func build(app: App) -> Control:
-	var root := Control.new()
-	UIKit.full(root)
-	var p := Progression.data()
+	var p := MobileKit.page(app)
 	var rerender := func() -> void: if app.screen == "menu": app.show_menu()
-
-	# your car in its garage (GarageScene), filling the screen under the menus; a drag across the floor turns it
 	var car := CarStudio.my_car()
+	MobileStage.show_car(app, "home")
+	var ink := MobileStage.ink_on_wall(CarStudio.my_livery())
+	MobileKit.pin(p, MobileKit.enter(_driver(app), "l"), "tl", MobileKit.PAD, 1.0)
+	var d := Progression.data()
+	MobileKit.pin(p, MobileKit.row([MobileKit.wallet(app),
+		MobileKit.square("gift", I18n.t("Daily"), func() -> void: MobileDaily.show(app), Progression.login_ready()),
+		MobileKit.square("envelope-simple", I18n.t("What's new"), func() -> void: MobileNews.show(app, rerender), MobileNews.unseen()),
+		# (as the classic menu: a change applies at once to the audio, the graphics and a session)
+		MobileKit.square("gear-six", I18n.t("Settings"), func() -> void: app.open_settings())]), "tr", MobileKit.PAD, 1.2)
+
+	# what is on: the pass, the week's event, the free bonus and the chests
+	var bonus := Progression.free_bonus_left_s()
+	var on := MobileKit.col([_pass_card(app), _event_card(app), MobileKit.row([
+		_small("video", I18n.t("Free"), I18n.t("Watch") if bonus <= 0 else Progression.fmt_left(bonus), bonus <= 0, func() -> void: free_bonus(app, rerender)),
+		_small("chest", I18n.t("Chests"), "×%d" % int(d.chests), int(d.chests) > 0, func() -> void: _open_chest(app, rerender))], 0.7)], 0.7)
+	MobileKit.pin(p, MobileKit.enter(on, "l", 0.04), "tl", MobileKit.PAD, 6.5)
+
 	if not car.is_empty():
-		var garage := GarageScene.new(car, CarStudio.my_livery())
-		UIKit.full(garage)
-		root.add_child(garage)
+		var id := str(car.id)
+		var maker := str(car.get("manufacturer", ""))
+		var plate := MobileKit.vbox(0.1)
+		plate.alignment = BoxContainer.ALIGNMENT_BEGIN
+		for l: Label in [MobileKit.text(maker, 1.5, Color(ink, 0.85), 700), MobileKit.title(str(car.name).trim_prefix(maker).strip_edges(), 3.4, ink)]:
+			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			plate.add_child(l)
+		var tags := MobileKit.row([MobileKit.rarity_tag(id), MobileKit.tag(I18n.t("{n} PR", {"n": MobileKit.rating(id)}), MobileKit.INK, Color.WHITE, "gauge")], 0.6)
+		tags.alignment = BoxContainer.ALIGNMENT_END
+		plate.add_child(MobileKit.pad(tags, 0.0, 0.6, 0.0, 0.0))
+		MobileKit.pin(p, MobileKit.enter(plate, "r", 0.04), "tr", MobileKit.PAD, 6.5)
 
-	# top left: the driver
-	root.add_child(_place(_driver(app), Control.PRESET_TOP_LEFT, Vector2(16, 12)))
-	# top right: icons and currencies
-	var tr := UIW.hbox(8)
-	tr.add_child(MobileUI.icon_button("calendar", I18n.t("Daily"), func() -> void: MobileDaily.show(app), Progression.login_ready() or Progression.goals_ready() > 0))
-	tr.add_child(MobileUI.icon_button("people", I18n.t("Friends"), func() -> void: app.show_classic_menu("friends")))
-	tr.add_child(MobileUI.icon_button("mail", I18n.t("What's new"), func() -> void: MobileNews.show(app, rerender), MobileNews.unseen()))
-	# (as the classic menu: a change applies at once to the audio, the graphics and a session)
-	tr.add_child(MobileUI.icon_button("gear", I18n.t("Settings"), func() -> void: app.open_settings()))
-	tr.add_child(MobileUI.currency("credit", Progression.credits(), func() -> void: open_store(app, "coins")))
-	tr.add_child(MobileUI.currency("coin", StoreScreen.coins(), func() -> void: open_store(app, "coins")))
-	root.add_child(_place(tr, Control.PRESET_TOP_RIGHT, Vector2(-16, 12)))
+	# the career's next race; RACE drives it
+	var nx := Progression.next_race()
+	var cup := Progression.cup(nx[0])
+	var race: Array = cup[3][nx[1]]
+	var line := MobileKit.col([MobileKit.text(I18n.t(cup[2]) + " · " + I18n.t("Race {n}", {"n": int(nx[1]) + 1}), 1.2, MobileKit.SOFT),
+		MobileKit.trim(MobileKit.text(I18n.t("{track}, {n} laps", {"track": MobileModes.short_name(app, race[0]), "n": int(race[1])}), 1.5, Color.WHITE, 700))], 0.0)
+	line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	line.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var next := MobileKit.Tap.new(MobileKit.box(MobileKit.PANEL, 1.0, Vector2(1.1, 0.5)), MobileKit.row([TrackOutline.new(race[0], MobileKit.v(4.6, 4.6)), line, MobileKit.icon("caret-right", 1.6)], 1.0), MobileKit.v(25.0, 5.8))
+	next.tooltip_text = I18n.t("Game modes")
+	next.pressed.connect(func() -> void: MobileModes.show(app))
+	var go := MobileKit.go_button(I18n.t("Race"), func() -> void: MobileModes.start_cup_race(app, nx[0], nx[1]), 25.0)
+	MobileKit.pin(p, MobileKit.enter(MobileKit.col([next, go], 0.8), "b", 0.06), "br", MobileKit.PAD + 0.6, 1.6)
 
-	# left column: pass, featured event, offer
-	var left := UIW.vbox(8)
-	left.custom_minimum_size = Vector2(290, 0)
-	left.add_child(_section(I18n.t("Season pass")))
-	left.add_child(_pass_card(app))
-	left.add_child(_section(I18n.t("Featured event")))
-	left.add_child(_event_card(app))
-	left.add_child(_section(I18n.t("Special offer")))
-	left.add_child(_offer_card(app))
-	# a scroller down to the bottom bar: on a phone the column is taller than the room it has (the offer sat under the
-	# bar, out of reach)
-	var lsc := UIW.scroll(left)
-	lsc.set_anchors_preset(Control.PRESET_LEFT_WIDE)
-	lsc.offset_left = 16
-	lsc.offset_top = 76
-	lsc.offset_right = 16 + 290
-	lsc.offset_bottom = -84
-	root.add_child(lsc)
+	var dock := MobileKit.hbox(0.0)
+	for it: Array in [["car-profile", I18n.t("Garage"), func() -> void: MobileCars.show(app), not Garage.unrevealed().is_empty()],
+			["paint-brush", I18n.t("Paint"), func() -> void: MobilePaint.show(app), false],
+			["wrench", I18n.t("Upgrades"), func() -> void: MobileCars.upgrades(app, str(car.get("id", "")), rerender), Garage.can_upgrade(str(car.get("id", "")))],
+			["shopping-cart-simple", I18n.t("Shop"), func() -> void: open_store(app, "foryou"), Shop.has_free() or Shop.starter_left_s() > 0],
+			["target", I18n.t("Goals"), func() -> void: MobileDaily.show(app, "daily"), Progression.goals_ready() > 0],
+			["users-three", I18n.t("Friends"), func() -> void: app.show_classic_menu("friends"), false]]:
+		var l := MobileKit.text(it[1], 1.2, Color.WHITE, 700)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var c := MobileKit.vbox(0.2)
+		c.alignment = BoxContainer.ALIGNMENT_CENTER
+		c.add_child(MobileKit.icon(it[0], 2.2))
+		c.add_child(l)
+		var b := MobileKit.Tap.new(MobileKit.box(Color(1, 1, 1, 0), 0.7), c, MobileKit.v(6.7, 5.8))
+		b.pressed.connect(it[2])
+		b.pressed.connect(UIW.rest_spending)
+		if it[3]:
+			MobileKit.red_dot(b, 1.3, 0.7)
+		dock.add_child(b)
+	MobileKit.pin(p, MobileKit.enter(MobileKit.panel(dock, Vector2(0.4, 0.4)), "b", 0.02), "bl", MobileKit.PAD, 1.6)
 
-	# right column: free bonus, chests, championship, daily wins
-	var right := UIW.vbox(10)
-	right.alignment = BoxContainer.ALIGNMENT_END
-	var tiles := UIW.hbox(8)
-	tiles.alignment = BoxContainer.ALIGNMENT_END
-	var left_s := Progression.free_bonus_left_s()
-	tiles.add_child(_tile("tv", I18n.t("Free"), Progression.fmt_left(left_s) if left_s > 0 else I18n.t("Watch"), left_s <= 0, func() -> void: free_bonus(app, rerender)))
-	tiles.add_child(_tile("chest", I18n.t("Chests"), "×%d" % int(p.chests), int(p.chests) > 0, func() -> void:
-		var r := Progression.open_chest()
-		if r.is_empty():
-			app.toast(I18n.t("Win races to fill the daily chests."))
-			return
-		var lines: Array = [I18n.t("{n} credits", {"n": StoreScreen.fmt(r[0])}), I18n.t("{n} pass XP", {"n": r[1]})]
-		if r.size() > 2:
-			lines.append(MobileHome.blueprint_text(r[2]))
-		MobileUI.reward_popup(app, I18n.t("Chest opened"), lines)
-		rerender.call()))
-	right.add_child(tiles)
-	var champ := Button.new()
-	champ.text = I18n.t("Championship").to_upper()
-	champ.add_theme_font_override("font", UIKit.font(true, 700, true))
-	champ.add_theme_font_size_override("font_size", 22)
-	for st: String in ["normal", "hover", "pressed"]:
-		var sb := UIKit.box(MobileUI.PURPLE.darkened(0.15 if st == "normal" else 0.0), Color(1, 1, 1, 0.3), 1, 4, Vector2(18, 8))
-		sb.skew = Vector2(0.22, 0)
-		champ.add_theme_stylebox_override(st, sb)
-	champ.pressed.connect(func() -> void: ChampionshipUI.open(app, func() -> String: return nick()))
-	right.add_child(champ)
-	var wins := UIW.vbox(4)
-	var wl := UIW.hbox(8)
-	var wt := UIKit.label(I18n.t("Daily wins").to_upper(), 14, UIKit.SOFT, true, 600)
-	wt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	wl.add_child(wt)
-	wl.add_child(UIKit.label("%d/%d" % [int(p.wins), Progression.DAILY_WINS], 14, UIKit.TEXT, true, 700))
-	wins.add_child(wl)
-	var slots := UIW.hbox(4)
-	for i in Progression.DAILY_WINS:
-		var sp := PanelContainer.new()
-		sp.add_theme_stylebox_override("panel", UIKit.box(Color(0, 0, 0, 0.55), MobileUI.GOLD if i < int(p.wins) else Color(1, 1, 1, 0.15), 1, 4, Vector2(4, 4)))
-		sp.add_child(MobileUI.Icon.make("chest", 24, MobileUI.GOLD if i < int(p.wins) else Color(1, 1, 1, 0.25)))
-		slots.add_child(sp)
-	wins.add_child(slots)
-	var wp := PanelContainer.new()
-	wp.add_theme_stylebox_override("panel", UIKit.box(MobileUI.GLASS, Color(1, 1, 1, 0.12), 1, 6, Vector2(10, 8)))
-	wp.add_child(wins)
-	right.add_child(wp)
-	root.add_child(_place(right, Control.PRESET_BOTTOM_RIGHT, Vector2(-16, -96)))
-
-	# the car's name and the arrows to change it
-	if not car.is_empty():
-		var cn := UIW.hbox(14)
-		cn.alignment = BoxContainer.ALIGNMENT_CENTER
-		var prev := MobileUI.icon_button("back", I18n.t("Previous car"), func() -> void: _cycle_car(-1); rerender.call())
-		cn.add_child(prev)
-		var cc := UIW.vbox(2)
-		var nm := UIKit.label(str(car.name).to_upper(), 24, UIKit.TEXT, true, 700)
-		nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		cc.add_child(nm)
-		var tags := UIW.hbox(6)
-		tags.alignment = BoxContainer.ALIGNMENT_CENTER
-		tags.add_child(UIW.tag("GT3", MobileUI.PURPLE))
-		var kw := float(car.get("specs", {}).get("powerKw", 0.0))
-		if kw > 0.0:
-			tags.add_child(UIW.tag("%d hp" % LobbyScreen.hp(kw), Color(0, 0, 0, 0.6)))
-		# the rating with the career parts (the cups recommend one)
-		tags.add_child(UIW.tag(I18n.t("{n} PR", {"n": int(Garage.stats(car).pr) + Garage.upgrade_pr(str(car.id))}), Color(0, 0, 0, 0.6)))
-		cc.add_child(tags)
-		cn.add_child(cc)
-		var nxt := MobileUI.icon_button("play", I18n.t("Next car"), func() -> void: _cycle_car(1); rerender.call())
-		cn.add_child(nxt)
-		# the career parts at hand (they were only inside the Cars screen: phone polish item 26)
-		if Garage.owns(str(car.id)):
-			var up := MobileUI.main_button(I18n.t("Upgrade"), func() -> void: MobileCars.upgrades(app, str(car.id), rerender))
-			up.custom_minimum_size = Vector2(150, 46)
-			cn.add_child(up)
-		var holder := CenterContainer.new()
-		holder.anchor_left = 0.25
-		holder.anchor_right = 0.75
-		holder.anchor_top = 1.0
-		holder.anchor_bottom = 1.0
-		holder.offset_top = -150
-		holder.offset_bottom = -84
-		root.add_child(holder)
-		holder.add_child(cn)
-
-	# the bottom bar
-	root.add_child(_bottom_bar(app, rerender))
 	# the first launch: the control type (MobileControls); else the login calendar, the first time today
 	if MobileControls.needed():
 		# a new driver goes straight into the first career race (references 039-042), or skips to the garage
@@ -148,199 +85,68 @@ static func build(app: App) -> Control:
 			MobileControls.show.call_deferred(app, func() -> void: app.show_menu())
 	else:
 		MobileDaily.maybe_auto(app)
-	return root
-
-## The bar along the bottom: Shop, Cars, Paint, Contracts and RACE.
-static func _bottom_bar(app: App, rerender: Callable) -> Control:
-	var bar := PanelContainer.new()
-	bar.add_theme_stylebox_override("panel", UIKit.box(Color(0, 0, 0, 0.82), Color(1, 1, 1, 0.08), 1, 0, Vector2(18, 6)))
-	bar.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	bar.offset_top = -76
-	var row := UIW.hbox(6)
-	for it: Array in [["cart", I18n.t("Shop"), func() -> void: open_store(app, "foryou"), Shop.has_free() or Shop.starter_left_s() > 0],
-			["car", I18n.t("Cars"), func() -> void: MobileCars.show(app), not Garage.unrevealed().is_empty() or Garage.can_upgrade(str(CarStudio.my_car().get("id", "")))],
-			["brush", I18n.t("Paint"), func() -> void: MobilePaint.show(app), false],
-			["calendar", I18n.t("Daily"), func() -> void: MobileDaily.show(app), Progression.login_ready() or Progression.goals_ready() > 0]]:
-		var b := Button.new()
-		b.focus_mode = Control.FOCUS_ALL
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.custom_minimum_size = Vector2(0, 60)
-		for st: String in ["normal", "hover", "pressed"]:
-			b.add_theme_stylebox_override(st, UIKit.box(Color(1, 1, 1, 0.0 if st == "normal" else 0.1), Color(0, 0, 0, 0), 0, 4))
-		var c := UIW.hbox(8)
-		c.alignment = BoxContainer.ALIGNMENT_CENTER
-		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		UIKit.full(c)
-		c.add_child(MobileUI.Icon.make(it[0], 26, MobileUI.GOLD if it[0] == "cart" else UIKit.TEXT))
-		c.add_child(UIKit.label(String(it[1]).to_upper(), 21, MobileUI.GOLD if it[0] == "cart" else UIKit.TEXT, true, 600))
-		if it[3]:
-			c.add_child(MobileUI.Icon.make("dot", 10, UIKit.BAD))
-		b.add_child(c)
-		b.pressed.connect(it[2])
-		row.add_child(b)
-		row.add_child(UIW.hair(true, Color(1, 1, 1, 0.12)))
-	var race := MobileUI.race_button(I18n.t("Race"), func() -> void: MobileModes.show(app))
-	race.custom_minimum_size = Vector2(260, 60)
-	row.add_child(UIW.default_focus(race))
-	bar.add_child(row)
-	return bar
-
-static func _place(c: Control, preset: int, offset: Vector2) -> Control:
-	var holder := Control.new()
-	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	holder.set_anchors_preset(preset)
-	holder.add_child(c)
-	var put := func() -> void:
-		var s2 := c.get_combined_minimum_size().max(c.size)
-		if preset == Control.PRESET_TOP_RIGHT:
-			c.position = Vector2(offset.x - s2.x, offset.y)
-		elif preset == Control.PRESET_BOTTOM_RIGHT:
-			c.position = Vector2(offset.x - s2.x, offset.y - s2.y)
-		else:
-			c.position = offset
-	put.call()
-	c.resized.connect(put)
-	return holder
-
-static func _section(t: String) -> Label:
-	return UIKit.label(t.to_upper(), 14, UIKit.SOFT, true, 600)
+	return p
 
 static func _driver(app: App) -> Control:
 	var career := CareerData.load_career()
 	var lv: Dictionary = CareerData.level_of(career.xp)
-	var on := StoreScreen.online_licence()
-	var lic: String = on.licence if not on.is_empty() else career.licence
-	var b := Button.new()
-	b.focus_mode = Control.FOCUS_ALL
-	for st: String in ["normal", "hover", "pressed"]:
-		b.add_theme_stylebox_override(st, UIKit.box(Color(0, 0, 0, 0.6 if st == "normal" else 0.8), Color(1, 1, 1, 0.15), 1, 6, Vector2(8, 6)))
-	var row := UIW.hbox(10)
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var av := PanelContainer.new()
-	av.add_theme_stylebox_override("panel", UIKit.box(Color(CareerData.LICENCE_COLOUR[lic]), Color.WHITE, 2, 20, Vector2(10, 2)))
-	av.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	av.add_child(UIKit.label(lic, 22, Color.WHITE, true, 800))
-	row.add_child(av)
-	var col := UIW.vbox(2)
-	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	col.add_child(UIKit.label(nick().to_upper(), 18, UIKit.TEXT, true, 700))
-	var l2 := UIW.hbox(6)
-	l2.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	l2.add_child(UIKit.label(I18n.t("LV. {n}", {"n": lv.level}), 14, MobileUI.TEAL, true, 700))
-	var bar := MobileUI.bar(lv.into / float(lv.need), MobileUI.TEAL, 4)
-	bar.custom_minimum_size = Vector2(110, 4)
-	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	l2.add_child(bar)
-	col.add_child(l2)
-	row.add_child(col)
-	b.add_child(row)
-	b.custom_minimum_size = row.get_combined_minimum_size() + Vector2(16, 12)
-	row.position = Vector2(8, 6)
+	var face := MobileKit.card_face(null, {"photo": "avatar", "shade": [[0.0, 0.0], [1.0, 0.0]], "radius": 0.7, "w": 4.3, "h": 4.3})
+	var level := MobileKit.row([MobileKit.text(I18n.t("Level {n}", {"n": lv.level}), 1.15, MobileKit.SOFT), MobileKit.sized(MobileKit.bar(lv.into / float(lv.need), MobileKit.GO), 7.0, 0.5)], 0.6)
+	var c := MobileKit.col([MobileKit.text(nick(), 1.45, Color.WHITE, 700), level], 0.0)
+	c.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var b := MobileKit.Tap.new(MobileKit.box(MobileKit.PANEL, 0.7), MobileKit.pad(MobileKit.row([face, c], 1.0), 0.0, 0.0, 1.5, 0.0))
+	b.tooltip_text = I18n.t("Driver profile")
 	b.pressed.connect(func() -> void: MobileProfile.show(app))
 	return b
 
-static func _pass_card(app: App) -> Control:
-	var b := MobileUI.card("", "res://assets/ui/photo_straight_spa.webp", 0.9)
-	b.custom_minimum_size = Vector2(290, 112)
-	var body := MobileUI.card_body(b)
-	var col := UIW.vbox(4)
-	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var top := UIW.hbox(6)
-	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var sp := Control.new()
-	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_child(sp)
-	top.add_child(MobileUI.badge(Progression.fmt_left(Progression.pass_season_left_s()), Color(0, 0, 0, 0.75), UIKit.TEXT, "clock"))
-	col.add_child(top)
-	var fill := Control.new()
-	fill.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	col.add_child(fill)
-	var l := UIW.hbox(6)
-	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	l.add_child(MobileUI.Icon.make("star", 18, MobileUI.GOLD))
-	var xp := UIKit.label("%d/%d" % [Progression.pass_into(), Progression.PASS_TIER_XP], 16, UIKit.TEXT, true, 700)
-	xp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	l.add_child(xp)
-	var unclaimed := Progression.pass_unclaimed()
-	if unclaimed > 0:
-		l.add_child(MobileUI.badge(I18n.t("{n} to claim", {"n": unclaimed}), UIKit.BAD))
-	l.add_child(UIKit.label(I18n.t("Tier {n}", {"n": Progression.pass_tier()}).to_upper(), 18, UIKit.TEXT, true, 700))
-	col.add_child(l)
-	col.add_child(MobileUI.bar(Progression.pass_into() / float(Progression.PASS_TIER_XP)))
-	body.add_child(col)
-	b.pressed.connect(func() -> void: MobilePass.show(app))
-	return b
+const EVENT_SHADE := [[0.0, 0.88], [0.45, 0.66], [0.82, 0.0]]
 
-## The week's featured event: a cup race on the week's circuit, double credits (MobileModes.weekly()).
+static func _pass_card(app: App) -> Control:
+	var c := MobileKit.vbox(0.1)
+	c.alignment = BoxContainer.ALIGNMENT_END
+	var top := MobileKit.text(I18n.t("Season pass"), 1.55, Color.WHITE, 800)
+	c.add_child(top)
+	c.add_child(MobileKit.text(I18n.t("Tier {n} of {m}", {"n": Progression.pass_tier(), "m": Progression.PASS_TIERS}) + " · " + Progression.fmt_left(Progression.pass_season_left_s()), 1.2))
+	var b := MobileKit.sized(MobileKit.bar(Progression.pass_into() / float(Progression.PASS_TIER_XP), MobileKit.GO), 11.0, 0.5)
+	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	c.add_child(MobileKit.pad(b, 0.0, 0.4, 0.0, 0.0))
+	var t := MobileKit.card(c, func() -> void: MobilePass.show(app), {"photo": "pase_inicio", "shade": EVENT_SHADE, "dir": "right", "w": 20.5, "h": 7.6, "radius": 1.0, "pad": Vector2(1.1, 0.8)})
+	if Progression.pass_unclaimed() > 0:
+		MobileKit.red_dot(t)
+	return t
+
+## The week's featured event: a race on the week's circuit, double credits (MobileModes.weekly()).
 static func _event_card(app: App) -> Control:
 	var w := MobileModes.weekly(app)
-	var b := MobileUI.card("", MobileUI.photo(MobileUI.map_of(app, w.track), "pole"), 0.9)
-	b.custom_minimum_size = Vector2(290, 100)
-	var body := MobileUI.card_body(b)
-	var col := UIW.vbox(2)
-	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var top := UIW.hbox(6)
-	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	top.add_child(MobileUI.badge(I18n.t("×2 credits"), MobileUI.GOLD, UIKit.INK))
-	var sp := Control.new()
-	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_child(sp)
-	top.add_child(MobileUI.badge(Progression.fmt_left(w.left_s), Color(0, 0, 0, 0.75), UIKit.TEXT, "clock"))
-	col.add_child(top)
-	var fill := Control.new()
-	fill.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	col.add_child(fill)
-	col.add_child(UIKit.label(str(w.name).to_upper(), 20, UIKit.TEXT, true, 700))
-	body.add_child(col)
-	b.pressed.connect(func() -> void: MobileModes.show(app, "events"))
-	return b
+	var c := MobileKit.vbox(0.1)
+	c.alignment = BoxContainer.ALIGNMENT_END
+	c.add_child(MobileKit.text(I18n.t("{track} sprint", {"track": MobileModes.short_name(app, w.track)}), 1.55, Color.WHITE, 800))
+	c.add_child(MobileKit.row([MobileKit.icon("coins", 1.4), MobileKit.text(I18n.t("Double credits"), 1.2)], 0.4))
+	c.add_child(MobileKit.row([MobileKit.icon("timer", 1.4), MobileKit.text(Progression.fmt_left(w.left_s), 1.2)], 0.4))
+	var id := MobileKit.circuit(w.track)
+	return MobileKit.card(c, func() -> void: MobileModes.show(app, "events"), {"photo": id, "focus": Vector2(maxf(0.0, float(MobileKit.FOCUS.get(id.trim_prefix("c_"), 0.5)) - 0.12), 0.62), "shade": EVENT_SHADE, "dir": "right", "w": 20.5, "h": 7.6, "radius": 1.0, "pad": Vector2(1.1, 0.8)})
 
-static func _offer_card(app: App) -> Control:
-	var b := MobileUI.card("", "res://assets/ui/photo_grid.webp", 0.85)
-	b.custom_minimum_size = Vector2(290, 80)
-	var body := MobileUI.card_body(b)
-	var row := UIW.hbox(8)
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var col := UIW.vbox(0)
-	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	# the live offer (docs/prompts/mobile-f2p-pass.md 2): the starter pack while it lasts, else the day's deal, with
-	# its countdown
-	var starter := Shop.starter_left_s()
-	var d := Shop.deal("day")
-	var title := I18n.t("Starter pack") if starter > 0 else I18n.t(d.deal[1])
-	var tag := I18n.t("Once only") if starter > 0 else str(d.deal[4])
-	col.add_child(UIKit.label(title.to_upper(), 20, UIKit.TEXT, true, 700))
-	col.add_child(MobileUI.badge(Progression.fmt_left(starter if starter > 0 else int(d.left_s)), Color(0, 0, 0, 0.75), UIKit.TEXT, "clock"))
-	row.add_child(col)
-	row.add_child(MobileUI.badge(tag, UIKit.BAD))
-	body.add_child(row)
-	b.pressed.connect(func() -> void: open_store(app, "foryou" if starter > 0 else "deals"))
-	return b
-
-static func _tile(icon: String, title: String, sub: String, hot: bool, cb: Callable) -> Button:
-	var b := Button.new()
-	b.focus_mode = Control.FOCUS_ALL
-	b.custom_minimum_size = Vector2(86, 86)
-	for st: String in ["normal", "hover", "pressed"]:
-		b.add_theme_stylebox_override(st, UIKit.box(Color(0, 0, 0, 0.6 if st == "normal" else 0.8), MobileUI.GOLD if hot else Color(1, 1, 1, 0.15), 2 if hot else 1, 6))
-	var col := UIW.vbox(0)
-	col.alignment = BoxContainer.ALIGNMENT_CENTER
-	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	UIKit.full(col)
-	var ic := CenterContainer.new()
-	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ic.add_child(MobileUI.Icon.make(icon, 34, MobileUI.GOLD if hot else UIKit.TEXT))
-	col.add_child(ic)
-	for t: Array in [[title.to_upper(), 14, UIKit.TEXT], [sub, 13, MobileUI.GOLD if hot else UIKit.SOFT]]:
-		var l := UIKit.label(t[0], t[1], t[2], true, 600)
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		col.add_child(l)
-	b.add_child(col)
+## A small tile under the cards: an icon, a name, what waits; its dot when something does.
+static func _small(icon: String, title: String, sub: String, hot: bool, cb: Callable) -> Control:
+	var c := MobileKit.col([MobileKit.trim(MobileKit.text(title, 1.25, Color.WHITE, 700)), MobileKit.text(sub, 1.15, MobileKit.GO if hot else MobileKit.SOFT)], 0.0)
+	c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	c.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var b := MobileKit.Tap.new(MobileKit.box(MobileKit.PANEL, 0.9, Vector2(0.9, 0.0)), MobileKit.row([MobileKit.icon(icon, 2.3), c], 0.7), MobileKit.v(9.9, 4.6))
 	b.pressed.connect(cb)
+	if hot:
+		MobileKit.red_dot(b)
 	return b
+
+static func _open_chest(app: App, rerender: Callable) -> void:
+	var r := Progression.open_chest()
+	if r.is_empty():
+		app.toast(I18n.t("Win races to fill the daily chests."))
+		return
+	var lines: Array = [I18n.t("{n} credits", {"n": StoreScreen.fmt(r[0])}), I18n.t("{n} pass XP", {"n": r[1]})]
+	if r.size() > 2:
+		lines.append(blueprint_text(r[2]))
+	MobileUI.reward_popup(app, I18n.t("Chest opened"), lines)
+	rerender.call()
 
 # ----------------------------------------------------------------- shared ---
 
@@ -350,17 +156,6 @@ static func nick() -> String:
 		return str(a.user.nick)
 	var n := str(Settings.data.get("nickname", ""))
 	return n if n != "" else I18n.t("Driver")
-
-static func _cycle_car(step: int) -> void:
-	var cars := CarsDb.selectable().filter(func(c: Dictionary) -> bool: return Garage.owns(c.id))
-	if cars.is_empty():
-		return
-	var i := 0
-	for k in cars.size():
-		if cars[k].id == CarStudio.my_car().id:
-			i = k
-	Settings.data.lastCar = cars[posmod(i + step, cars.size())].id
-	Settings.save()
 
 ## The free bonus: a rewarded ad placeholder, then credits and pass XP (every few hours).
 static func free_bonus(app: App, rerender: Callable) -> void:

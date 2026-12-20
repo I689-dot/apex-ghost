@@ -249,6 +249,22 @@ static func cup_open(id: String) -> bool:
 			return bool((data().get("bosses", {}) as Dictionary).get(CUPS[i - 1][0], false))
 	return false
 
+## The career race to drive next: [cup id, race]: in the first open cup whose rival is unbeaten, the first race without
+## a star, else the one with the fewest.
+static func next_race() -> Array:
+	var id := str(CUPS[0][0])
+	for c: Array in CUPS:
+		if cup_open(str(c[0])):
+			id = str(c[0])
+			if not boss_beaten(id):
+				break
+	var best := 0
+	var res := cup_results(id)
+	for i in res.size():
+		if int(res[i]) < int(res[best]):
+			best = i
+	return [id, best]
+
 ## The rival of a cup race: their name in its last race, else "".
 static func boss_of(cup_id: String, race: int) -> String:
 	var c := cup(cup_id)

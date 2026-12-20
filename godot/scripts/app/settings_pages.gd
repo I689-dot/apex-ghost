@@ -27,7 +27,7 @@ const STARTERS := [
 ]
 
 ## What a saved preset leaves out: who you are, your car and its paint, your saved car setups and the presets themselves.
-const NOT_IN_PRESETS := ["profiles", "nickname", "livery", "lastCar", "savedSetups", "carSetup", "introSeen", "lastTrack", "newsSeen"]
+const NOT_IN_PRESETS := ["profiles", "nickname", "livery", "liveries", "lastCar", "savedSetups", "carSetup", "introSeen", "lastTrack", "newsSeen"]
 
 # ------------------------------------------------------------------ about ---
 

@@ -335,6 +335,14 @@ static func _class_prompt(app: App, cup_id: String, race: int) -> void:
 	cars.size_flags_horizontal = Control.SIZE_SHRINK_END
 	b.add_child(cars)
 
+## A circuit's everyday name for a card ("Spa", "Nürburgring 24h"): the full one is longer than the card.
+const SHORT := {"nurburgring_gp_2022": "Nürburgring", "nurburgring_short": "Nürburgring Short", "nurburgring_24h": "Nürburgring 24h", "spa": "Spa",
+	"zandvoort": "Zandvoort", "silverstone": "Silverstone", "shanghai": "Shanghai", "barcelona": "Barcelona", "valle_serena": "Valle Serena",
+	"monza": "Monza", "imola": "Imola", "suzuka": "Suzuka", "albert_park": "Albert Park", "interlagos": "Interlagos"}
+
+static func short_name(app: App, id: String) -> String:
+	return I18n.t(str(SHORT.get(id, app.track_entry(id).get("name", id))))
+
 ## The week's featured race: a circuit by the week of the year, double credits from its trophies.
 static func weekly(app: App) -> Dictionary:
 	var ids: Array = app.track_index.filter(func(t: Dictionary) -> bool: return t.id != "nurburgring_24h").map(func(t: Dictionary) -> String: return t.id)

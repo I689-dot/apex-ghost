@@ -1,0 +1,44 @@
+# The new phone menus (2026-12-20)
+
+The user approved a web prototype ("it is amazing") and asked for the Godot phone menus to become it, with one addition:
+**a smooth, quick answer when a button is clicked** ("you dont get any feedback that you just clicked ... it just changes
+the page"). The prototype: `~/Desktop/GRIDCORSA-MENU-NUEVO/` (`fuente/ui.js`, `style.css`, `data.js`: every screen's layout,
+in rem; `prototipo/` runs it). Match it: layout, sizes in rem, wording, pictures. What the game has and the prototype does
+not (more tabs, rules, states) is kept, in the same look.
+
+## The foundation (done; read these first)
+
+- `scripts/app/mobile_kit.gd` (`MobileKit`): the measure (1 rem = 1/39 of the height), Saira, colours, `Tap` (anything
+  that can be pressed; it squashes, flashes and ticks by itself), `btn`, `go_button`, `square`, `tag`, `tabs`, `rail`,
+  `card`, `card_face`, `strip`, `list`, `bar`, `pips`, `stars`, `top_bar`, `modal`, `enter` (a part comes in), `count`, `fly`.
+  Pictures: `assets_static/ui/menu/*.webp`; icons: `assets_static/ui/icons/m/*.svg`.
+- `scripts/app/mobile_stage.gd` (`MobileStage`): the one studio behind every screen: `show_car(app, view, word)`,
+  `show_flat(app, word)`, `show_photo(app, file, shades)`, `look(view)`, `word`, `lights`, `dim`, `sweep`, `scan`, `play(shots)`.
+- `scripts/app/mobile_home.gd` `build`: the model of a screen. `App.set_ui` fades the page left under the new one.
+- Each car has its own paint: `Garage.livery_of(id)`, `Garage.drive(id)` (never write `Settings.data.lastCar` yourself).
+
+## Rules
+
+- `CLAUDE.md` applies in full. The logic stays: prices, rewards, ads placeholders, career rules, `Progression.together`,
+  track downloads, the class prompt, the sign-in gates. Public functions keep their names and arguments (App, the race and
+  the tests call them); dead code is deleted, with proof.
+- A screen: `var p := MobileKit.page(app)`, set `app.screen` (the same `m_...` id) and `app.back_to`, show the stage, put the
+  parts with `pin` / `inset`, wrap them in `enter`, then `app.set_ui(p)`. A screen that redraws itself (a tab, a choice)
+  redraws only its changed parts, without `enter` again, and never reloads the car.
+- What spends credits is a `btn(..., "buy", ...)` (it goes through `UIW.spend`). Every other press rests prices
+  (`btn`, `square`, `card`, `tabs` do).
+- Every text through `I18n.t`; no brand names; sentence case, not capitals. Text never smaller than 1.15 rem. Nothing over
+  other text, nothing off the screen, at 1616x720 (a Pixel), 1280x720 (16:9) and 1024x768.
+- Claiming credits or coins: `MobileKit.fly` to the wallet instead of a popup, where the popup only says the amount.
+- Keep the pad and keyboard working: focusable controls, `UIW.default_focus` on the main action.
+- Modals: `MobileKit.modal` (a test presses Esc, Enter twice, the back button on them).
+
+## Checks
+
+- `tools/godot/gd.sh tests/compile_all.gd < /dev/null` says `0 failed`.
+- Pictures: add your screens to `tests/mobile_menu_shots.gd` and look at them yourself, all three sizes, next to the
+  prototype's. `SCALE=1.5 RES=1616x720 bash /tmp/claude-1000/s/109862884006/scratchpad/shots.sh <names>` writes them to
+  that folder's `n/` (run from your copy's root; set `OUT=<your folder>` to write elsewhere). Off-screen, one at a time.
+- The headless tests that touch your screens (`W=$PWD bash .../scratchpad/tests.sh <names>`): modal_test, shop_test,
+  mobile_kit_test, mobile_paint_test, progression_test, audit_test, purchase_test, phone_settings_test. A test changes only
+  where it looked for the old layout, never what it demands.

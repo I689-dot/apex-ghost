@@ -33,6 +33,55 @@ const CARS := {
 ## Yours from the start.
 const STARTERS := ["vantage_gt3_evo_heart_of_racing", "ford_mustang_gt3"]
 
+## Each car keeps its own paint (the user, 2026-12-20: in the new menus every car has its colours, and the studio takes
+## them). The paint of the car you drive is Settings "livery", as before (the rooms, the lobby's Paint page); the
+## others' wait in "liveries". A car never painted wears these.
+const FACTORY := {
+	"vantage_gt3_evo_heart_of_racing": ["#e3122b", "#ffffff", "stripes", "metallic", 7],
+	"ford_mustang_gt3": ["#1557e0", "#ffffff", "center", "gloss", 23],
+	"mercedes_amg_gt3_evo": ["#00a188", "#f4f1e8", "side", "metallic", 44],
+	"bmw_m4_gt3_vecarz": ["#3a3d44", "#ff5a1f", "hoop", "matte", 31],
+	"2020_audi_r8_lms_evo": ["#ff7a00", "#15161a", "twotone", "metallic", 10],
+	"bmw_m4_gt3_evo_2026": ["#5b34d6", "#c8ff3d", "side", "metallic", 46],
+	"mercedes_amg_gt3_red_bull_racing": ["#14161b", "#ffd21f", "side", "metallic", 8],
+	"ferrari_296_gt3_verstappen": ["#ffc400", "#14161b", "stripes", "gloss", 96],
+	"2020_mclaren_720s_gt3": ["#00a5e5", "#ff5a1f", "fade", "metallic", 72],
+	"2024_porsche_992_gt3_r": ["#c9ccd2", "#e3122b", "center", "metallic", 91],
+}
+
+## The car you drive: the one last driven, else the first one there is.
+static func driven() -> String:
+	var last := str(Settings.data.get("lastCar", ""))
+	if not CarsDb.by_id(last).is_empty():
+		return last
+	var cars := CarsDb.selectable()
+	return "" if cars.is_empty() else str(cars[0].id)
+
+## A car's own paint.
+static func livery_of(id: String) -> Dictionary:
+	if id == driven():
+		return Settings.data.livery
+	var saved: Variant = (Settings.data.get("liveries", {}) as Dictionary).get(id)
+	if saved is Dictionary and not (saved as Dictionary).is_empty():
+		return saved
+	var l: Dictionary = (Settings.data.livery as Dictionary).duplicate()
+	if FACTORY.has(id):
+		var f: Array = FACTORY[id]
+		l.merge({"base": f[0], "accent": f[1], "design": f[2], "finish": f[3], "number": f[4], "showNumber": true, "aero": "carbon", "calipers": "#ffd60a",
+			"numberColor": "#111214" if Color(str(f[0])).get_luminance() > 0.5 else "#ffffff"}, true)
+	return l
+
+## From now on you drive this car, in its own paint; the one before keeps its.
+static func drive(id: String) -> void:
+	var was := driven()
+	if id != was:
+		var paint := livery_of(id).duplicate()
+		if was != "":
+			Settings.data.liveries[was] = (Settings.data.livery as Dictionary).duplicate()
+		Settings.data.livery = paint
+	Settings.data.lastCar = id
+	Settings.save()
+
 static func _g() -> Dictionary:
 	var d := Progression.data()
 	if not d.has("garage"):
@@ -62,8 +111,7 @@ static func try_car(id: String) -> void:
 	if str(g.get("trial", "")) == "":
 		g.trialPrev = str(Settings.data.get("lastCar", ""))
 	g.trial = id
-	Settings.data.lastCar = id
-	Settings.save()
+	drive(id)
 	Progression.save()
 
 static func trial() -> String:
@@ -75,8 +123,12 @@ static func end_trial() -> void:
 	if str(g.get("trial", "")) == "":
 		return
 	if str(Settings.data.get("lastCar", "")) == str(g.trial):
-		Settings.data.lastCar = str(g.get("trialPrev", ""))
-		Settings.save()
+		var back := str(g.get("trialPrev", ""))
+		if CarsDb.by_id(back).is_empty():
+			Settings.data.lastCar = back
+			Settings.save()
+		else:
+			drive(back)
 	g.trial = ""
 	Progression.save()
 
