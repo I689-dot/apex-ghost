@@ -1,82 +1,28 @@
 class_name MobileModes
 extends RefCounted
-## The mobile layout's Game Modes (after RESOURCES/UI-MOBILE-REFERENCE): the categories down the left (Career, Events,
-## Online racing, Quick race), the category's cards on the right as photo cards with a title strip and a corner badge.
-## Career is the ladder of class cups (Progression.CUPS): a cup opens at a number of trophies; its page lists the races,
-## each with its best trophies and a start. Events: the week's featured race (double credits), the championship and
-## Time trial. Online racing: create a room, join with a code, host on this device, friends.
+## The phone's way into a race (the user, 2026-12-20: the approved prototype's menu): the Race page's four photo tiles
+## (career, quick race, online, events), the events (the week's featured race with double credits, the championship, the
+## time trial) and online (create a room, join by a code, host on this phone, friends: what the server offers). The
+## career is MobileCareer's, a quick race goes straight to its setup (MobileRaceSetup), the championship is
+## MobileChampionship's. Also what starts a cup race: its car class, its rival, its download.
 
-static var _cat := "career"
-
+## The page of a category: "" the four tiles, "career", "events", "online" or "quick" (the race setup).
 static func show(app: App, cat: String = "") -> void:
-	if cat != "":
-		_cat = cat
-	if locked(_cat) != "":
-		_cat = "career"
-	app.screen = "m_modes"
-	app.back_to = func() -> void: app.show_menu()
-	app.set_backdrop("aerial")
-	var holder := Control.new()
-	UIKit.full(holder)
-	var shade := ColorRect.new()
-	shade.color = Color(0.0, 0.01, 0.03, 0.62)
-	UIKit.full(shade)
-	holder.add_child(shade)
-	var top := UIW.top_bar({"title": I18n.t("Game modes"), "back": func() -> void: app.show_menu(),
-		"right": [MobileUI.currency("credit", Progression.credits(), func() -> void: MobileHome.open_store(app, "coins")), MobileUI.currency("coin", StoreScreen.coins(), func() -> void: MobileHome.open_store(app, "coins"))]})
-	var row := UIW.hbox(18)
-	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	var cats := UIW.vbox(6)
-	cats.custom_minimum_size = Vector2(210, 0)
-	cats.alignment = BoxContainer.ALIGNMENT_CENTER
-	for c: Array in [["career", I18n.t("Career")], ["events", I18n.t("Events")], ["online", I18n.t("Online racing")], ["quick", I18n.t("Quick race")]]:
-		var b := Button.new()
-		var need := locked(str(c[0]))
-		b.text = String(c[1]).to_upper()
-		if need != "":
-			var lk := MobileUI.Icon.make("lock", 20, UIKit.SOFT)
-			lk.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
-			lk.position = Vector2(-30, -10)
-			b.add_child(lk)
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.focus_mode = Control.FOCUS_ALL
-		b.custom_minimum_size = Vector2(200, 56)
-		b.add_theme_font_override("font", UIKit.font(true, 700))
-		b.add_theme_font_size_override("font_size", 22)
-		var on: bool = c[0] == _cat
-		b.add_theme_color_override("font_color", UIKit.TEXT if on else UIKit.SOFT)
-		for st: String in ["normal", "hover", "pressed", "focus"]:
-			b.add_theme_stylebox_override(st, UIKit.box(Color(1, 1, 1, 0.16 if on else (0.08 if st == "hover" else 0.0)), Color(0, 0, 0, 0), 0, 6, Vector2(16, 6)))
-		var k: String = c[0]
-		b.pressed.connect(func() -> void:
-			if need != "":
-				app.toast(need)
-				return
-			show(app, k))
-		cats.add_child(b if not on else UIW.default_focus(b))
-	row.add_child(cats)
-	var cards := UIW.hbox(12)
-	cards.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	# (a phone's screen is about 480 units high: the cards take the height there is; they ran off its bottom)
-	cards.custom_minimum_size = Vector2(0, 0 if UIKit.touch() else 430)
-	match _cat:
+	var need := locked(cat)
+	if need != "":
+		app.toast(need)
+		cat = ""
+	match cat:
+		"career":
+			MobileCareer.show(app)
 		"events":
-			_events(app, cards)
+			_events(app)
 		"online":
-			_online(app, cards)
+			_online(app)
 		"quick":
-			_quick(app, cards)
+			quick(app)
 		_:
-			_career(app, cards)
-	var sc := UIW.hscroll(cards)
-	sc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	row.add_child(sc)
-	var body := UIW.margins(row, 22, 18, 0, 22)
-	var scr := UIW.screen(top, body)
-	UIKit.full(scr)
-	holder.add_child(scr)
-	app.set_ui(holder)
+			_modes(app)
 
 ## What a category still needs before it opens ("" when open): the references' locked tabs (090), so a new player
 ## meets the career first. Events after the first trophy, online racing after the first race finished.
@@ -88,135 +34,113 @@ static func locked(cat: String) -> String:
 			return "" if int(CareerData.load_career().races) >= 1 else I18n.t("Online racing opens after your first race.")
 	return ""
 
-## A mode card: the photo, the title strip, the line at the bottom, a lock with its condition.
-static func _mode_card(title: String, photo: String, sub: String, cb: Callable, lock: String = "", size: Vector2 = Vector2(280, 0)) -> Button:
-	var b := MobileUI.card(title, photo, 0.4 if lock != "" else 0.95)
-	b.custom_minimum_size = size
-	b.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	var col := UIW.vbox(4)
-	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var fill := Control.new()
-	fill.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	col.add_child(fill)
-	if sub != "":
-		var l := UIKit.label(sub, 16, UIKit.TEXT, false, 500)
-		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		col.add_child(l)
+# ----------------------------------------------------------------- tiles ---
+
+const TILE_SHADE := [[0.0, 0.92], [0.16, 0.8], [0.46, 0.0]]
+## The photo of the row's first tile is this much wider than the others.
+const WIDE := 1.55
+
+## A page of photo tiles: the bar with its name, the tiles side by side under it.
+static func _tiles_page(app: App, id: String, word: String, name: String, back: Callable, tiles: Array) -> void:
+	app.screen = id
+	app.back_to = back
+	var p := MobileKit.page(app)
+	MobileStage.show_flat(app, word)
+	MobileKit.top_bar(app, p, name, back)
+	var row := MobileKit.hbox(1.0)
+	for i in tiles.size():
+		var t: Control = tiles[i]
+		t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		t.size_flags_stretch_ratio = WIDE if i == 0 else 1.0
+		row.add_child(MobileKit.enter(t, "b", i * 0.04))
+	MobileKit.inset(p, row, MobileKit.PAD, MobileKit.TOP, MobileKit.PAD, 1.6)
+	app.set_ui(p)
+
+## The room for the words of a tile in a row of `n`: the first one is WIDE.
+static func _tile_width(n: int, first: bool) -> float:
+	return (MobileKit.screen.x - 2.0 * MobileKit.PAD - (n - 1)) / (WIDE + n - 1) * (WIDE if first else 1.0) - 3.2
+
+## opts: photo, focus, sub (a line under the name), extra (a Control under it), tag ([words, icon, colour]), lock (what
+## it still needs: a press says it), big; width: the room for its words (rem), _tile_width's.
+static func _tile(app: App, title: String, cb: Callable, opts: Dictionary) -> MobileKit.Tap:
+	var lock := str(opts.get("lock", ""))
+	var c := MobileKit.vbox(-0.3)
 	if lock != "":
-		var lr := UIW.hbox(6)
-		lr.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		lr.add_child(MobileUI.badge(lock, Color(UIKit.BAD, 0.9), Color.WHITE, "lock"))
-		col.add_child(lr)
-	MobileUI.card_body(b).add_child(col)
-	if lock == "":
-		b.pressed.connect(cb)
-	else:
-		b.pressed.connect(func() -> void: pass)
+		c.add_child(MobileKit.tag(I18n.t("Locked"), MobileKit.INK, Color.WHITE, "lock-simple"))
+	elif opts.has("tag"):
+		var t: Array = opts.tag
+		c.add_child(MobileKit.tag(t[0], t[2], MobileKit.on(t[2]), t[1]))
+	c.add_child(MobileKit.gap())
+	# (on one line when that leaves it readable, else as big as its longest word lets it)
+	var big := 3.6 if opts.get("big", false) else 2.6
+	var size := MobileKit.fit(title, big, opts.width)
+	if size < big * 0.75:
+		for word in title.split(" "):
+			big = MobileKit.fit(word, big, opts.width)
+		size = big
+	c.add_child(MobileKit.wrap(MobileKit.title(title, size)))
+	var sub := lock if lock != "" else str(opts.get("sub", ""))
+	if sub != "":
+		c.add_child(MobileKit.wrap(MobileKit.text(sub, 1.3, Color("dfe2e8"), 500)))
+	if opts.has("extra") and lock == "":
+		c.add_child(opts.extra)
+	var b := MobileKit.card(c, (func() -> void: app.toast(lock)) if lock != "" else cb, {"photo": opts.photo, "focus": opts.get("focus", Vector2(0.5, 0.5)),
+		"shade": TILE_SHADE, "pad": Vector2(1.5, 1.3)})
+	if lock != "":
+		(b.body.get_child(0).get_child(0) as Control).self_modulate = Color.WHITE
+		for ph: Node in b.body.get_child(0).get_child(0).get_children():
+			if ph is MobileKit.Cover:
+				(ph as Control).modulate = Color(0.45, 0.46, 0.5)
+	b.tooltip_text = title
 	return b
+
+static func _modes(app: App) -> void:
+	MobileKit.measure(app)
+	var wide := _tile_width(4, true)
+	var narrow := _tile_width(4, false)
+	var nx := Progression.next_race()
+	var cup := Progression.cup(nx[0])
+	var most := 3 * (cup[3] as Array).size()
+	var got := Progression.cup_trophies(nx[0])
+	var stars := MobileKit.row([MobileKit.bar(got / float(most), MobileKit.GO), MobileKit.row([MobileKit.icon("star", 1.5, MobileKit.GO), MobileKit.text("%d / %d" % [got, most], 1.4, Color.WHITE, 800)], 0.4)], 1.0)
+	var w := weekly(app)
+	_tiles_page(app, "m_modes", I18n.t("RACE"), I18n.t("Race"), func() -> void: app.show_menu(), [
+		UIW.default_focus(_tile(app, I18n.t("Career"), func() -> void: show(app, "career"), {"photo": "modo_career", "big": true, "width": wide,
+			"sub": I18n.t("{cup}, race {n} of {m}", {"cup": I18n.t(cup[2]), "n": int(nx[1]) + 1, "m": (cup[3] as Array).size()}), "extra": MobileKit.pad(stars, 0.0, 0.8, 0.0, 0.0)})),
+		_tile(app, I18n.t("Quick race"), func() -> void: show(app, "quick"), {"width": narrow, "photo": "modo_quick", "focus": Vector2(0.54, 0.5), "sub": I18n.t("Any circuit, any weather")}),
+		_tile(app, I18n.t("Online"), func() -> void: show(app, "online"), {"width": narrow, "photo": "modo_online", "sub": I18n.t("12 drivers, equal cars"), "lock": locked("online")}),
+		_tile(app, I18n.t("Events"), func() -> void: show(app, "events"), {"width": narrow, "photo": "modo_events", "tag": [Progression.fmt_left(w.left_s), "timer", MobileKit.INK], "lock": locked("events"),
+			"sub": I18n.t("{track} sprint", {"track": short_name(app, w.track)}) + ", " + I18n.t("double credits")})])
 
 # ---------------------------------------------------------------- career ---
 
-static func _career(app: App, cards: HBoxContainer) -> void:
-	# the cups as stops along a route (CareerMap; a row of cup cards before 2026-12-01)
-	cards.add_child(CareerMap.new(app))
-
-## A cup's page: its races as cards (circuit, laps, the AI's level, your best trophies, start).
+## A cup's page: its races, its rival, its prizes (MobileCareer).
 static func show_cup(app: App, id: String) -> void:
-	var c := Progression.cup(id)
-	if c.is_empty():
-		return
-	app.screen = "m_cup"
-	app.back_to = func() -> void: show(app, "career")
-	var races: Array = c[3]
-	app.set_backdrop("grid", races[0][0])
-	var holder := Control.new()
-	UIKit.full(holder)
-	var shade := ColorRect.new()
-	shade.color = Color(0.0, 0.01, 0.03, 0.6)
-	UIKit.full(shade)
-	holder.add_child(shade)
-	# your car's rating (parts included) against the cup's (reference 091)
-	var mine := CarStudio.my_car()
-	var my_pr := int(Garage.stats(mine).pr) + Garage.upgrade_pr(str(mine.get("id", "")))
-	var rec := int(Progression.RECOMMENDED_PR.get(id, 0))
-	var right: Array = [class_tags(id), MobileUI.badge(I18n.t("Recommended {r} PR · yours {m}", {"r": rec, "m": my_pr}), Color(0, 0, 0, 0.7), UIKit.GOOD if my_pr >= rec else UIKit.BAD)]
-	if my_pr < rec and Garage.owns(str(mine.get("id", ""))):
-		# under the cup's rating: the parts from here (phone polish item 26)
-		var up := MobileUI.main_button(I18n.t("Upgrade"), func() -> void: MobileCars.upgrades(app, str(mine.get("id", "")), func() -> void: show_cup(app, id)))
-		up.custom_minimum_size = Vector2(150, 44)
-		right.append(up)
-	right.append(MobileUI.badge("%d/%d" % [Progression.cup_trophies(id), 3 * races.size()], Color(0, 0, 0, 0.7), MobileUI.GOLD, "star"))
-	var top := UIW.top_bar({"title": I18n.t(c[2]), "back": func() -> void: show(app, "career"), "right": right})
-	var row := UIW.hbox(12)
-	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	row.custom_minimum_size = Vector2(0, 420)
-	var res := Progression.cup_results(id)
-	for i in races.size():
-		var r: Array = races[i]
-		var tr := app.track_entry(r[0])
-		var rival := Progression.boss_of(id, i)
-		var b := MobileUI.card(I18n.t("Race {n}", {"n": i + 1}) + (" · " + I18n.t("Rival race") if rival != "" else ""), MobileUI.photo(MobileUI.map_of(app, r[0]), "aerial"), 0.95)
-		b.custom_minimum_size = Vector2(270, 0)
-		b.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		var col := UIW.vbox(6)
-		col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var fill := Control.new()
-		fill.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		col.add_child(fill)
-		var nm := UIKit.label(I18n.t(str(tr.get("name", r[0]))).to_upper(), 22, UIKit.TEXT, true, 700)
-		nm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		col.add_child(nm)
-		col.add_child(UIKit.label(I18n.t("{l} laps · {b} rivals · AI {d}%", {"l": r[1], "b": r[2], "d": roundi(float(r[3]) * 100.0)}), 15, UIKit.SOFT, true, 600))
-		if rival != "":
-			col.add_child(MobileUI.badge(I18n.t("Beat {n}", {"n": rival}).to_upper(), UIKit.GOOD if Progression.boss_beaten(id) else Color(MobileUI.PURPLE, 0.95), Color.WHITE))
-		col.add_child(MobileUI.stars(int(res[i]), 3, 24))
-		var idx := i
-		var go := MobileUI.race_button(I18n.t("Start"), func() -> void: start_cup_race(app, id, idx))
-		go.custom_minimum_size = Vector2(0, 50)
-		go.add_theme_font_size_override("font_size", 24)
-		col.add_child(go)
-		MobileUI.card_body(b).add_child(col)
-		b.pressed.connect(func() -> void: start_cup_race(app, id, idx))
-		row.add_child(b)
-	var sc := UIW.hscroll(row)
-	var body := UIW.vbox(10)
-	var objs := UIW.hbox(18)
-	for k in Progression.STAR_TEXT.size():
-		var o := UIW.hbox(6)
-		o.add_child(MobileUI.stars(k + 1, k + 1, 18))
-		o.add_child(UIKit.label(I18n.t(Progression.STAR_TEXT[k]), 16, UIKit.SOFT, true, 600))
-		objs.add_child(o)
-	body.add_child(objs)
-	body.add_child(_prize_row(id))
-	if Progression.BOSSES.has(id):
-		body.add_child(UIW.muted(I18n.t("Beat {n} in the last race to open the next cup at once. Your best result of each race counts.", {"n": Progression.BOSSES[id]}), 15))
-	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	body.add_child(sc)
-	var scr := UIW.screen(top, UIW.margins(body, 22, 14, 0, 22))
-	UIKit.full(scr)
-	holder.add_child(scr)
-	app.set_ui(holder)
+	if not Progression.cup(id).is_empty():
+		MobileCareer.show(app, id)
 
 ## A circuit not on the phone yet (a track pack: Packs): its size, DOWNLOAD with a progress bar, then `then` (the
 ## race). Before, a toast pointed at Settings › Gameplay › Interface and the race did not start (found on the Pixel
-## 10a, 2026-11-24: the Rookie Cup's Silverstone race).
+## 10a, 2026-11-24: the Rookie Cup's Silverstone race). Closing it stops the download.
 static func offer_download(app: App, layout_id: String, then: Callable) -> void:
 	var pid := Packs.pack_of(layout_id)
-	var m := UIW.modal(app.overlay_layer, 560)
+	var name := short_name(app, layout_id)
+	var m := MobileKit.modal(app, I18n.t("Download the circuit"), func() -> void: Packs.cancel(pid), 50.0)
 	var b: VBoxContainer = m.body
-	var name := I18n.t(str(app.track_entry(layout_id).get("name", layout_id)))
-	UIW.modal_head(b, I18n.t("Download the circuit"), func() -> void: Packs.cancel(pid); m.root.queue_free(), name)
-	var info := UIKit.label("", 17, UIKit.SOFT)
-	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var face := MobileKit.vbox(0.1)
+	face.add_child(MobileKit.gap())
+	face.add_child(MobileKit.title(name, 2.8))
+	face.add_child(MobileKit.text(MobileCircuit.place_of(app, layout_id), 1.3, Color("dfe2e8"), 500))
+	b.add_child(MobileKit.card_face(face, {"photo": MobileKit.circuit(layout_id), "focus": Vector2(0.5, 0.6), "h": 13.0, "shade": [[0.0, 0.9], [0.5, 0.0]]}))
+	var info := MobileKit.wrap(MobileKit.text("", 1.5, MobileKit.SOFT))
+	info.custom_minimum_size.y = MobileKit.r(4.0)
 	b.add_child(info)
-	var bar := MobileUI.bar(0.0, MobileUI.TEAL, 8)
+	var bar := MobileKit.bar(0.0, MobileKit.GO, 0.8)
 	b.add_child(bar)
-	var go := MobileUI.main_button(I18n.t("Download"), Callable())
+	var go := MobileKit.btn(I18n.t("Download"), "go", func() -> void: Packs.download(pid), {"w": 18.0, "h": 5.0, "size": 1.8})
 	go.size_flags_horizontal = Control.SIZE_SHRINK_END
 	b.add_child(go)
-	var show := func() -> void:
+	var update := func() -> void:
 		if not is_instance_valid(info):
 			return
 		var job: Dictionary = Packs.jobs.get(pid, {})
@@ -226,9 +150,9 @@ static func offer_download(app: App, layout_id: String, then: Callable) -> void:
 			then.call()
 			return
 		if not job.is_empty() and str(job.get("error", "")) == "":
-			var frac := float(job.done) / maxf(1.0, float(job.total))
 			info.text = I18n.t("Downloading… {d} of {t} MB", {"d": roundi(float(job.done) / 1e6), "t": roundi(mb)})
-			(bar.get_child(0) as Control).anchor_right = clampf(frac, 0.0, 1.0)
+			MobileKit.wake()
+			bar.create_tween().tween_property(bar.get_child(0), "anchor_right", clampf(float(job.done) / maxf(1.0, float(job.total)), 0.0, 1.0), 0.2)
 			go.disabled = true
 		elif mb > 0.0:
 			info.text = (str(job.get("error", "")) + "\n" if not job.is_empty() else "") + I18n.t("{n} needs a download of {mb} MB, once. Wi-Fi is best.", {"n": name, "mb": roundi(mb)})
@@ -236,18 +160,20 @@ static func offer_download(app: App, layout_id: String, then: Callable) -> void:
 		else:
 			info.text = I18n.t("Looking for the download… (no connection: try again online)")
 			go.disabled = true
-	go.pressed.connect(func() -> void: Packs.download(pid); show.call())
-	var on_change := func(id: String) -> void: if id == pid: show.call()
+	go.pressed.connect(update)
+	var on_change := func(id: String) -> void: if id == pid: update.call()
 	Packs.changed.connect(on_change)
 	m.root.tree_exited.connect(func() -> void: Packs.changed.disconnect(on_change))
 	Packs.refresh()
-	show.call()
+	update.call()
+	UIW.default_focus(go)
+	UIW.focus_first.call_deferred(b)
 
 ## A cup race: a solo room on its circuit, a short qualifying, the race over its laps against its rivals at its AI level;
 ## the results score it (Progression.score_event).
 ## `met`: the rival's introduction seen (it comes before their race).
 static func start_cup_race(app: App, cup_id: String, race: int, met: bool = false) -> void:
-	# the cup's car classes: your car, else one of yours that fits, a trial, or the Cars screen
+	# the cup's car classes: your car, else one of yours that fits, a trial, or the garage
 	if not Progression.car_fits(cup_id, str(CarStudio.my_car().get("id", ""))):
 		_class_prompt(app, cup_id, race)
 		return
@@ -256,92 +182,86 @@ static func start_cup_race(app: App, cup_id: String, race: int, met: bool = fals
 		return
 	var r: Array = Progression.cup(cup_id)[3][race]
 	if not Packs.ready_for(str(r[0])):
-		offer_download(app, str(r[0]), func() -> void: start_cup_race(app, cup_id, race))
+		offer_download(app, str(r[0]), func() -> void: start_cup_race(app, cup_id, race, true))
 		return
 	Progression.set_event(cup_id, race)
 	Progression.data().event.difficulty = Settings.data.ai.difficulty
 	Settings.data.ai.difficulty = float(r[3])
 	await _solo(app, str(r[0]), int(r[1]), int(r[2]), 2, Progression.boss_of(cup_id, race))
 
-## What a cup gives (phone polish item 27): its trophies' credits, the completion prize, the all-stars blueprints; a
-## tick on a prize given.
-static func _prize_row(id: String) -> Control:
-	var row := UIW.hbox(22)
-	var items: Array = [
-		["credit", I18n.t("Up to {n} credits from stars", {"n": StoreScreen.fmt(Progression.cup_max_credits(id))}), false],
-		["chest", I18n.t("Every race with a star: {n} credits", {"n": StoreScreen.fmt(int(Progression.CUP_PRIZE[id][0]))}), Progression.cup_prize_given(id, "done")],
-		["blueprint", I18n.t("Every race with three: {n} blueprints", {"n": int(Progression.CUP_PRIZE[id][1])}), Progression.cup_prize_given(id, "full")],
-	]
-	for it: Array in items:
-		var h := UIW.hbox(8)
-		h.add_child(MobileUI.Icon.make(it[0], 30, Color.WHITE if not it[2] else Color(1, 1, 1, 0.4)))
-		h.add_child(UIKit.label(it[1], 16, UIKit.TEXT if not it[2] else UIKit.DIM, true, 600))
-		if it[2]:
-			h.add_child(MobileUI.Icon.make("check", 20, UIKit.GOOD))
-		row.add_child(h)
-	return row
-
-## The rarities a cup takes, as the cars' rarity badges ("Any car" for none).
+## The rarities a cup takes, as the cars' rarity tags ("Any car" for none).
 static func class_tags(cup_id: String) -> Control:
-	var row := UIW.hbox(6)
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var row := MobileKit.hbox(0.5)
 	var cls := Progression.cup_classes(cup_id)
 	if cls.is_empty():
-		row.add_child(MobileUI.badge(I18n.t("Any car").to_upper(), Color(0, 0, 0, 0.8), UIKit.TEXT))
+		row.add_child(MobileKit.tag(I18n.t("Any car")))
 	for r: String in cls:
-		row.add_child(MobileUI.badge(I18n.t(Garage.RARITY_NAME[r]).to_upper(), Garage.RARITY_COLOUR[r], Color.WHITE))
+		row.add_child(MobileKit.tag(I18n.t(Garage.RARITY_NAME[r]), MobileKit.RARITY[r]))
 	return row
 
 ## A cup race asked for with a car outside the cup's classes: one of yours that fits, else one race on trial in one
-## that does (an ad, as the Cars screen's "Try it"), or the Cars screen.
+## that does (an ad, as the garage's "Try"), or the garage.
 static func _class_prompt(app: App, cup_id: String, race: int) -> void:
-	var m := UIW.modal(app.overlay_layer, 640)
+	var m := MobileKit.modal(app, I18n.t("Car class"), Callable(), 58.0)
 	var b: VBoxContainer = m.body
-	var c := Progression.cup(cup_id)
-	UIW.modal_head(b, I18n.t("Car class"), func() -> void: m.root.queue_free(), I18n.t(c[2]))
 	var mine := CarStudio.my_car()
-	b.add_child(UIKit.label(I18n.t("This cup is raced in these cars:"), 18, UIKit.SOFT, true, 600))
-	b.add_child(class_tags(cup_id))
-	b.add_child(UIKit.label(I18n.t("Your {car} is {r}.", {"car": str(mine.get("name", "")), "r": I18n.t(Garage.RARITY_NAME[Garage.rarity(str(mine.get("id", "")))])}), 17, UIKit.TEXT, true, 600))
+	b.add_theme_constant_override("separation", roundi(MobileKit.r(0.8)))
+	b.add_child(MobileKit.row([MobileKit.text(I18n.t("{cup} is raced in these cars:", {"cup": I18n.t(Progression.cup(cup_id)[2])}), 1.5, MobileKit.SOFT), class_tags(cup_id)], 1.0))
+	if not mine.is_empty():
+		b.add_child(MobileKit.wrap(MobileKit.text(I18n.t("Your {car} is {r}.", {"car": str(mine.get("name", "")), "r": I18n.t(Garage.RARITY_NAME[Garage.rarity(str(mine.get("id", "")))])}), 1.5)))
 	var fits: Array = CarsDb.selectable().filter(func(car: Dictionary) -> bool: return Progression.car_fits(cup_id, car.id))
 	var owned: Array = fits.filter(func(car: Dictionary) -> bool: return Garage.owns(car.id))
+	var acts := MobileKit.hbox(1.0)
+	acts.add_child(MobileKit.btn(I18n.t("Open the garage"), "dark", func() -> void:
+		m.root.queue_free()
+		MobileCars.show(app, str(fits[0].id) if not fits.is_empty() else ""), {"icon": "car-profile"}))
+	acts.add_child(MobileKit.gap())
 	if not owned.is_empty():
-		b.add_child(UIKit.label(I18n.t("Race it in one of yours:"), 16, UIKit.SOFT, true, 600))
-		for car: Dictionary in owned:
-			var cid: String = car.id
-			var row := UIW.hbox(10)
-			var pick := MobileUI.main_button(str(car.name).to_upper(), func() -> void:
-				m.root.queue_free()
-				Settings.data.lastCar = cid
-				Settings.save()
-				start_cup_race(app, cup_id, race))
-			pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			row.add_child(pick)
-			row.add_child(MobileUI.rarity_tag(cid))
-			b.add_child(row)
+		b.add_child(MobileKit.text(I18n.t("Race it in one of yours:"), 1.5, MobileKit.SOFT))
+		b.add_child(car_strip(owned, func(cid: String) -> void:
+			m.root.queue_free()
+			Garage.drive(cid)
+			start_cup_race(app, cup_id, race)))
 	elif not fits.is_empty():
 		# none of yours: the first that fits, for this race
 		var t: Dictionary = fits[0]
 		var tid: String = t.id
-		b.add_child(MobileUI.buy_button(I18n.t("Try the {car} · one race", {"car": str(t.name)}), "", "tv", func() -> void:
+		b.add_child(car_strip([t], Callable()))
+		acts.add_child(UIW.default_focus(MobileKit.btn(I18n.t("Try it for one race"), "go", func() -> void:
 			m.root.queue_free()
 			MobileAds.rewarded(app, I18n.t("One race in the {car}", {"car": str(t.name)}), func(ok: bool) -> void:
 				if ok:
 					Garage.try_car(tid)
-					start_cup_race(app, cup_id, race))))
-	var cars := UIKit.button(I18n.t("Open the cars"), func() -> void:
-		m.root.queue_free()
-		MobileCars.show(app, str(fits[0].id) if not fits.is_empty() else ""))
-	cars.size_flags_horizontal = Control.SIZE_SHRINK_END
-	b.add_child(cars)
+					start_cup_race(app, cup_id, race)), {"icon": "video"})))
+	b.add_child(acts)
+	UIW.focus_first.call_deferred(b)
 
-## A circuit's everyday name for a card ("Spa", "Nürburgring 24h"): the full one is longer than the card.
-const SHORT := {"nurburgring_gp_2022": "Nürburgring", "nurburgring_short": "Nürburgring Short", "nurburgring_24h": "Nürburgring 24h", "spa": "Spa",
-	"zandvoort": "Zandvoort", "silverstone": "Silverstone", "shanghai": "Shanghai", "barcelona": "Barcelona", "valle_serena": "Valle Serena",
-	"monza": "Monza", "imola": "Imola", "suzuka": "Suzuka", "albert_park": "Albert Park", "interlagos": "Interlagos"}
+## Cars side by side as cards (picture in your paint, name, rarity, rating); `pick` gets the id of the one pressed, or
+## nothing to press.
+static func car_strip(cars: Array, pick: Callable, current: String = "") -> Control:
+	var cards: Array = []
+	for car: Dictionary in cars:
+		var id: String = car.id
+		var c := MobileKit.vbox(0.3)
+		c.add_child(MobileKit.row([MobileKit.rarity_tag(id), MobileKit.gap(), MobileKit.text(I18n.t("{n} PR", {"n": MobileKit.rating(id)}), 1.25, Color.WHITE, 800)]))
+		var pic := CarStudio.picture_rect(car, CarStudio.livery_of(id), Vector2.ZERO)
+		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		pic.custom_minimum_size.y = MobileKit.r(5.6)
+		pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pic.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		c.add_child(pic)
+		c.add_child(MobileKit.trim(MobileKit.text(str(car.name).trim_prefix(str(car.get("manufacturer", ""))).strip_edges(), 1.35, Color.WHITE, 700)))
+		var opts := {"w": 17.0, "h": 11.4, "color": Color("2b2e37"), "pad": Vector2(1.1, 1.0), "radius": 1.0}
+		if id == current:
+			opts.edge = Color.WHITE
+		cards.append(MobileKit.card(c, pick.bind(id) if pick.is_valid() else Callable(), opts))
+	var s := MobileKit.strip(cards)
+	s.custom_minimum_size.y = MobileKit.r(11.4)
+	s.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	return s
 
 static func short_name(app: App, id: String) -> String:
-	return I18n.t(str(SHORT.get(id, app.track_entry(id).get("name", id))))
+	return MobileCircuit.name_of(app, id)
 
 ## The week's featured race: a circuit by the week of the year, double credits from its trophies.
 static func weekly(app: App) -> Dictionary:
@@ -353,8 +273,27 @@ static func weekly(app: App) -> Dictionary:
 	var left := int((week + 1) * 7 * 86400 - Time.get_unix_time_from_system())
 	return {"track": tid, "name": I18n.t("{track} sprint", {"track": I18n.t(str(app.track_entry(tid).get("name", tid)))}), "left_s": left, "laps": 4, "bots": 11}
 
+## While a room is made or reached: the last page leaves at once under these words (the press is answered before the
+## work starts). `online`: it can take seconds; back goes home, and what comes later finds the page gone (waiting()).
+static func wait_page(app: App, words: String, online: bool = false) -> void:
+	app.screen = "m_wait"
+	app.back_to = (func() -> void: app.show_menu()) if online else func() -> void: pass
+	var p := MobileKit.page(app)
+	var c := MobileKit.panel(MobileKit.row([MobileKit.icon("steering-wheel", 2.4, MobileKit.GO), MobileKit.text(words, 1.6, Color.WHITE, 700)], 1.0), Vector2(1.8, 1.2))
+	c.set_anchors_preset(Control.PRESET_CENTER)
+	c.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	c.grow_vertical = Control.GROW_DIRECTION_BOTH
+	p.add_child(MobileKit.enter(c, "in", 0.12))
+	app.set_ui(p)
+	await app.get_tree().process_frame
+	await app.get_tree().process_frame
+
+static func waiting(app: App) -> bool:
+	return app.screen == "m_wait"
+
+## A room alone with the AI, set up: the race setup shows it (App.render_lobby, MobileRaceSetup).
 static func _solo(app: App, track: String, laps: int, bots: int, quali_min: int, boss: String = "") -> void:
-	app.set_ui(Control.new())
+	await wait_page(app, I18n.t("Getting the grid ready"))
 	var err := await app.join(LocalRoom.create(), MobileHome.nick())
 	if err != "":
 		Progression.clear_event()
@@ -369,101 +308,126 @@ static func _solo(app: App, track: String, laps: int, bots: int, quali_min: int,
 		# the cup's rival, by name, first (SessionBots makes them the fastest)
 		app.send({"t": "addBot", "nick": boss} if i == 0 and boss != "" else {"t": "addBot"})
 
+# ----------------------------------------------------------------- quick ---
+
+## A quick race: its setup, on the circuit of the last one this run.
+static var _quick_track := ""
+
+static func quick(app: App, track: String = "") -> void:
+	# a quick race is no cup's: a career race left unfinished stays recorded as the event until then (seen on the
+	# phone, 2026-12-06: a quick race showed the Rookie Cup's fixed rules, and its result would have scored there)
+	Progression.clear_event()
+	if track != "":
+		_quick_track = track
+	var ids := app.track_index.map(func(t: Dictionary) -> String: return t.id)
+	await _solo(app, _quick_track if ids.has(_quick_track) else str(ids[0]), 3, 9, 2)
+
 # ---------------------------------------------------------------- events ---
 
-static func _events(app: App, cards: HBoxContainer) -> void:
+## The week's featured race, for double credits.
+static func start_weekly(app: App) -> void:
 	var w := weekly(app)
-	cards.add_child(_mode_card(I18n.t("Featured event") + " · " + Progression.fmt_left(w.left_s), MobileUI.photo(MobileUI.map_of(app, w.track), "pole"),
-		str(w.name) + " · " + I18n.t("double credits"), func() -> void:
-			Progression.set_event("weekly", 0)
-			Progression.data().event.difficulty = Settings.data.ai.difficulty
-			await _solo(app, w.track, int(w.laps), int(w.bots), 2)))
+	if not Packs.ready_for(w.track):
+		offer_download(app, w.track, func() -> void: start_weekly(app))
+		return
+	Progression.set_event("weekly", 0)
+	Progression.data().event.difficulty = Settings.data.ai.difficulty
+	await _solo(app, w.track, int(w.laps), int(w.bots), 2)
+
+static func _events(app: App) -> void:
+	MobileKit.measure(app)
+	var wide := _tile_width(3, true)
+	var narrow := _tile_width(3, false)
+	var w := weekly(app)
+	var id := MobileKit.circuit(w.track)
 	var champ: Variant = Championship.load_saved()
-	cards.add_child(_mode_card(I18n.t("Championship"), "res://assets/ui/photo_aerial_spa.webp",
-		I18n.t("Round {n} of {m}", {"n": champ.done + 1, "m": champ.rounds.size()}) if champ != null else I18n.t("A season on every circuit, F1 points"),
-		func() -> void: ChampionshipUI.open(app, func() -> String: return MobileHome.nick())))
-	cards.add_child(_mode_card(I18n.t("Time trial"), "res://assets/ui/photo_straight.webp", I18n.t("Alone on track, 10 minutes: clean laps in a row count"), func() -> void:
-		app.set_ui(Control.new())
-		var err := await app.join(LocalRoom.create(), MobileHome.nick())
-		if err != "":
-			app.show_menu(err)
-			return
-		app.send({"t": "setPractice", "minutes": 0})
-		app.send({"t": "setSession", "minutes": 10})
-		app.send({"t": "setRaceLaps", "laps": 0})
-		app.send({"t": "setRaceMinutes", "minutes": 0})
-		app.send({"t": "setRules", "rules": {"cleanStreak": true}})))
+	_tiles_page(app, "m_events", I18n.t("EVENTS"), I18n.t("Events"), func() -> void: show(app), [
+		UIW.default_focus(_tile(app, I18n.t("{track} sprint", {"track": short_name(app, w.track)}), func() -> void: start_weekly(app), {"photo": id, "big": true, "width": wide,
+			"focus": Vector2(float(MobileKit.FOCUS.get(id.trim_prefix("c_"), 0.5)), 0.5), "tag": [Progression.fmt_left(w.left_s), "timer", MobileKit.INK],
+			"sub": I18n.t("{n} laps, {b} rivals", {"n": int(w.laps), "b": int(w.bots)}),
+			"extra": MobileKit.pad(MobileKit.row([MobileKit.icon("coins", 1.7, MobileKit.GO), MobileKit.text(I18n.t("Double credits"), 1.5, MobileKit.GO, 800)], 0.5), 0.0, 0.6, 0.0, 0.0)})),
+		_tile(app, I18n.t("Championship"), func() -> void: MobileChampionship.show(app), {"width": narrow, "photo": "splash", "focus": Vector2(0.56, 0.5),
+			"sub": I18n.t("Round {n} of {m}", {"n": champ.done + 1, "m": champ.rounds.size()}) if champ != null else I18n.t("A season on every circuit, points for the top ten")}),
+		_tile(app, I18n.t("Time trial"), func() -> void: time_trial(app), {"width": narrow, "photo": "c_suzuka", "focus": Vector2(0.53, 0.5), "sub": I18n.t("Alone on track, 10 minutes: clean laps in a row count")})])
+
+static func time_trial(app: App) -> void:
+	await wait_page(app, I18n.t("Getting the grid ready"))
+	var err := await app.join(LocalRoom.create(), MobileHome.nick())
+	if err != "":
+		app.show_menu(err)
+		return
+	app.send({"t": "setPractice", "minutes": 0})
+	app.send({"t": "setSession", "minutes": 10})
+	app.send({"t": "setRaceLaps", "laps": 0})
+	app.send({"t": "setRaceMinutes", "minutes": 0})
+	app.send({"t": "setRules", "rules": {"cleanStreak": true}})
 
 # ---------------------------------------------------------------- online ---
 
-static func _online(app: App, cards: HBoxContainer) -> void:
-	var online: bool = Account.account() != null or Account.accounts_enabled() == false
-	var lock := "" if online else I18n.t("Sign in")
-	cards.add_child(_mode_card(I18n.t("Create room"), "res://assets/ui/photo_grid.webp", I18n.t("Your lobby: invite friends with the code"), func() -> void:
-		app.set_ui(Control.new())
-		var c := await Connection.create_room()
-		if c == "":
-			app.show_menu(JsonHttp.unreachable())
-			return
-		var err := await app.join(c, MobileHome.nick())
-		if err != "":
-			app.show_menu(err), lock))
-	cards.add_child(_mode_card(I18n.t("Join room"), "res://assets/ui/photo_pole_zandvoort.webp", I18n.t("A code from a friend"), func() -> void: _join_dialog(app), lock))
-	cards.add_child(_mode_card(I18n.t("Host on this device"), "res://assets/ui/photo_hero.webp", I18n.t("Friends nearby join your phone's race"), func() -> void:
-		app.set_ui(Control.new())
-		var r: Dictionary = await P2p.host_race()
-		if r.has("error"):
-			app.show_menu(r.error)
-			return
-		var err := await app.join(r.code, MobileHome.nick())
-		if err != "":
-			app.show_menu(err)))
-	cards.add_child(_mode_card(I18n.t("Friends"), "res://assets/ui/photo_aerial.webp", I18n.t("Your friends, their invitations, where they race"), func() -> void: app.show_classic_menu("friends"), lock))
+static func _online(app: App) -> void:
+	MobileKit.measure(app)
+	var wide := _tile_width(4, true)
+	var narrow := _tile_width(4, false)
+	var signed: bool = Account.account() != null or Account.accounts_enabled() == false
+	var lock := "" if signed else I18n.t("Online needs an account")
+	_tiles_page(app, "m_online", I18n.t("ONLINE"), I18n.t("Online"), func() -> void: show(app), [
+		UIW.default_focus(_tile(app, I18n.t("Create room"), func() -> void: _create_room(app), {"photo": "modo_online", "big": true, "width": wide, "focus": Vector2(0.5, 0.6), "lock": lock,
+			"sub": I18n.t("Your own lobby: invite friends with its code")})),
+		_tile(app, I18n.t("Join room"), func() -> void: _join_dialog(app), {"width": narrow, "photo": "c_nurburgring_24h", "focus": Vector2(0.56, 0.5), "sub": I18n.t("With the code a friend gives you"), "lock": lock}),
+		_tile(app, I18n.t("Host on this phone"), func() -> void: _host(app), {"width": narrow, "photo": "c_shanghai", "focus": Vector2(0.47, 0.5), "sub": I18n.t("Friends nearby join your phone's race")}),
+		_tile(app, I18n.t("Friends"), func() -> void: app.show_classic_menu("friends"), {"width": narrow, "photo": "c_silverstone", "focus": Vector2(0.53, 0.5), "sub": I18n.t("Their invitations, and where they race"), "lock": lock})])
+
+static func _create_room(app: App) -> void:
+	await wait_page(app, I18n.t("Opening a room"), true)
+	var c := await Connection.create_room()
+	if not waiting(app):
+		return
+	if c == "":
+		app.show_menu(JsonHttp.unreachable())
+		return
+	var err := await app.join(c, MobileHome.nick())
+	if err != "":
+		app.show_menu(err)
+
+static func _host(app: App) -> void:
+	await wait_page(app, I18n.t("Opening a room"), true)
+	var r: Dictionary = await P2p.host_race()
+	if not waiting(app):
+		P2p.stop_hosting()
+		return
+	if r.has("error"):
+		app.show_menu(r.error)
+		return
+	var err := await app.join(r.code, MobileHome.nick())
+	if err != "":
+		app.show_menu(err)
 
 static func _join_dialog(app: App) -> void:
-	var m := UIW.modal(app.overlay_layer, 460)
+	var m := MobileKit.modal(app, I18n.t("Join room"), Callable(), 44.0)
+	# in the upper half: the phone's keyboard takes the lower one
+	(m.root.get_child(1) as Control).offset_bottom = -MobileKit.r(14.0)
 	var b: VBoxContainer = m.body
-	UIW.modal_head(b, I18n.t("Join room"), func() -> void: m.root.queue_free())
 	var code := LineEdit.new()
 	code.max_length = 7
-	code.placeholder_text = I18n.t("ROOM CODE")
-	code.custom_minimum_size = Vector2(0, 56)
-	code.add_theme_font_size_override("font_size", 26)
+	code.placeholder_text = I18n.t("Room code")
+	code.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	code.custom_minimum_size = MobileKit.v(0.0, 5.6)
+	code.add_theme_font_override("font", MobileKit.font(800, false, 112))
+	code.add_theme_font_size_override("font_size", roundi(MobileKit.r(2.6)))
+	for st: String in ["normal", "focus"]:
+		code.add_theme_stylebox_override(st, MobileKit.box(Color(1, 1, 1, 0.1), 0.8, Vector2(1.4, 0.0), 0.2 if st == "focus" else 0.0))
 	b.add_child(code)
-	var msg := UIKit.label("", 15, UIKit.BAD)
-	b.add_child(msg)
+	var msg := MobileKit.text("", 1.4, Color("ff8d86"), 700)
 	var go := func() -> void:
 		var c := Validation.normalize_room_code(code.text)
 		if c == "":
 			msg.text = I18n.t("Enter the 5-character room code.")
 			return
 		m.root.queue_free()
-		app.set_ui(Control.new())
+		await wait_page(app, I18n.t("Joining the room"), true)
 		var err := await app.join_code(c, MobileHome.nick())
 		if err != "":
 			app.show_menu(err)
 	code.text_submitted.connect(func(_t: String) -> void: go.call())
-	var j := UIKit.button(I18n.t("Join"), go, true)
-	j.size_flags_horizontal = Control.SIZE_SHRINK_END
-	b.add_child(j)
+	b.add_child(MobileKit.row([MobileKit.trim(msg), MobileKit.btn(I18n.t("Join"), "go", go, {"w": 14.0, "h": 5.0, "size": 1.8})], 1.0))
 	code.grab_focus.call_deferred()
-
-# ----------------------------------------------------------------- quick ---
-
-static func _quick(app: App, cards: HBoxContainer) -> void:
-	cards.add_child(_mode_card(I18n.t("Quick race"), "res://assets/ui/photo_hero_spa.webp", I18n.t("Any circuit, your settings, the AI"), func() -> void:
-		# a quick race is no cup's: a career race left unfinished stays recorded as the event until then (seen on the
-		# phone, 2026-12-06: a quick race showed the Rookie Cup's fixed rules, and its result would have scored there)
-		Progression.clear_event()
-		app.set_ui(Control.new())
-		var err := await app.join(LocalRoom.create(), MobileHome.nick())
-		if err != "":
-			app.show_menu(err)))
-	for t: Dictionary in app.track_index:
-		var id: String = t.id
-		cards.add_child(_mode_card(I18n.t(str(t.name)), MobileUI.photo(str(t.get("map", "")), "aerial"), I18n.t("{km} km · 3 laps", {"km": "%.1f" % (float(t.length) / 1000.0)}), func() -> void:
-			Progression.clear_event()
-			if not Packs.ready_for(id):
-				offer_download(app, id, func() -> void: _solo(app, id, 3, 9, 2))
-				return
-			await _solo(app, id, 3, 9, 2), "", Vector2(240, 0)))

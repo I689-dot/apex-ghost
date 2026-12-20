@@ -40,20 +40,12 @@ static func open(app: App, read_nick: Callable) -> void:
 	body.add_child(UIW.muted(I18n.t("Qualifying and a race on each circuit, against the same AI drivers. Points for the top ten: 25, 18, 15, 12, 10, 8, 6, 4, 2, 1, and one for the fastest lap.")))
 	# one round a circuit, on its main layout
 	var picks := {}
-	var seen := {}
 	var list := UIW.vbox(0)
 	body.add_child(UIW.section(I18n.t("Rounds")))
-	for t: Dictionary in tracks:
-		var key := LobbyScreen.circuit_of(t)
-		if seen.has(key):
-			continue
-		seen[key] = true
-		var main: Dictionary = t
-		for x: Dictionary in tracks:
-			if LobbyScreen.circuit_of(x) == key and x.get("default", false):
-				main = x
-		picks[main.id] = true
-		var id: String = main.id
+	for id in circuits(app):
+		picks[id] = true
+		var main := app.track_entry(id)
+		var key := LobbyScreen.circuit_of(main)
 		var sw := UIW.switch(true, func(on: bool) -> void: if on: picks[id] = true else: picks.erase(id))
 		list.add_child(UIW.row("%s · %.2f km" % [I18n.t(LobbyScreen.CIRCUIT_NAME.get(key, main.name)), float(main.length) / 1000.0], sw))
 	body.add_child(list)
@@ -65,18 +57,29 @@ static func open(app: App, read_nick: Callable) -> void:
 		var nick: String = read_nick.call()
 		if nick == "" or picks.is_empty():
 			return
-		var rounds: Array = []
-		var added := {}
-		for t: Dictionary in tracks:
-			if picks.has(t.id) and not added.has(t.id):
-				added[t.id] = true
-				rounds.append(t.id)
+		var rounds: Array = tracks.map(func(t: Dictionary) -> String: return t.id).filter(func(id: String) -> bool: return picks.has(id))
 		var c := Championship.create(rounds, laps[0], 10, bots[0])
 		Championship.save(c)
 		close.call()
 		await start_round(app, c, nick), true)
 	start.size_flags_horizontal = Control.SIZE_SHRINK_END
 	body.add_child(UIW.default_focus(start))
+
+## The circuits a championship can have a round on: each one's main layout.
+static func circuits(app: App) -> Array[String]:
+	var out: Array[String] = []
+	var seen := {}
+	for t: Dictionary in app.track_index:
+		var key := LobbyScreen.circuit_of(t)
+		if seen.has(key):
+			continue
+		seen[key] = true
+		var main: Dictionary = t
+		for x: Dictionary in app.track_index:
+			if LobbyScreen.circuit_of(x) == key and x.get("default", false):
+				main = x
+		out.append(str(main.id))
+	return out
 
 ## A championship round: an offline room on the round's circuit, qualifying and the race set, the AI drivers in.
 static func start_round(app: App, c: Dictionary, nick: String) -> void:

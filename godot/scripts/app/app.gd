@@ -218,7 +218,7 @@ func set_ui(c: Control) -> void:
 			keep.insert(0, n.get_index())
 			n = n.get_parent()
 	# the phone: the page left fades back under the new one, whose parts come in on their own (MobileKit.enter)
-	var phone := mobile_layout() and (screen == "menu" or screen.begins_with("m_"))
+	var phone := mobile_layout() and (screen == "menu" or screen.begins_with("m_") or c is MobileRaceSetup.Page or c is MobileLoading)
 	for ch in ui.get_children():
 		if phone and key != _ui_key and ch == old:
 			MobileKit.leave(old, leaving)
@@ -521,7 +521,8 @@ func show_lobby() -> void:
 		return
 	screen = "lobby"
 	_drop_session()
-	set_backdrop("straight", room.get("conditions", {}).get("trackId", ""))
+	if not MobileRaceSetup.wanted(self):
+		set_backdrop("straight", room.get("conditions", {}).get("trackId", ""))
 	if room.get("phase", "") == "briefing":
 		render_briefing()
 	else:
@@ -539,7 +540,7 @@ func _drop_session() -> void:
 func render_lobby() -> void:
 	if room.is_empty() or conn == null:
 		return
-	if screen == "lobby":
+	if screen == "lobby" and not MobileRaceSetup.wanted(self):
 		set_backdrop("straight", room.conditions.trackId)
 	var mine := my_info()
 	# the room shows everyone's starting tyres: tell it ours (saved from last time)
@@ -549,7 +550,8 @@ func render_lobby() -> void:
 	LobbyScreen.ensure_car(self)
 	# a phone's race alone with the AI: one screen of choices, not the PC lobby's tabs (MobileRaceSetup)
 	if MobileRaceSetup.wanted(self):
-		set_ui(MobileRaceSetup.build(self))
+		if not MobileRaceSetup.refreshed(self):
+			set_ui(MobileRaceSetup.build(self))
 		return
 	set_ui(LobbyScreen.build(self))
 
@@ -571,13 +573,13 @@ func render_briefing() -> void:
 	var mine := my_info()
 	if not mine.is_empty() and mine.get("tyre") != Settings.data.carSetup.tyre:
 		send({"t": "setTyre", "tyre": Settings.data.carSetup.tyre})
-	set_backdrop("aerial", room.conditions.trackId)
-	# the phone's setup chose the tyres: straight on to the race (the PC briefing's setup pages are not a phone's)
+	# the phone's setup chose the tyres: straight on to the race (the PC briefing's setup pages are not a phone's; its
+	# own page stays up until the loading screen)
 	if MobileRaceSetup.wanted(self):
-		set_ui(Control.new())
 		if not mine.get("briefed", false):
 			send({"t": "briefed"})
 		return
+	set_backdrop("aerial", room.conditions.trackId)
 	set_ui(BriefingScreen.build_briefing(self))
 
 func _briefing_after_modal() -> void:
@@ -664,48 +666,25 @@ func start_loading(race: Dictionary, start_at: Variant) -> void:
 	screen = "loading"
 	pending_race = race
 	pending_start_at = start_at
-	set_backdrop("aerial", race.trackId)
+	var phone := mobile_layout()
+	set_backdrop("" if phone else "aerial", race.trackId)
 	MobileStage.close(self)
 	_drop_session()
-	var bar := UIW.bar(Vector2(520, 4))
-	var label := UIKit.label(I18n.t("Preparing…"), 17, UIKit.SOFT)
 	var w0 := Weather.weather_at(race.weather, 0.0)
 	var weather_txt := I18n.t(Weather.LABEL[race.weather.kind])
 	if race.weather.get("change") != null:
 		weather_txt = I18n.t("{weather} → {later} later", {"weather": I18n.t(Weather.LABEL[race.weather.kind]), "later": I18n.t(Weather.LABEL[race.weather.change.to])})
 	var info := "%s · %s" % [weather_txt, Weather.format_hour(w0.hour)]
-	var tr := track_entry(race.trackId)
-	var title := I18n.t("{track} · {min}-minute qualifying", {"track": I18n.t(tr.get("name", "")), "min": roundi(race.sessionMs / 60000.0)}) if race.kind != "race" else I18n.t(tr.get("name", ""))
-	var col := UIW.vbox(14)
-	col.set_anchors_preset(Control.PRESET_CENTER)
-	col.add_child(UIW.logo(40))
-	col.add_child(UIKit.label(title.to_upper(), 40, UIKit.TEXT, true, 700))
-	col.add_child(UIKit.label(info, 20, UIKit.SOFT))
-	col.add_child(bar)
-	col.add_child(label)
-	# the phone: a tip, a new one every few seconds (MobileUI.TIPS)
-	if mobile_layout():
-		var tip := UIKit.label(I18n.t(MobileUI.TIPS[randi() % MobileUI.TIPS.size()]), 18, UIKit.TEXT, true, 600)
-		tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		tip.custom_minimum_size = Vector2(620, 0)
-		col.add_child(tip)
-		var tt := Timer.new()
-		tt.wait_time = 6.0
-		tt.autostart = true
-		tt.timeout.connect(func() -> void: tip.text = I18n.t(MobileUI.TIPS[randi() % MobileUI.TIPS.size()]))
-		col.add_child(tt)
-	var root := Control.new()
-	var my_car: Variant = null
-	for c: Dictionary in cars.cars:
-		if c.id == my_info().get("carId"):
-			my_car = {"url": CarStudio.picture(c, CarStudio.my_livery(), true), "name": c.name}
-	var reel := CinematicReel.new(CinematicReel.track_reel(str(tr.get("map", "")), I18n.t(tr.get("name", "")), my_car, I18n.t("RACE") if race.kind == "race" else I18n.t("QUALIFYING")), {"loop": true, "shotMs": 4600.0})
-	root.add_child(reel)
-	var center := CenterContainer.new()
-	UIKit.full(center)
-	center.add_child(col)
-	root.add_child(center)
-	set_ui(root)
+	# what the loading tells of itself: called with (loaded, total, what it is doing)
+	var progress: Callable
+	if phone:
+		# (a race's scale from here: set now, not with the next frame, for the page to be laid out once)
+		_apply_ui_scale()
+		var page := MobileLoading.new(self, race, info)
+		set_ui(page)
+		progress = page.step
+	else:
+		progress = _loading_page(race, info)
 	var slot: int = race.slots.get(me, 0) + 1
 	var s := RaceSession.new(race, room, me, cars, conn, {
 		"on_countdown_text": func(text: String, sub: String = "") -> void: set_countdown(text, sub),
@@ -718,9 +697,7 @@ func start_loading(race: Dictionary, start_at: Variant) -> void:
 	}, spectating)
 	session = s
 	add_child(s)
-	await s.load_session(func(l: float, t: float, lbl: String) -> void:
-		bar.value = (l / t) if t > 0.0 else 0.0
-		label.text = lbl)
+	await s.load_session(progress)
 	if session != s:
 		return  # superseded
 	if pending_start_at != null:
@@ -756,6 +733,35 @@ func start_loading(race: Dictionary, start_at: Variant) -> void:
 	DisplayServer.screen_set_keep_on(true)
 	s.start()
 	Account.set_presence({"state": "watching" if spectating else "racing", "room": null if LocalRoom.is_local_code(conn.code) else conn.code, "trackId": race.trackId, "session": race.kind})
+
+## The loading screen of a computer: the circuit's reel, its name, the weather, a bar. Returns what load_session reports to.
+func _loading_page(race: Dictionary, info: String) -> Callable:
+	var bar := UIW.bar(Vector2(520, 4))
+	var label := UIKit.label(I18n.t("Preparing…"), 17, UIKit.SOFT)
+	var tr := track_entry(race.trackId)
+	var title := I18n.t("{track} · {min}-minute qualifying", {"track": I18n.t(tr.get("name", "")), "min": roundi(race.sessionMs / 60000.0)}) if race.kind != "race" else I18n.t(tr.get("name", ""))
+	var col := UIW.vbox(14)
+	col.set_anchors_preset(Control.PRESET_CENTER)
+	col.add_child(UIW.logo(40))
+	col.add_child(UIKit.label(title.to_upper(), 40, UIKit.TEXT, true, 700))
+	col.add_child(UIKit.label(info, 20, UIKit.SOFT))
+	col.add_child(bar)
+	col.add_child(label)
+	var root := Control.new()
+	var my_car: Variant = null
+	for c: Dictionary in cars.cars:
+		if c.id == my_info().get("carId"):
+			my_car = {"url": CarStudio.picture(c, CarStudio.my_livery(), true), "name": c.name}
+	var reel := CinematicReel.new(CinematicReel.track_reel(str(tr.get("map", "")), I18n.t(tr.get("name", "")), my_car, I18n.t("RACE") if race.kind == "race" else I18n.t("QUALIFYING")), {"loop": true, "shotMs": 4600.0})
+	root.add_child(reel)
+	var center := CenterContainer.new()
+	UIKit.full(center)
+	center.add_child(col)
+	root.add_child(center)
+	set_ui(root)
+	return func(l: float, t: float, lbl: String) -> void:
+		bar.value = (l / t) if t > 0.0 else 0.0
+		label.text = lbl
 
 func _touch_key(action: String, down: bool) -> void:
 	var codes: Array = Settings.data.bindings.get(action, [])
