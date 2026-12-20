@@ -44,7 +44,7 @@ var _app: App
 var _wall := ColorRect.new()
 var _wall_mat := ShaderMaterial.new()
 var _word := Label.new()
-var _photo: MobileKit.Cover = null
+var _photo: Control = null
 var _photo_shade: Control = null
 var _dark := ColorRect.new()
 var _box := SubViewportContainer.new()
@@ -128,11 +128,21 @@ static func show_flat(app: App, word: String) -> MobileStage:
 	s.flat(word)
 	return s
 
-## A page over a photo of ui/menu; `shades`: [stops, direction] pairs (MobileKit.shade).
-static func show_photo(app: App, file: String, shades: Array, focus: Vector2 = Vector2(0.5, 0.55), colour: Color = MobileKit.INK) -> MobileStage:
+## A page over a photo of ui/menu; `shades`: [stops, direction] pairs (MobileKit.shade). `wide` (rem): the photo that
+## wide at the top right, `colour` round it, instead of filling the screen.
+static func show_photo(app: App, file: String, shades: Array, focus: Vector2 = Vector2(0.5, 0.55), colour: Color = MobileKit.INK, wide: float = 0.0) -> MobileStage:
 	var s := of(app)
 	s.flat("")
-	s._photo = MobileKit.Cover.new(MobileKit.load_menu(file), focus)
+	if wide > 0.0:
+		var back := ColorRect.new()
+		back.color = colour
+		back.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		UIKit.full(back)
+		var tex := MobileKit.load_menu(file)
+		MobileKit.pin(back, MobileKit.picture(file, wide, wide * tex.get_height() / tex.get_width()), "tr", 0.0, 0.0)
+		s._photo = back
+	else:
+		s._photo = MobileKit.Cover.new(MobileKit.load_menu(file), focus)
 	s.add_child(s._photo)
 	s._photo_shade = Control.new()
 	s._photo_shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
