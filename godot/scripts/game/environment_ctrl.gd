@@ -368,6 +368,7 @@ func _apply_sky(q: Dictionary) -> void:
 		sky_mat.set_shader_parameter("tNoise3D", _noise3d)
 		# Ultra: more samples along the ray (finer billows, fewer gaps)
 		sky_mat.set_shader_parameter("STEPS", 56 if int(q.shadowMapSize) >= 8192 else 40)
+		sky_mat.set_shader_parameter("temporal", 1.0 if String(q.get("antialias", "")) == "taa" else 0.0)
 	sky_mat.set_shader_parameter("CLOUD_DETAIL", int(q.cloudDetail))
 
 ## The volumetric clouds' billows: inverted cellular noise (round lumps) in fractal octaves, tiling, 64 texels a side.

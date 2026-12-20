@@ -13,6 +13,8 @@ render_mode use_half_res_pass;
 uniform sampler3D tNoise3D : filter_linear_mipmap, repeat_enable;
 // samples along the view ray through the layer, and towards the sun from each
 uniform int STEPS = 28;
+// 1 where the picture is averaged over frames (TAA, FSR 2)
+uniform float temporal = 0.0;
 const int LIGHT_STEPS = 4;
 // the layer (m above the track) and how far a view ray is marched through it (m)
 const float BASE = 1500.0;
@@ -26,21 +28,24 @@ const float STEP_MIN = 60.0;
 const float STEP_MAX = 150.0;
 
 float cloud3d(vec3 p) {
-	float cov = cloudDensity(p.xz, uCover);
+	float h = clamp((p.y - BASE) / (TOP - BASE), 0.0, 1.0);
+	// the coverage is a flat map: read straight up, every cloud was a column with upright walls (2026-12-20). Each height
+	// reads it a little elsewhere, leaning with the wind and bulging with a broad noise
+	float broad = texture(tNoise3D, p / 5200.0).r - 0.5;
+	vec2 at = p.xz - vec2(300.0, 120.0) * h + vec2(broad, -broad * 0.7) * 520.0 * (0.4 + h);
+	float cov = cloudDensity(at, uCover);
 	if (cov <= 0.0) {
 		return 0.0;
 	}
-	float h = clamp((p.y - BASE) / (TOP - BASE), 0.0, 1.0);
-	// a flat base and a dome: the edges draw in with height, the thickest clouds reach highest (coverage the same at
-	// every height drew straight walls)
-	float top_h = 0.3 + 0.7 * cov;
-	float prof = smoothstep(0.0, 0.05, h) * (1.0 - smoothstep(0.0, top_h, h) * 0.9);
-	// billows: the 3D noise eats into the edges more than the core
-	// (finer up and down than across: no smooth walls; the noise's values sit close together, stretched to 0..1)
-	float n = texture(tNoise3D, p * vec3(1.0 / 2200.0, 1.0 / 900.0, 1.0 / 2200.0) + vec3(0.0, sky_time * 0.0004, 0.0)).r;
-	n = smoothstep(0.3, 0.6, n);
-	float d = cov * 1.5 - (1.0 - prof) * 0.95 - (1.0 - n) * 0.6;
-	return clamp(d * smoothstep(0.0, 0.05, h) * (1.0 - smoothstep(0.97, 1.0, h)), 0.0, 1.0);
+	// a flat base and a dome: the thickest clouds reach highest
+	float top_h = 0.22 + 0.78 * cov;
+	float prof = smoothstep(0.0, 0.07, h) * (1.0 - smoothstep(top_h * 0.45, top_h, h));
+	// billows eat into the edges, not the core (the noise's values sit close together, stretched to 0..1); as large up
+	// as across
+	vec3 drift = vec3(0.0, sky_time * 0.0004, 0.0);
+	float n = smoothstep(0.3, 0.62, texture(tNoise3D, p / 1700.0 + drift).r) * 0.7 + smoothstep(0.3, 0.62, texture(tNoise3D, p / 610.0 - drift).r) * 0.3;
+	float shape = min(1.0, cov * 1.7) * prof;
+	return clamp((shape - (1.0 - n) * 0.55) / 0.42, 0.0, 1.0);
 }
 
 void sky() {
@@ -53,7 +58,8 @@ void sky() {
 			float t1 = min(TOP / dir.y, t0 + MAX_PATH);
 			float step_len = clamp((t1 - t0) / float(STEPS), STEP_MIN, STEP_MAX);
 			// a different start per pixel (interleaved gradient noise): no bands between the samples
-			float jit = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
+			// another one each frame where TAA averages them (a still pattern stays on the clouds as fine stripes)
+			float jit = fract(52.9829189 * fract(dot(FRAGCOORD.xy + floor(TIME * 60.0) * 5.588238 * temporal, vec2(0.06711056, 0.00583715))));
 			vec2 wind = cloudWind();
 			vec3 off = vec3(wind.x, 0.0, wind.y);
 			float mu = dot(dir, uSun);

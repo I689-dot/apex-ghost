@@ -30,6 +30,16 @@ vec2 skyLutUv(vec3 dir, vec3 sunDir) {
 	return vec2(az / SKY_PI, sqrt(el / (0.5 * SKY_PI)));
 }
 
+// the noise without its texels' corners (the streaks are magnified so far that plain filtering drew them as stairs)
+vec4 smoothNoise(vec2 uv) {
+	vec2 size = vec2(textureSize(tNoise, 0));
+	vec2 p = uv * size + 0.5;
+	vec2 i = floor(p);
+	vec2 f = p - i;
+	f = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+	return textureLod(tNoise, (i + f - 0.5) / size, 0.0);
+}
+
 vec3 skyAt(vec3 d) {
 	return texture(tLut, skyLutUv(d, uSun)).rgb;
 }
@@ -77,7 +87,7 @@ vec3 cubemapClouds(vec3 col, vec3 dir) {
 vec3 addCirrus(vec3 col, vec3 dir, vec3 sky_c, float mu, float cloudA) {
 	float t2 = 9000.0 / max(dir.y, 0.03);
 	vec2 q = dir.xz * t2 + cloudWind() * 2.6;
-	float s = texture(tNoise, vec2(q.x / 52000.0, q.y / 11000.0)).r * 0.7 + texture(tNoise, q / 6000.0).b * 0.3;
+	float s = smoothNoise(vec2(q.x / 52000.0, q.y / 11000.0)).r * 0.7 + smoothNoise(q / 9000.0).b * 0.3;
 	float ca = smoothstep(0.52, 0.85, s) * uCirrus * (1.0 - cloudA) * smoothstep(0.0, 0.12, dir.y) * 0.55;
 	return mix(col, sky_c * 0.55 + uCloudSun * (0.45 + hg(mu, 0.6) * 2.0), ca);
 }
