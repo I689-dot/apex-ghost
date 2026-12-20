@@ -105,6 +105,12 @@ func step_bots(race_t: float) -> void:
 		var c := b.ai.update(dt, started, b.vehicle.weather_grip * b.vehicle.tyre_grip_avg(), cp, cap)
 		b.vehicle.controls = c
 
+## Going round a car that stands on the line: it counts as standing under STANDS_MS, after BLOCKED_S behind it, at
+## ROUND_MS (m/s).
+const STANDS_MS := 1.0
+const BLOCKED_S := 1.0
+const ROUND_MS := 4.0
+
 ## Traffic for a bot: a slower car ahead in its lane makes it pull out and pass, keeping to that side until the car
 ## is behind it; it only lifts when it is about to run into one before it has moved over. Returns the speed cap.
 ## (A plain loop: this was a lambda assigning to the function's locals, which GDScript captures by value, so no bot
@@ -120,6 +126,7 @@ func follow_cap(r: Remote, dt: float) -> float:
 	var cap := INF
 	var block_along := INF
 	var block_lat := 0.0
+	var block_speed := 0.0
 	var beside := false
 	var lane_w := 1.6 if b.ai.pass_target != 0.0 else 2.2
 	var n := remotes.size() + (0 if spectator else 1)
@@ -164,6 +171,17 @@ func follow_cap(r: Remote, dt: float) -> float:
 		if along < block_along:
 			block_along = along
 			block_lat = lat
+			block_speed = speed
+	# a car standing on the line: the cap above is nothing 10 m behind it, so a bot stopped there, could not steer round
+	# it without moving, gave up after 4 s, was put back and came again, for the rest of the race. After a moment it
+	# pulls out at a walking pace, also before a corner or under a yellow flag
+	if block_speed < STANDS_MS and block_along < INF and my_speed < ROUND_MS * 2.0 and not b.ai.in_pit_lane:
+		b.blocked += dt
+	else:
+		b.blocked = 0.0
+	var go_round := b.blocked > BLOCKED_S
+	if go_round and b.ai.pass_target != 0.0 and block_along > 6.0:
+		cap = maxf(cap, ROUND_MS)
 	# the safety car: queue behind it, seen from far enough to stop behind it
 	if sc != null and sc.visible:
 		var trp: RaceTracker.PlayerRaceState = local_tracker.players.get(r.id) if local_tracker != null else null
@@ -173,10 +191,13 @@ func follow_cap(r: Remote, dt: float) -> float:
 	# no overtaking under a caution (FCY, safety car, a yellow flag here): follow instead
 	var prog: float = local_tracker.players[r.id].progress_s if local_tracker != null and local_tracker.players.has(r.id) else -1e9
 	var caution: bool = rc.course != "green" or in_yellow(prog)
-	var found := not caution and block_along < INF
-	if found and (b.ai.pass_target != 0.0 or b.ai.can_pass()):
+	var found := (not caution or go_round) and block_along < INF
+	if found and (b.ai.pass_target != 0.0 or go_round or b.ai.can_pass()):
 		# pass on the side away from it (it is left of us -> go right), else keep the side already chosen
-		if b.ai.pass_target == 0.0:
+		if go_round:
+			# the side with road on it: past the nearer edge there was none, and it crept up behind the car and stayed
+			b.ai.pass_target = b.ai.roomy_side() * PASS_OFFSET
+		elif b.ai.pass_target == 0.0:
 			b.ai.pass_target = -PASS_OFFSET if block_lat > 0.3 else (PASS_OFFSET if block_lat < -0.3 else b.ai.roomy_side() * PASS_OFFSET)
 		b.pass_hold = 1.0
 	elif beside and b.ai.pass_target != 0.0:

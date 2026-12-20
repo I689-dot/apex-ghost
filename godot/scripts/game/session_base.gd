@@ -81,6 +81,8 @@ class LocalBot:
 	var hint := -1
 	## Seconds left before a pass manoeuvre is given up (traffic cleared).
 	var pass_hold := 0.0
+	## How long it has stood behind a car that stands on its line (s).
+	var blocked := 0.0
 	## Whether the driver has decided since its start (the first decision after the green light is not held back).
 	var decided := false
 	var pit: PitLaneMonitor = null

@@ -69,6 +69,21 @@ func _run() -> void:
 		await get_tree().create_timer(after).timeout
 		b.place(cl[i * 3], cl[i * 3 + 1] + 0.3, cl[i * 3 + 2], yaw)
 		await _drive_off(a, b, "put back %.1f s after the other" % after)
+	# a bot stopped 10 m behind a car that stands on its line, with a corner coming (where it does not overtake): it goes
+	# round. (Stopped where it drives, the car put down in front of it: moved itself, a bot loses its place on the lap)
+	var ai: AiDriver = bots[0].bot.ai
+	check(await _until(func() -> bool: return a.telemetry.speed > 20.0 and not ai.can_pass() and not ai.in_pit_lane, 60.0), "a bot comes to a corner")
+	var line := AiDriver.racing_line_for(session.track_data)
+	var h := AiDriver.index_at(session.track_data, ai._last_s)
+	a.place(line.x[h], cl[h * 3 + 1] + 0.3, line.z[h], atan2(line.x[h + 2] - line.x[h], line.z[h + 2] - line.z[h]))
+	var j := AiDriver.index_at(session.track_data, ai._last_s + 10.0)
+	session.vehicle.place(line.x[j], cl[j * 3 + 1] + 0.3, line.z[j], atan2(line.x[j + 2] - line.x[j], line.z[j + 2] - line.z[j]))
+	var parked: Vector3 = session.vehicle.global_position
+	var t1 := Time.get_ticks_msec()
+	var to_it := (parked - a.global_position).normalized()
+	var past := await _until(func() -> bool: return (a.global_position - parked).dot(to_it) > 8.0, 12.0)
+	check(past, "a car standing on the line: the bot behind it goes round (%.1f s)" % ((Time.get_ticks_msec() - t1) / 1000.0))
+	check(session.vehicle.global_position.distance_to(parked) < 0.5, "without pushing it away (%.2f m)" % session.vehicle.global_position.distance_to(parked))
 	print("%d failures" % failures)
 	get_tree().quit(1 if failures > 0 else 0)
 
