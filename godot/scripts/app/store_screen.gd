@@ -159,12 +159,16 @@ static func balance_chip(on: Callable) -> Control:
 		b.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return b
 
+## What is real in the store and what is not yet.
+static func preview_text() -> String:
+	return I18n.t("Buying coins is a preview: payments are not switched on, nothing is charged and no card details go anywhere. Coins from online races, codes and invites are real.") if signed_in() else I18n.t("This is how the store will look. Payments are not switched on: nothing is charged, nothing is saved, and no card details go anywhere.")
+
 static func _preview_banner() -> Control:
 	var p := PanelContainer.new()
 	p.add_theme_stylebox_override("panel", UIKit.box(Color(GOLD, 0.12), Color(GOLD, 0.5), 1, 4, Vector2(14, 8)))
 	var row := UIW.hbox(10)
 	row.add_child(UIW.tag(I18n.t("Preview"), GOLD_DARK))
-	var l := UIKit.label(I18n.t("Buying coins is a preview: payments are not switched on, nothing is charged and no card details go anywhere. Coins from online races, codes and invites are real.") if signed_in() else I18n.t("This is how the store will look. Payments are not switched on: nothing is charged, nothing is saved, and no card details go anywhere."), 15, UIKit.SOFT)
+	var l := UIKit.label(preview_text(), 15, UIKit.SOFT)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(l)
@@ -253,11 +257,14 @@ static func _pack_card(app: App, pack: Dictionary, tier: int, rerender: Callable
 	], pack.price, rerender))
 	return b
 
-## The checkout: what is bought, the payment method and its fields, the pay button (off in the preview).
-## The checkout preview for something bought with money (the phone store, MobileStore): no payment is taken.
-static func checkout(app: App, title: String, lines: Array, price: float) -> void:
-	_checkout(app, title, lines, price, Callable())
+const FINE_PRINT := "Coins are a virtual currency for paint and parts in GridCorsa. They have no cash value and cannot be exchanged, transferred or refunded, except where the law requires. By paying you ask for the coins at once and accept that the 14-day withdrawal right then ends (EU). Payments by Stripe on the PC and by Google Play in the Android app: GridCorsa never sees your card."
 
+## The checkout preview for something bought with money in the phone's menus (its own look, MobileStore): no payment is
+## taken. lines: [what, (how much)].
+static func checkout(app: App, title: String, lines: Array, price: float) -> void:
+	MobileStore.checkout(app, title, lines, price)
+
+## The checkout: what is bought, the payment method and its fields, the pay button (off in the preview).
 static func _checkout(app: App, title: String, lines: Array, price: float, _rerender: Callable) -> void:
 	var m := UIW.modal(app.overlay_layer, 620)
 	var body: VBoxContainer = m.body
@@ -315,7 +322,7 @@ static func _checkout(app: App, title: String, lines: Array, price: float, _rere
 	pay.custom_minimum_size = Vector2(0, 54)
 	pay.tooltip_text = I18n.t("Payments are not switched on in this preview")
 	body.add_child(pay)
-	var fine := UIW.muted(I18n.t("Coins are a virtual currency for paint and parts in GridCorsa. They have no cash value and cannot be exchanged, transferred or refunded, except where the law requires. By paying you ask for the coins at once and accept that the 14-day withdrawal right then ends (EU). Payments by Stripe on the PC and by Google Play in the Android app: GridCorsa never sees your card."), 12)
+	var fine := UIW.muted(I18n.t(FINE_PRINT), 12)
 	fine.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body.add_child(fine)
 
@@ -374,11 +381,26 @@ static func _item_card(app: App, it: Dictionary, car: Dictionary, rerender: Call
 		b.pressed.connect(func() -> void: _spend(app, it, rerender))
 	return b
 
-## Spending coins: the item, the balance before and after (the preview's own balance: nothing is saved).
-## Unlocking an item with coins (the phone store's Cosmetics): the same preview as the Paint & items tab.
-static func spend_item(app: App, it: Dictionary, rerender: Callable) -> void:
-	_spend(app, it, rerender)
+## Unlocked in this preview.
+static func owns_item(it: Dictionary) -> bool:
+	return _owned.has(it.name)
 
+## Takes an item's coins from the preview's balance (nothing is saved); false when they are short.
+static func unlock_item(it: Dictionary) -> bool:
+	if preview_coins < int(it.price):
+		return false
+	preview_coins -= int(it.price)
+	_owned[it.name] = true
+	return true
+
+## Unlocking an item with coins in the phone's menus (its own look, MobileStore): the same preview as the Paint & items
+## tab.
+static func spend_item(app: App, it: Dictionary, rerender: Callable) -> void:
+	if not signed_in() and Progression.dev_infinite():
+		preview_coins = maxi(preview_coins, DEV_COINS)
+	MobileStore.unlock(app, it, rerender)
+
+## Spending coins: the item, the balance before and after (the preview's own balance: nothing is saved).
 static func _spend(app: App, it: Dictionary, rerender: Callable) -> void:
 	var m := UIW.modal(app.overlay_layer, 480)
 	var body: VBoxContainer = m.body
@@ -411,8 +433,7 @@ static func _spend(app: App, it: Dictionary, rerender: Callable) -> void:
 	row.add_child(UIKit.button(I18n.t("Cancel"), close))
 	if after >= 0:
 		row.add_child(UIKit.button(I18n.t("Unlock for {n} coins", {"n": fmt(it.price)}), UIW.spend(func() -> void:
-			preview_coins = after
-			_owned[it.name] = true
+			unlock_item(it)
 			close.call()
 			rerender.call()), true))
 	else:
@@ -470,6 +491,25 @@ static func _offers(app: App, rerender: Callable) -> Control:
 
 # ---------------------------------------------------------------- redeem ---
 
+## A promotional code: the server's answer when signed in, else this preview's: {ok, text} (text "": no code typed).
+static func redeem(typed: String) -> Dictionary:
+	var code := typed.strip_edges().replace(" ", "").to_upper()
+	if code == "":
+		return {"ok": false, "text": ""}
+	if signed_in():
+		var r: Dictionary = await Account.redeem(code)
+		if not r.ok:
+			return {"ok": false, "text": ErrorText.plain(I18n.t(str(r.error)))}
+		_live.coins = r.data.coins
+		return {"ok": true, "text": I18n.t("Redeemed: {what}.", {"what": I18n.t(str(r.data.what))})}
+	if _redeemed.has(code):
+		return {"ok": false, "text": I18n.t("You have used this code already.")}
+	if not CODES.has(code):
+		return {"ok": false, "text": I18n.t("That code is not valid or has expired.")}
+	_redeemed[code] = true
+	preview_coins += int(CODES[code].coins)
+	return {"ok": true, "text": I18n.t("Redeemed: {what}. (Preview: only this session's balance.)", {"what": I18n.t(CODES[code].what)})}
+
 static func redeem_panel(rerender: Callable) -> Control:
 	var col := UIW.vbox(12)
 	col.custom_minimum_size = Vector2(minf(640.0, 600.0), 0)
@@ -487,34 +527,15 @@ static func redeem_panel(rerender: Callable) -> Control:
 	var msg := UIKit.label("", 17, UIKit.TEXT)
 	msg.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var go := func() -> void:
-		var code := le.text.strip_edges().replace(" ", "").to_upper()
-		if code == "":
+		var r: Dictionary = await redeem(le.text)
+		if not is_instance_valid(msg) or r.text == "":
 			return
-		if signed_in():
-			var r: Dictionary = await Account.redeem(code)
-			if not is_instance_valid(msg):
-				return
-			if r.ok:
-				_live.coins = r.data.coins
-				msg.text = I18n.t("Redeemed: {what}.", {"what": I18n.t(str(r.data.what))})
-				msg.add_theme_color_override("font_color", UIKit.GOOD)
-				refresh(rerender, true)
-			else:
-				msg.text = ErrorText.plain(I18n.t(str(r.error)))
-				msg.add_theme_color_override("font_color", UIKit.BAD)
-			return
-		if _redeemed.has(code):
-			msg.text = I18n.t("You have used this code already.")
-			msg.add_theme_color_override("font_color", UIKit.BAD)
-		elif CODES.has(code):
-			_redeemed[code] = true
-			preview_coins += int(CODES[code].coins)
-			msg.text = I18n.t("Redeemed: {what}. (Preview: only this session's balance.)", {"what": I18n.t(CODES[code].what)})
-			msg.add_theme_color_override("font_color", UIKit.GOOD)
+		msg.text = r.text
+		msg.add_theme_color_override("font_color", UIKit.GOOD if r.ok else UIKit.BAD)
+		if r.ok and signed_in():
+			refresh(rerender, true)
+		elif r.ok:
 			rerender.call_deferred()
-		else:
-			msg.text = I18n.t("That code is not valid or has expired.")
-			msg.add_theme_color_override("font_color", UIKit.BAD)
 	le.text_submitted.connect(func(_t: String) -> void: go.call())
 	row.add_child(UIKit.button(I18n.t("Redeem"), go, true))
 	col.add_child(row)
@@ -536,15 +557,32 @@ static func invite_code() -> String:
 		h /= alphabet.length()
 	return "CG-" + s
 
+## My invite: {code, link, joined, racing}: the server's once fetched (refresh), else the device's own code.
+static func my_invite() -> Dictionary:
+	var live := signed_in() and _live_invite.has("code")
+	var code: String = str(_live_invite.code) if live else invite_code()
+	return {"code": code, "link": "https://gridcorsa.com/invite/" + code, "joined": int(_live_invite.get("invited", 0)) if live else 0,
+		"racing": int(_live_invite.get("racing", 0)) if live else 0}
+
+## What inviting gives: [what happens, what is given].
+static func invite_rewards() -> Array:
+	return [
+		[I18n.t("Your friend signs up with your code"), I18n.t("they get {n}", {"n": "300"})],
+		[I18n.t("They finish 3 races"), I18n.t("you get {n}", {"n": "500"})],
+		[I18n.t("3 friends racing"), I18n.t("Founder paint")],
+		[I18n.t("5 friends racing"), I18n.t("+{n} coins", {"n": "2,000"})],
+		[I18n.t("10 friends racing"), I18n.t("Recruiter title")],
+	]
+
 static func invite_panel() -> Control:
 	var row := HFlowContainer.new()
 	row.add_theme_constant_override("h_separation", 14)
 	row.add_theme_constant_override("v_separation", 14)
-	var live := signed_in() and _live_invite.has("code")
-	var code: String = str(_live_invite.code) if live else invite_code()
-	var link := "https://gridcorsa.com/invite/" + code
-	var racing: int = int(_live_invite.get("racing", 0)) if live else 0
-	var joined: int = int(_live_invite.get("invited", 0)) if live else 0
+	var inv := my_invite()
+	var code: String = inv.code
+	var link: String = inv.link
+	var racing: int = inv.racing
+	var joined: int = inv.joined
 	var a := UIW.vbox(10)
 	a.add_child(UIKit.label(I18n.t("Invite friends").to_upper(), 36, UIKit.TEXT, true, 700))
 	a.add_child(UIW.muted(I18n.t("They get coins to start with, you get coins when they race.")))
@@ -565,13 +603,7 @@ static func invite_panel() -> Control:
 	row.add_child(at)
 	var b := UIW.vbox(8)
 	b.add_child(UIKit.label(I18n.t("Rewards").to_upper(), 24, UIKit.TEXT, true, 700))
-	for r: Array in [
-		[I18n.t("Your friend signs up with your code"), I18n.t("they get {n}", {"n": "300"})],
-		[I18n.t("They finish 3 races"), I18n.t("you get {n}", {"n": "500"})],
-		[I18n.t("3 friends racing"), I18n.t("Founder paint")],
-		[I18n.t("5 friends racing"), I18n.t("+{n} coins", {"n": "2,000"})],
-		[I18n.t("10 friends racing"), I18n.t("Recruiter title")],
-	]:
+	for r: Array in invite_rewards():
 		var rr := UIW.hbox(8)
 		var l := UIKit.label(r[0], 16, UIKit.TEXT)
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
