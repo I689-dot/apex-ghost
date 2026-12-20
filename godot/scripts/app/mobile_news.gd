@@ -18,21 +18,16 @@ static func unseen() -> bool:
 static func show(app: App, on_close: Callable) -> void:
 	Settings.data.newsSeen = str(NEWS[0][0])
 	Settings.save()
-	var m := UIW.modal(app.overlay_layer, 880, true)
-	var b: VBoxContainer = m.body
-	UIW.modal_head(b, I18n.t("What's new"), func() -> void: m.root.queue_free(); on_close.call())
+	var m := MobileKit.modal(app, I18n.t("What's new"), on_close, 62.0, "news")
+	var cards: Array = []
 	for n: Array in NEWS:
-		var p := PanelContainer.new()
-		p.add_theme_stylebox_override("panel", UIKit.box(MobileUI.GLASS, Color(1, 1, 1, 0.12), 1, 6, Vector2(14, 10)))
-		var col := UIW.vbox(4)
-		var head := UIW.hbox(10)
-		var t := UIKit.label(I18n.t(n[1]).to_upper(), 20, UIKit.TEXT, true, 800)
-		t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		head.add_child(t)
-		head.add_child(MobileUI.badge(str(n[0]), Color(0, 0, 0, 0.6)))
-		col.add_child(head)
-		var l := UIKit.label(I18n.t(n[2]), 16, UIKit.SOFT)
-		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		col.add_child(l)
-		p.add_child(col)
-		b.add_child(p)
+		var head := MobileKit.row([MobileKit.trim(MobileKit.title(I18n.t(n[1]), 1.8)), MobileKit.tag(_date(n[0]), Color(1, 1, 1, 0.12))], 1.0)
+		cards.append(MobileKit.panel(MobileKit.col([head, MobileKit.wrap(MobileKit.text(I18n.t(n[2]), 1.4, MobileKit.SOFT))], 0.4), Vector2(1.4, 1.0), Color(1, 1, 1, 0.07), 0.9))
+	var list := MobileKit.list(cards, 0.7)
+	list.custom_minimum_size.y = MobileKit.r(MobileKit.screen.y - 14.0)
+	(m.body as Control).add_child(list)
+
+## "2026-11-24" as "24 Nov 2026".
+static func _date(d: String) -> String:
+	var p := d.split("-")
+	return "%d %s %s" % [int(p[2]), I18n.t(["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][int(p[1]) - 1]), p[0]]
