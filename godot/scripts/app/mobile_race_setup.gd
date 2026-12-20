@@ -202,6 +202,8 @@ static func _info(app: App, track: String, laps: int) -> Control:
 
 ## Your car (a tap changes it) and the tyres it starts on.
 static func _mine(app: App, car: Dictionary) -> Control:
+	# (a squarer screen: the two end before the choices' panel)
+	var wide := MobileKit.screen.x > 80.0
 	var id := str(car.get("id", ""))
 	var name := MobileKit.trim(MobileKit.text(str(car.get("name", I18n.t("Pick a car"))).trim_prefix(str(car.get("manufacturer", ""))).strip_edges(), 1.4, Color.WHITE, 800))
 	var words := MobileKit.col([name], 0.1)
@@ -209,7 +211,7 @@ static func _mine(app: App, car: Dictionary) -> Control:
 	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	if id != "":
 		words.add_child(MobileKit.text(I18n.t("{n} PR", {"n": MobileKit.rating(id)}) + " · " + I18n.t(Garage.RARITY_NAME[Garage.rarity(id)]), 1.2, MobileKit.SOFT))
-	var b := MobileKit.Tap.new(MobileKit.box(MobileKit.PANEL, 0.9, Vector2(1.1, 0.0)), MobileKit.row([MobileKit.icon("car-profile", 2.2), words, MobileKit.icon("caret-right", 1.4, MobileKit.SOFT)], 0.8), MobileKit.v(17.0 if MobileKit.screen.x > 80.0 else 15.6, 5.6))
+	var b := MobileKit.Tap.new(MobileKit.box(MobileKit.PANEL, 0.9, Vector2(1.1, 0.0)), MobileKit.row([MobileKit.icon("car-profile", 2.2), words, MobileKit.icon("caret-right", 1.4, MobileKit.SOFT)], 0.8), MobileKit.v(17.0 if wide else 14.2, 5.6))
 	b.tooltip_text = I18n.t("Change the car")
 	b.pressed.connect(func() -> void: _car_picker(app))
 	var on := str(Settings.data.carSetup.tyre)
@@ -218,7 +220,7 @@ static func _mine(app: App, car: Dictionary) -> Control:
 		Settings.data.carSetup.tyre = k
 		Settings.save()
 		app.send({"t": "setTyre", "tyre": k})
-		app.render_lobby(), 1.25)
+		app.render_lobby(), 1.25 if wide else 1.15)
 	var tyres := MobileKit.col([MobileKit.text(I18n.t("Tyres"), 1.2, Color.WHITE, 700), tabs], 0.1)
 	b.size_flags_vertical = Control.SIZE_SHRINK_END
 	return MobileKit.row([b, tyres], 0.8)
@@ -252,6 +254,10 @@ static func _choices(app: App, room: Dictionary) -> Control:
 	grid.add_child(_step(I18n.t("Qualifying"), I18n.t("{m} min", {"m": quali}), qi > 0, qi < QUALI_MIN.size() - 1, func(d: int) -> void: app.send({"t": "setSession", "minutes": QUALI_MIN[qi + d]})))
 	return MobileKit.panel(grid, Vector2(1.3, 0.9))
 
+## How wide a choice is, half the panel: less on a squarer screen, where your car and its tyres end beside it.
+static func _half() -> float:
+	return 14.45 if MobileKit.screen.x > 80.0 else 13.3
+
 static func _head(label: String, value: String) -> Control:
 	return MobileKit.row([MobileKit.text(label, 1.25, MobileKit.SOFT, 700), MobileKit.gap(), MobileKit.text(value, 1.25, Color.WHITE, 800)], 0.4)
 
@@ -265,7 +271,7 @@ static func _icons(label: String, items: Array, on: String, pick: Callable) -> C
 			name = I18n.t(it[0])
 		var i := MobileKit.icon(it[2], 1.9, MobileKit.INK if lit else Color.WHITE)
 		i.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		var b := MobileKit.Tap.new(MobileKit.box(Color.WHITE if lit else Color(1, 1, 1, 0.1), 0.6), i, MobileKit.v(3.35, 4.0))
+		var b := MobileKit.Tap.new(MobileKit.box(Color.WHITE if lit else Color(1, 1, 1, 0.1), 0.6), i, MobileKit.v((_half() - 1.05) / 4.0, 4.0))
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.tooltip_text = I18n.t(it[0])
 		var key: String = it[1]
@@ -294,7 +300,7 @@ static func _step(label: String, value: String, less: bool, more: bool, move: Ca
 	row.add_child(arrow.call("caret-right", 1, more))
 	var box := MobileKit.panel(row, Vector2.ZERO, Color(1, 1, 1, 0.1), 0.6)
 	var c := MobileKit.col([MobileKit.text(label, 1.25, MobileKit.SOFT, 700), box], 0.3)
-	c.custom_minimum_size.x = MobileKit.r(14.45)
+	c.custom_minimum_size.x = MobileKit.r(_half())
 	return c
 
 ## A race whose rules are set: the cup's, the week's event's, the championship's or the time trial's.
