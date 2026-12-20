@@ -88,8 +88,8 @@ static func show(app: App, m: Dictionary, me: String, boss: String, next: Callab
 	var where := MobileModes.short_name(app, track) if track != "" else ""
 	if not race:
 		where += " · " + (I18n.t("Practice") if m.kind == "practice" else I18n.t("Qualifying"))
-	elif ev.has("cup") and not ev.get("weekly", false):
-		where += " · " + I18n.t(Progression.cup(str(ev.cup))[2])
+	elif ev.has("cup"):
+		where += " · " + (I18n.t("Featured event") if ev.get("weekly", false) else I18n.t(Progression.cup(str(ev.cup))[2]))
 	left.add_child(MobileKit.text(where, 1.4, ink, 800))
 	left.add_child(MobileKit.title(words[1], 3.6, ink))
 	if not boss_row.is_empty():

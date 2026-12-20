@@ -150,15 +150,19 @@ class Page:
 			create_tween().tween_property(_edge(_cards[_lit]), "modulate:a", 0.0, 0.15)
 		if _cards.has(track):
 			create_tween().tween_property(_edge(_cards[track]), "modulate:a", 1.0, 0.15)
-			if _lit == "":
-				_show_card(_cards[track])
+			_show_card(_cards[track])
 		_lit = track
 
-	## The chosen circuit in the middle of the strip, once it is laid out (the strip is in the tree already: not centre_on).
+	## The chosen circuit glides to the middle of the strip when an edge cuts it, once the strip is laid out. (The room
+	## starts on the default circuit and gets the one asked for a message later: the strip stayed on the first.)
 	func _show_card(card: Control) -> void:
 		await get_tree().process_frame
-		if is_instance_valid(card) and is_instance_valid(_strip):
-			_strip.scroll_horizontal = roundi(card.position.x + card.size.x * 0.5 - _strip.size.x * 0.5)
+		if not is_instance_valid(card) or not is_instance_valid(_strip):
+			return
+		var left := card.position.x - _strip.scroll_horizontal
+		if left < 0.0 or left + card.size.x > _strip.size.x:
+			MobileKit.wake()
+			create_tween().tween_property(_strip, "scroll_horizontal", roundi(card.position.x + card.size.x * 0.5 - _strip.size.x * 0.5), 0.25).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
 # ----------------------------------------------------------------- parts ---
 

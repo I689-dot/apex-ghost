@@ -150,6 +150,10 @@ func _run() -> void:
 	await _wait(0.2)
 	_ok(_bots() == 10, "one rival more (%d)" % _bots())
 	_ok(_page() == page, "and the page was never built again")
+	await _wait(0.4)
+	var strip: ScrollContainer = page._strip
+	var card: Control = page._cards["monza"]
+	_ok(card.global_position.x >= strip.global_position.x and card.global_position.x + card.size.x <= strip.global_position.x + strip.size.x + 1.0, "the circuit chosen is whole in its strip")
 	app.send({"t": "ready", "ready": true})
 	app.leave()
 	_ok(app.screen == "menu" and app.conn == null, "left")
