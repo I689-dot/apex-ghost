@@ -2210,3 +2210,25 @@ Found while the new physics was checked in full races; both were there before it
   no second purchase within half a second of the first.
 - **Made while the race loads** (`tests/hitch_probe.gd`): the grid's engine recordings (5-7 ms a car), every car's spray when
   rain is coming (18 ms), the TV towers (53), the best lap's ghost (80), the safety car's lamps (17-20).
+
+## Godot: the phone's new menus, after the user's approved prototype (2026-12-20)
+
+The user called the phone's menus awful, approved a web prototype of new ones ("it is amazing") and asked for them in the
+game, with an answer to every press ("you dont get any feedback that you just clicked"). The brief, with the screens and
+the checks: `docs/prompts/new-mobile-menu.md`. The PC's menus are unchanged.
+
+- **One studio behind every screen** (`MobileStage`): the car is loaded once and stays from page to page; the camera
+  moves between views. Before, each page made its own preview and loaded the car again. The wall takes the paint's colour,
+  so the menu is the player's own car. It is closed while a race loads or runs.
+- **The floor's reflection is a second, upside-down car**, not a reflection probe or a second viewport: the phone's
+  renderer (Compatibility) has no screen-space reflections. It doubles the car's triangles. Its frame rate on the Pixel
+  is still to be measured; if it is short, the mirrored car takes the far model first.
+- **A press answers in the same frame** (`MobileKit.Tap`, `MobileKit.feel` for every other button): it squashes, flashes
+  and ticks (haptics), then the page changes with the old one fading under the new. `offset_transform_*` moves a
+  control without its container laying everything out again. The page that leaves takes no more presses.
+- **30 fps at rest, 60 while touched or moving**: the user's 30 for the battery (2026-12-02) stays for a menu that stands
+  still; at 30 the new animations read as steps.
+- **Sizes in rem**, 1/39 of the height: one layout for 1616x720, 1280x720 and 1024x768.
+- **Each car keeps its own paint** (changes behaviour): `Garage.livery_of`, `Garage.drive`. Before, one paint went from car
+  to car, and the menu's colour with it. An old save's paint belongs to the car that was being driven.
+- **RACE on the home starts the next career race** (changes behaviour): it opened the mode list before.
