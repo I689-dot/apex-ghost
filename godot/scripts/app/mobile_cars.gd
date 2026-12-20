@@ -205,8 +205,8 @@ class Lot:
 		buy.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		UIW.default_focus(buy)
 		var on_trial := Garage.trial() == id
-		var test := MobileKit.btn(I18n.t("Race it") if on_trial else I18n.t("Try"), "go" if on_trial else "white", _try.bind(car), {"icon": "flag-checkered" if on_trial else "video", "size": 1.5, "h": 4.0,
-			"tip": I18n.t("On trial: race it now") if on_trial else I18n.t("Try it · one race")})
+		var test := MobileKit.btn(I18n.t("Race it") if on_trial else I18n.t("Try"), "go" if on_trial else "white", _try.bind(car),
+			{"size": 1.5, "h": 4.0, "tip": I18n.t("On trial: race it now")} if on_trial else {"icon": "video", "size": 1.5, "h": 4.0, "tip": I18n.t("Try it · one race")})
 		return MobileKit.col([head, MobileKit.bar(have / float(need), MobileKit.BLUEPRINT, 0.6), goal, MobileKit.row([buy, test], 0.7)], 0.45)
 
 	func _buy(price: int) -> void:

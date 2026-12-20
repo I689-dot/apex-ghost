@@ -60,6 +60,22 @@ func _screens() -> Array:
 		["garage_search", func() -> void:
 			MobileCars.show(app)
 			((app.ui.get_child(-1)) as MobileCars.Lot)._filter(MobileCars.SEARCH), 1.5],
+		["garage_none", func() -> void:
+			MobileCars.show(app)
+			var lot := app.ui.get_child(-1) as MobileCars.Lot
+			lot._filter(MobileCars.SEARCH)
+			lot.query = "zzz"
+			lot._cars(), 1.5],
+		["garage_trial", func() -> void:
+			Garage.try_car("2020_audi_r8_lms_evo")
+			MobileCars.show(app, "2020_audi_r8_lms_evo"), 3.0],
+		["up_trial", func() -> void: MobileCars.upgrades(app, "2020_audi_r8_lms_evo", func() -> void: pass), 2.0],
+		["paint_boss", func() -> void:
+			Garage.end_trial()
+			Progression.data().bosses = {}
+			MobilePaint.show(app)
+			_tab("design")
+			_booth()._pick("design", "chevron"), 3.0],
 		["garage_short", func() -> void: MobileCars._short(app, 135000), 1.0],
 		["up_engine", func() -> void: MobileCars.upgrades(app, VANGUARD, func() -> void: pass), 2.5],
 		["up_turbo", func() -> void: _part("turbo"), 1.8],
