@@ -252,20 +252,40 @@ static func trophies(n: int, of: int = 3, size: int = 18) -> HBoxContainer:
 		row.add_child(Icon.make("trophy", size, GOLD if i < n else Color(1, 1, 1, 0.22)))
 	return row
 
-## A reward toast in the middle of the screen (a claim): the lines, then it fades.
-static func reward_popup(app: App, title: String, lines: Array) -> void:
-	var m := UIW.modal(app.overlay_layer, 440)
+## What was just won, in a window: a tile each, one after the other. lines: the words, or [icon or picture
+## (MobileKit.icon), words]; `picture` over them (a chest: it shakes, then the tiles come out of it); `then` once closed.
+static func reward_popup(app: App, title: String, lines: Array, picture: String = "", then: Callable = Callable()) -> void:
+	var m := MobileKit.modal(app, title, then, 24.0 + 11.0 * mini(3, lines.size()) if lines.size() > 1 else 34.0, "reward")
 	var b: VBoxContainer = m.body
-	UIW.modal_head(b, title, func() -> void: m.root.queue_free())
-	for l: String in lines:
-		var row := UIW.hbox(10)
-		row.add_child(Icon.make("gift", 22, GOLD))
-		row.add_child(UIKit.label(l, 20, UIKit.TEXT, true, 600))
-		b.add_child(row)
-	var ok := UIKit.button(I18n.t("Collect"), func() -> void: m.root.queue_free(), true)
-	ok.size_flags_horizontal = Control.SIZE_SHRINK_END
-	b.add_child(ok)
-	ok.grab_focus.call_deferred()
+	var wait := 0.1
+	if picture != "":
+		var pic := MobileKit.icon(picture, 9.0)
+		pic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		b.add_child(pic)
+		wait = 0.55
+		pic.offset_transform_enabled = true
+		pic.offset_transform_pivot_ratio = Vector2(0.5, 0.8)
+		MobileKit.wake(2000)
+		var t := pic.create_tween()
+		for i in 6:
+			t.tween_property(pic, "offset_transform_rotation", 0.09 * (1 if i % 2 == 0 else -1), 0.06)
+		t.tween_property(pic, "offset_transform_rotation", 0.0, 0.05)
+		t.tween_property(pic, "offset_transform_scale", Vector2(1.18, 1.18), 0.1).set_ease(Tween.EASE_OUT)
+		t.tween_property(pic, "offset_transform_scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	var row := MobileKit.hbox(0.8)
+	for i in lines.size():
+		var kind := str(lines[i][0]) if lines[i] is Array else "gift"
+		var words := str(lines[i][1]) if lines[i] is Array else str(lines[i])
+		var ic := MobileKit.icon(kind, 4.4, MobileKit.GO)
+		ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		var l := MobileKit.wrap(MobileKit.text(words, 1.5, Color.WHITE, 700))
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var tile := MobileKit.panel(MobileKit.col([ic, l], 0.6), Vector2(1.0, 1.2), Color(1, 1, 1, 0.08), 1.0)
+		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(MobileKit.enter(tile, "in", wait + i * 0.1))
+	b.add_child(row)
+	b.add_child(UIW.default_focus(MobileKit.btn(I18n.t("Collect"), "go", m.close)))
+	UIW.focus_first.call_deferred(b)
 
 ## The phone's icons (the user, 2026-11-24: "avoid CSS-created things": they were circles and lines drawn in code):
 ## the symbols are Phosphor's (MIT; assets_static/ui/icons, white, tinted with the icon's colour), the rewards are

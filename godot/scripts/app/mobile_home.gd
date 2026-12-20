@@ -138,15 +138,17 @@ static func _small(icon: String, title: String, sub: String, hot: bool, cb: Call
 	return b
 
 static func _open_chest(app: App, rerender: Callable) -> void:
+	var before := Progression.credits()
 	var r := Progression.open_chest()
 	if r.is_empty():
 		app.toast(I18n.t("Win races to fill the daily chests."))
 		return
-	var lines: Array = [I18n.t("{n} credits", {"n": StoreScreen.fmt(r[0])}), I18n.t("{n} pass XP", {"n": r[1]})]
+	var lines: Array = [["credit", I18n.t("{n} credits", {"n": StoreScreen.fmt(r[0])})], ["star", I18n.t("{n} pass XP", {"n": r[1]})]]
 	if r.size() > 2:
-		lines.append(blueprint_text(r[2]))
-	MobileUI.reward_popup(app, I18n.t("Chest opened"), lines)
-	rerender.call()
+		lines.append(["blueprint", blueprint_text(r[2])])
+	MobileUI.reward_popup(app, I18n.t("Chest opened"), lines, "chest", func() -> void:
+		rerender.call()
+		MobileKit.earn(app, "credit", MobileKit.press_at, before))
 
 # ----------------------------------------------------------------- shared ---
 
@@ -157,43 +159,65 @@ static func nick() -> String:
 	var n := str(Settings.data.get("nickname", ""))
 	return n if n != "" else I18n.t("Driver")
 
+## Claims something and shows it: credits and coins fly from the button pressed to the wallet, the rest is said in a short note; a
+## car it unlocked gets a window. `give` claims, draws again what changed, and returns the lines of what it gave beside
+## credits and coins (none: []).
+static func claim(app: App, give: Callable) -> void:
+	var credits := Progression.credits()
+	var coins := StoreScreen.coins()
+	var cars := Garage.owned().size()
+	var from := MobileKit.press_at
+	var lines: Array = give.call()
+	if Progression.credits() > credits:
+		MobileKit.earn(app, "credit", from, credits)
+	if StoreScreen.coins() > coins:
+		MobileKit.earn(app, "coin", from, coins)
+	if Garage.owned().size() > cars:
+		MobileUI.reward_popup(app, I18n.t("New car"), lines.map(func(l: String) -> Array: return ["car-profile", l]))
+	elif not lines.is_empty():
+		app.toast(", ".join(PackedStringArray(lines)))
+
+## The lines beside the credits of [credits, pass XP, (blueprints)]: a goal's, the free bonus's.
+static func other_lines(r: Array) -> Array:
+	if r.is_empty():
+		return []
+	var out: Array = [I18n.t("{n} pass XP", {"n": r[1]})]
+	if r.size() > 2:
+		out.append(blueprint_text(r[2]))
+	return out
+
 ## The free bonus: a rewarded ad placeholder, then credits and pass XP (every few hours).
 static func free_bonus(app: App, rerender: Callable) -> void:
 	var left := Progression.free_bonus_left_s()
 	if left > 0:
 		app.toast(I18n.t("The next free bonus in {t}.", {"t": Progression.fmt_left(left)}))
 		return
-	var m := UIW.modal(app.overlay_layer, 520)
+	var m := MobileKit.modal(app, I18n.t("Free bonus"))
 	var b: VBoxContainer = m.body
-	UIW.modal_head(b, I18n.t("Free bonus"), func() -> void: m.root.queue_free())
-	b.add_child(UIKit.label(I18n.t("Watch a video to claim all the rewards."), 17, UIKit.SOFT))
-	var row := UIW.hbox(10)
-	for r: Array in [["credit", "5,000"], ["star", I18n.t("150 XP")]]:
-		var t := PanelContainer.new()
-		t.add_theme_stylebox_override("panel", UIKit.box(Color(0, 0, 0, 0.5), Color(1, 1, 1, 0.15), 1, 6, Vector2(14, 10)))
-		var c := UIW.vbox(4)
-		var ic := CenterContainer.new()
-		ic.add_child(MobileUI.Icon.make(r[0], 34, MobileUI.GOLD))
-		c.add_child(ic)
-		c.add_child(UIKit.label(r[1], 18, UIKit.TEXT, true, 700))
-		t.add_child(c)
+	b.add_child(MobileKit.text(I18n.t("Watch a video to claim all the rewards."), 1.5, MobileKit.SOFT))
+	var row := MobileKit.hbox(0.8)
+	for r: Array in [["credit", "5,000", I18n.t("credits")], ["star", "150", I18n.t("pass XP")], ["blueprint", "×2", I18n.t("blueprints")]]:
+		if r[0] == "blueprint" and Garage.goal() == "":
+			continue
+		var ic := MobileKit.icon(r[0], 4.8, MobileKit.GO)
+		ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		var n := MobileKit.title(r[1], 2.6)
+		var what := MobileKit.text(r[2], 1.3, MobileKit.SOFT)
+		n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		what.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var t := MobileKit.panel(MobileKit.col([ic, n, what], 0.2), Vector2(1.0, 1.1), Color(1, 1, 1, 0.08), 1.0)
+		t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(t)
 	b.add_child(row)
-	var go := UIKit.button(I18n.t("Get free"), func() -> void:
+	b.add_child(UIW.default_focus(MobileKit.btn(I18n.t("Get free"), "go", func() -> void:
 		m.root.queue_free()
 		MobileAds.rewarded(app, I18n.t("5,000 credits and 150 pass XP"), func(ok: bool) -> void:
-			if not ok:
-				return
-			var r := Progression.claim_free_bonus()
-			if not r.is_empty():
-				var lines: Array = [I18n.t("{n} credits", {"n": StoreScreen.fmt(r[0])}), I18n.t("{n} pass XP", {"n": r[1]})]
-				if r.size() > 2:
-					lines.append(MobileHome.blueprint_text(r[2]))
-				MobileUI.reward_popup(app, I18n.t("Free bonus"), lines)
-			rerender.call()), true)
-	go.size_flags_horizontal = Control.SIZE_SHRINK_END
-	b.add_child(go)
-	go.grab_focus.call_deferred()
+			if ok:
+				claim(app, func() -> Array:
+					var r := Progression.claim_free_bonus()
+					rerender.call()
+					return other_lines(r))), {"icon": "video"})))
+	UIW.focus_first.call_deferred(b)
 
 ## A grant of blueprints ([car id, n, unlocked], Garage.grant_goal) as a reward line.
 static func blueprint_text(bp: Array) -> String:
@@ -201,43 +225,6 @@ static func blueprint_text(bp: Array) -> String:
 	if bp[2]:
 		return I18n.t("{n} blueprints: {car} unlocked!", {"n": int(bp[1]), "car": name})
 	return I18n.t("{n} blueprints for the {car}", {"n": int(bp[1]), "car": name})
-
-## The day's three contracts, each claimable when done.
-static func contracts(app: App, rerender: Callable) -> void:
-	var m := UIW.modal(app.overlay_layer, 620)
-	var b: VBoxContainer = m.body
-	UIW.modal_head(b, I18n.t("Contracts"), func() -> void: m.root.queue_free(), I18n.t("Today"))
-	var list: Array = Progression.data().contracts
-	for i in list.size():
-		var c: Dictionary = list[i]
-		var rw := Progression.contract_reward(c)
-		var row := UIW.hbox(12)
-		var col := UIW.vbox(4)
-		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		col.add_child(UIKit.label(Progression.contract_text(c), 19, UIKit.TEXT, true, 600))
-		var pr := UIW.hbox(8)
-		var bar := MobileUI.bar(float(c.progress) / maxf(1.0, float(c.target)), MobileUI.TEAL)
-		bar.custom_minimum_size = Vector2(220, 6)
-		bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		pr.add_child(bar)
-		pr.add_child(UIKit.label("%d/%d" % [int(c.progress), int(c.target)], 15, UIKit.SOFT, true, 600))
-		pr.add_child(UIKit.label(I18n.t("{c} credits · {x} XP", {"c": StoreScreen.fmt(rw[0]), "x": rw[1]}), 15, MobileUI.GOLD, true, 600))
-		col.add_child(pr)
-		row.add_child(col)
-		if c.claimed:
-			row.add_child(UIKit.label(I18n.t("Claimed"), 17, UIKit.GOOD, true, 700))
-		else:
-			var idx := i
-			var claim := UIKit.button(I18n.t("Claim"), func() -> void:
-				var r := Progression.claim_contract(idx)
-				if not r.is_empty():
-					m.root.queue_free()
-					MobileUI.reward_popup(app, I18n.t("Contract complete"), [I18n.t("{n} credits", {"n": StoreScreen.fmt(r[0])}), I18n.t("{n} pass XP", {"n": r[1]})])
-					rerender.call(), true)
-			claim.disabled = int(c.progress) < int(c.target)
-			row.add_child(claim)
-		b.add_child(UIW.row_line(row))
-	b.add_child(UIW.muted(I18n.t("New contracts every day. Offline races count."), 14))
 
 ## Paint: the lobby's Paint page (the livery editor) in a solo room.
 ## The lobby's Paint page in a solo room (the home's Paint button opened it before MobilePaint, 2026-11-25; kept:

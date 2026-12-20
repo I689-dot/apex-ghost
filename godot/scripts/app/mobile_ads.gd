@@ -27,44 +27,40 @@ static func interstitial(app: App, on_done: Callable) -> void:
 	Progression.interstitial_shown()
 	_show(app, false, "", func(_ok: bool) -> void: on_done.call())
 
+## The stand-in, marked as one: what a network would show, how long is left, what it gives.
 static func _show(app: App, reward: bool, what: String, on_done: Callable) -> void:
-	var layer := Control.new()
+	MobileKit.measure(app)
+	var layer := ColorRect.new()
+	layer.color = Color("08090b")
+	layer.theme = UIKit.theme
 	UIKit.full(layer)
-	layer.mouse_filter = Control.MOUSE_FILTER_STOP
-	var bg := ColorRect.new()
-	bg.color = Color(0.01, 0.015, 0.03, 0.97)
-	UIKit.full(bg)
-	layer.add_child(bg)
-	var col := UIW.vbox(18)
-	col.alignment = BoxContainer.ALIGNMENT_CENTER
-	var tag := UIW.tag(I18n.t("AD"), UIKit.ACCENT_2, true, UIKit.INK)
+	var total := REWARDED_S if reward else INTERSTITIAL_S
+	var col := MobileKit.vbox(1.2)
+	col.custom_minimum_size.x = MobileKit.r(44.0)
+	var tag := MobileKit.tag(I18n.t("AD"), MobileKit.GO, MobileKit.INK)
 	tag.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	col.add_child(tag)
-	var title := UIKit.label(I18n.t("Advertisement").to_upper(), 46, UIKit.TEXT, true, 700)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	col.add_child(title)
-	var sub := UIKit.label(I18n.t("Placeholder: an ad network would show a video here.") + ("\n" + I18n.t("Reward: {what}", {"what": what}) if what != "" else ""), 18, UIKit.SOFT)
-	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	col.add_child(sub)
-	var bar := UIW.bar(Vector2(520, 6))
+	var note := I18n.t("Placeholder: an ad network would show a video here.")
+	for l: Label in [MobileKit.title(I18n.t("Advertisement"), 4.6), MobileKit.text(note, 1.5, MobileKit.SOFT)]:
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		col.add_child(l)
+	if what != "":
+		var gift := MobileKit.row([MobileKit.icon("gift", 2.0, MobileKit.GO), MobileKit.text(I18n.t("Reward: {what}", {"what": what}), 1.6, Color.WHITE, 700)], 0.8)
+		gift.alignment = BoxContainer.ALIGNMENT_CENTER
+		col.add_child(gift)
+	var bar := UIW.bar(MobileKit.v(0.0, 0.8))
+	bar.add_theme_stylebox_override("background", MobileKit.box(Color(1, 1, 1, 0.18), 0.4))
+	bar.add_theme_stylebox_override("fill", MobileKit.box(MobileKit.GO, 0.4))
 	col.add_child(bar)
-	var left := UIKit.label("", 20, UIKit.ACCENT_2, true, 600)
-	left.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	col.add_child(left)
+	# what can be pressed keeps its room from the start: nothing moves under the finger when the time is up
+	var acts := CenterContainer.new()
+	acts.custom_minimum_size = MobileKit.v(0.0, 5.2)
+	col.add_child(acts)
 	var center := CenterContainer.new()
 	UIKit.full(center)
-	center.add_child(col)
+	center.add_child(MobileKit.enter(col, "in"))
 	layer.add_child(center)
-	var close := UIW.close_button(func() -> void: pass)
-	close.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	close.position = Vector2(-80, 24)
-	close.visible = not reward
-	layer.add_child(close)
-	var claim := UIKit.button(I18n.t("Claim reward"), func() -> void: pass, true)
-	claim.visible = false
-	col.add_child(claim)
-	UIW.open_modal(app.overlay_layer, layer, "ad|" + what)
-	var total := REWARDED_S if reward else INTERSTITIAL_S
+	var left := MobileKit.text("", 1.6, MobileKit.SOFT, 700)
 	var state := {"t": 0.0, "done": false}
 	var finish := func(ok: bool) -> void:
 		if state.done:
@@ -74,27 +70,29 @@ static func _show(app: App, reward: bool, what: String, on_done: Callable) -> vo
 		on_done.call(ok)
 		# what was under the ad is back, its prices too
 		UIW.rest_spending()
-	close.pressed.connect(func() -> void: finish.call(state.t >= total))
-	claim.pressed.connect(func() -> void: finish.call(true))
-	# a rewarded one can be left early (no reward): a small "skip" under the bar
-	var skip := UIKit.button(I18n.t("Close (no reward)"), func() -> void: finish.call(false))
-	skip.visible = reward
-	col.add_child(skip)
+	# the seconds left; a rewarded one can be left early (no reward)
+	var early := MobileKit.row([left], 1.2)
+	if reward:
+		early.add_child(MobileKit.btn(I18n.t("Close (no reward)"), "dark", func() -> void: finish.call(false)))
+	acts.add_child(early)
+	var after := MobileKit.btn(I18n.t("Claim reward") if reward else I18n.t("Continue"), "go", func() -> void: finish.call(true), {"w": 20.0, "h": 5.0, "size": 1.9})
+	after.visible = false
+	acts.add_child(after)
+	# (Esc and the back button: a rewarded one is left early, or its reward taken once it has run; the other waits)
+	layer.set_meta("close", func() -> void: if reward or state.t >= total: finish.call(state.t >= total))
+	UIW.open_modal(app.overlay_layer, layer, "ad|" + what)
 	var timer := Timer.new()
 	timer.wait_time = 0.1
 	timer.autostart = true
 	layer.add_child(timer)
 	timer.timeout.connect(func() -> void:
+		MobileKit.wake(400)
 		state.t += 0.1
 		bar.value = clampf(state.t / total, 0.0, 1.0)
 		if state.t < total:
 			left.text = I18n.t("{s} s", {"s": ceili(total - state.t)})
 			return
 		timer.stop()
-		left.text = ""
-		if reward:
-			claim.visible = true
-			skip.visible = false
-			claim.grab_focus()
-		else:
-			close.visible = true)
+		early.visible = false
+		after.visible = true
+		after.grab_focus(true))
