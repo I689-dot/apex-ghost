@@ -2135,7 +2135,8 @@ slopes, launch, downshift; `HZ=60` for a phone), the old car's numbers first.
   over a hole now feels for the road 35 cm to either side (`GroundQuery._span`): a tyre is 30 cm wide.
 - **The junction onto the Nordschleife** (`tests/road_steps.gd`): a 40 cm ramp two metres long, across the road at
   4,845 m, launched every car, the old ones too. Its `smoothRoad` stretch, lost since the web game, is back
-  (`maps/nordschleife.json`). On the short layout's link the smoothing made new edges: left as it was.
+  (`maps/nordschleife.json`). The short layout's link has
+  its own fit (below).
 - **The bots learned again** (`tests/ai_learn_headless.gd`, now with `SKILL`, and less grip straight after a crash: it
   never reached the lap's end to learn from it). Where two runs each crashed somewhere, the lower grip of the two per
   stretch is clean. 28 laps (14 layouts, 120 and 60 Hz): no resets, the Nordschleife 2-4 before; 38 of 39 clean over
@@ -2195,3 +2196,17 @@ Found while the new physics was checked in full races; both were there before it
 - **Modals** open through `UIW.open_modal`: Enter twice in one frame (33 ms in a phone's menus) opened two, two ads paid.
 - **Races hosted on a device** (A-NET-9): a link that has not opened after 20 s is dropped on both sides, and the guest is
   told what it was waiting for. The game no longer hangs on closing after hosting one.
+- **A car standing on the line** (`SessionBots.follow_cap`, `tests/overlap_test.gd`): a bot stopped 10 m behind it, where
+  its speed cap is nothing, and stayed to the end of the race. After a second it goes round at 4 m/s, on the side with
+  road on it: 2.7 s.
+- **The short Nürburgring's link** (`smoothRoad` with a third number, the most the wheels may be from the road;
+  `tests/line_bumps.gd`): its coarse triangles have a crest and a hollow. Fitted as the smoothest surface within 12 cm of
+  the road, blending into it at the ends; the bots' line goes round its two junctions (`tools/sim/raceline_refit.py`):
+  1:44.5 with 4 excursions -> 1:40.7 with none. `road_steps.gd`'s 75 cm there was its own artefact: it measures across a
+  centreline that turns 83 degrees at one point.
+- **A purchase is whole or not at all** (A-ECON-4): credits and what they buy are in two files. The progression keeps the
+  running total of all it paid and charged, saved with the car or the claim, the career how much of it is in its
+  balance: the difference is what a kill left undone, added at the next start, and cannot be added twice. `UIW.spend`:
+  no second purchase within half a second of the first.
+- **Made while the race loads** (`tests/hitch_probe.gd`): the grid's engine recordings (5-7 ms a car), every car's spray when
+  rain is coming (18 ms), the TV towers (53), the best lap's ghost (80), the safety car's lamps (17-20).

@@ -298,8 +298,8 @@ measured on the old code (a scratch worktree at `c307458`, the same scenario) an
 - **A-PHYS-2 · S2 · reproduced · FIXED (2026-12-19, `tests/tyre_test.gd`: 390 of 10,860 cases pushed with the slide, now none).** `slip_angle * stiff` passes pi/2 above ~82-87 degrees of slip when
   the hot pressure is over 29 psi; past it the tangent flips and the lateral force pushes the wrong way in a fast
   spin. Clamp to +-(pi/2 - 0.05), then the baselines. (The web game has the same line.)
-- **S4:** `vehicle.gd:362` names `SessionBots.step_bot_physics` (gone), `_threaded` is never set. Rain starting
-  mid-race creates every car's spray material in one frame (`session_world.gd:59-65`): a possible phone hitch.
+- **S4:** `vehicle.gd:362` names `SessionBots.step_bot_physics` (gone), `_threaded` is never set. FIXED (2026-12-20): rain starting
+  mid-race created every car's spray material in one frame (`session_world.gd:59-65`): a possible phone hitch.
 
 ### A-TEST / A-REL / A-HEALTH / A-SCALE (third round, 2026-12-08)
 
@@ -335,9 +335,10 @@ measured on the old code (a scratch worktree at `c307458`, the same scenario) an
   nowhere. A Credits page reading an included file plus `Engine.get_license_text()`.
 - **A-ECON-3 · S3 · reproduced · FIXED (2026-12-19, `tests/shop_test.gd`).** Enter twice in one frame on Upgrade bought two
   stages (24,000 for an 8,000 one); a car bought during its trial was swapped back after the race.
-- **A-ECON-4 · S3 · read · OPEN (an economy decision).** With every car owned a blueprint reward gives nothing: 30 % of the
-  free packs are empty after the ad, and steps of the login calendar. Two taps a moment apart on Upgrade still buy two
-  stages. A purchase saves the credits first and the car or part after: killed in between, the credits are gone.
+- **A-ECON-4 · S3 · reproduced · FIXED in part (2026-12-19/20, `tests/purchase_test.gd`, `tests/shop_test.gd`).** The app
+  killed in the middle of a purchase or a reward: 11 of 13 kinds lost the credits or paid twice, now whole or not at
+  all; two taps 0.2 s apart on Upgrade bought two stages, now one. OPEN (an economy decision): with every car owned a
+  blueprint reward gives nothing: 30 % of the free packs are empty after the ad, and steps of the login calendar.
 - **A-REL-3 · S4 · read · OPEN (needs the phone: the Play Games plugin may want it).** `permissions/access_network_state=true` with nothing using it.
 - **A-REL-4 · S4 · OPEN.** 533 of the 737 warnings are "return value discarded" (`return_value_discarded=1`), which
   hides the kinds that point at bugs (39 incompatible ternaries, 59 integer divisions); compare.sh ignores the count.
