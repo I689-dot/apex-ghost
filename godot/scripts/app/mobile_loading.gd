@@ -5,11 +5,11 @@ extends Control
 ## line drawing itself as the race loads. It only watches: RaceSession.load_session reports each thing it starts
 ## (step()), and the line runs to the share of the loading that is behind (STEPS), creeping inside a long step.
 
-## What load_session does, in its order, each with its share of the time (measured on the PC, 2026-12-20, the
-## Nürburgring with 7 rivals: see docs/prompts/new-mobile-menu.md).
-const STEPS := [2.0, 20.0, 8.0, 8.0, 4.0, 30.0, 8.0, 4.0, 8.0, 8.0]
+## What load_session does, in its order, each with the time it takes (s; measured on the PC, 2026-12-20, off-screen: the
+## Nürburgring's short layout with 7 rivals, the mean of a qualifying and a race: tests/mobile_weekend_test.gd).
+const STEPS := [0.8, 1.7, 1.0, 6.6, 0.1, 1.9, 4.2, 1.1, 1.0, 2.4]
 ## Inside a step the line creeps on over this share of it, slower and slower (its end is only drawn when it is done).
-const CREEP := 0.75
+const CREEP := 0.85
 const TIP_S := 6.0
 ## A driver's box on the grid (rem), two side by side.
 const GRID_W := 16.0
