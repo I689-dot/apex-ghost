@@ -1,0 +1,20 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+[boot] settings
+[boot] settings loaded
+[boot] packs
+reading a bank on the main thread: viper 6.4, v10 5.2, i6 4.4, v8f 7.3, v8tt 4.5, flat6 4.6 ms
+  ok   nothing is held before a race
+6 banks for 10 cars in 35 ms in the thread, 0.44 ms to start it
+  ok   one reading a bank, however many cars share it
+  ok   the thread's banks are the main thread's, byte for byte
+  ok   every bank together: 4.73 MB
+  ok   10 engines made, no bank read for them
+  ok   a bank at its first use: 0.048 ms
+  ok   the next race reads none again
+  ok   a race reads only the banks that are not there
+  ok   and has them after
+engine_ahead: PASS
+WARNING: 81 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+exit=0 seconds=7

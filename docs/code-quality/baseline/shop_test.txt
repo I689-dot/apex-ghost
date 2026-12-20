@@ -23,7 +23,7 @@ ok   the day's gift: 5,000 credits
 ok   once a day, over a reload too
 ok   3 free packs a day, 0 of them empty
 ok   the ad relay pays its steps once: 50000 of 50000 credits
-ok   a chest opens once, for the credits it shows (3500)
+ok   a chest opens once, for the credits it shows (4000)
 ok   a goal not reached pays nothing
 ok   a goal reached pays once (3000)
 ok   a trial ends: your own car back
@@ -38,14 +38,23 @@ ok   and you still drive it after the race (ferrari_296_gt3_verstappen)
 [boot] start screen
 ok   the upgrade window shows the price 8,000
 ok   Enter twice in one frame: 1 stage(s), 8000 credits for a price of 8000
+ok   tap twice, 0.2 s apart, on Upgrade: one stage (1, then 1)
+ok   and tap again after 0.65 s: the next stage (2)
+ok   Enter twice, 0.2 s apart, on Upgrade: one stage (1, then 1)
+ok   and Enter again after 0.65 s: the next stage (2)
+ok   a double tap that opens the window buys nothing in it (0 credits)
+ok   a double tap on an ad's Claim: its stage, no second one for credits (1 stages, 0 credits)
+ok   a car's Buy button takes a press (120000 credits)
+ok   a double tap on an item's Unlock spends no coins (0)
+ok   a press on purpose does (400)
 0 failures
 WARNING: 1 RID of type "CanvasItem" was leaked.
    at: _free_rids (servers/rendering/renderer_canvas_cull.cpp:2733)
-ERROR: 5 RID allocations of type 'PN13RendererDummy14TextureStorage12DummyTextureE' were leaked at exit.
+ERROR: 8 RID allocations of type 'PN13RendererDummy14TextureStorage12DummyTextureE' were leaked at exit.
 ERROR: 1 RID allocations of type 'PN18TextServerAdvanced22ShapedTextDataAdvancedE' were leaked at exit.
 ERROR: 2 RID allocations of type 'PN18TextServerAdvanced12FontAdvancedE' were leaked at exit.
-WARNING: 34 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+WARNING: 46 ObjectDB instances were leaked at exit (run with `--verbose` for details).
    at: cleanup (core/object/object.cpp:2536)
 ERROR: 4 resources still in use at exit (run with --verbose for details).
    at: clear (core/io/resource.cpp:822)
-exit=0 seconds=10
+exit=0 seconds=23

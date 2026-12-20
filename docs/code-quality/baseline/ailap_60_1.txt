@@ -4,20 +4,20 @@ Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
 [boot] settings loaded
 [boot] packs
 ▶ AI lap: Wrenfeld F6 GT3 R on Nürburgring GP · Short (no Müllenbachschleife)
-  racing line built in 3 ms
-  quasi-steady-state lap on the racing line: 1:32.749
+  racing line built in 2 ms
+  quasi-steady-state lap on the racing line: 1:31.904
     t=  0 s  lap distance   248 m    0 km/h
     t= 20 s  lap distance   842 m  106 km/h
     t= 40 s  lap distance  1604 m  207 km/h
-    t= 60 s  lap distance  2068 m  146 km/h
-    t= 80 s  lap distance  2959 m  189 km/h
-    t=100 s  lap distance  3756 m  128 km/h
-  lap 1: 1:44.949 (out)
-    t=120 s  lap distance  4705 m  128 km/h
-    t=140 s  lap distance  5400 m  180 km/h
-    t=160 s  lap distance  5943 m   79 km/h
-    t=180 s  lap distance  6742 m  205 km/h
-    t=200 s  lap distance  7629 m  123 km/h
-  lap 2: 1:43.536
-skill 0.97: lap 1:43.536, resets 0, top 249 km/h, finished=true, off the track 4 times
+    t= 60 s  lap distance  2227 m  123 km/h
+    t= 80 s  lap distance  3169 m  215 km/h
+    t=100 s  lap distance  3917 m  181 km/h
+  lap 1: 1:41.247 (out)
+    t=120 s  lap distance  4837 m  116 km/h
+    t=140 s  lap distance  5604 m  189 km/h
+    t=160 s  lap distance  6209 m  120 km/h
+    t=180 s  lap distance  7143 m  214 km/h
+    t=200 s  lap distance  7893 m  180 km/h
+  lap 2: 1:40.104
+skill 0.97: lap 1:40.104, resets 0, top 249 km/h, finished=true, off the track 0 times
 exit=0 seconds=10

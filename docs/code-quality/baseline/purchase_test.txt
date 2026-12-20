@@ -1,0 +1,39 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+[boot] settings
+[boot] settings loaded
+[boot] packs
+ok   a car for credits: whole or not at all, killed after any of its 2 files []
+ok   a part for credits: whole or not at all, killed after any of its 2 files []
+ok   a part for an ad: whole or not at all, killed after any of its 1 files []
+ok   the blueprints that unlock a car: whole or not at all, killed after any of its 1 files []
+ok   a pass tier: whole or not at all, killed after any of its 2 files []
+ok   a daily goal: whole or not at all, killed after any of its 2 files []
+ok   a weekly goal: whole or not at all, killed after any of its 2 files []
+ok   the login reward: whole or not at all, killed after any of its 2 files []
+ok   a chest: whole or not at all, killed after any of its 2 files []
+ok   the free bonus: whole or not at all, killed after any of its 2 files []
+ok   the day's gift: whole or not at all, killed after any of its 2 files []
+ok   a step of the ad relay: whole or not at all, killed after any of its 2 files []
+ok   a cup race, its stars and both cup prizes: whole or not at all, killed after any of its 2 files []
+ok   a race's rewards as the results give them: whole or not at all, killed after any of its 2 files []
+ok   killed in the repair as well: charged once for the car (940000 credits, car true)
+ok   the next purchase takes its own price only
+ok   and is kept
+ok   40 free packs killed after their first file: 0 of them used up or paid by halves
+ok   an older save: its balance and cars (98765)
+ok   an older save's first purchase, killed after any file []
+ok   the progression lost: the balance stays (940000)
+ok   the career lost: a new one's balance (100000)
+ERROR: Parse JSON failed. Error at line 0: Unterminated string
+   at: parse_string (core/io/json.cpp:629)
+   GDScript backtrace (most recent call first):
+       [0] _parse (res://scripts/game/json_file.gd:23)
+       [1] read (res://scripts/game/json_file.gd:15)
+       [2] data (res://scripts/game/progression.gd:169)
+       [3] _restart (res://tests/purchase_test.gd:31)
+       [4] _lost_files (res://tests/purchase_test.gd:210)
+       [5] _run (res://tests/purchase_test.gd:101)
+ok   the progression read from its backup: the car (false) and its price agree (1000000 credits)
+0 failures
+exit=0 seconds=9
