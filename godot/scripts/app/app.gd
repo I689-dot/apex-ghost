@@ -173,11 +173,9 @@ func _build_layers() -> void:
 func toast(text: String, ms: float = 2500.0) -> void:
 	if mobile_layout() and screen != "race":
 		var note := MobileKit.panel(MobileKit.text(text, 1.5, MobileKit.INK, 700), Vector2(1.8, 0.9), Color.WHITE, 0.8)
-		note.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		note.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		toasts.add_child(MobileKit.enter(note, "in"))
-		get_tree().create_timer(ms / 1000.0).timeout.connect(func() -> void: if is_instance_valid(note): note.queue_free())
+		_phone_note(note, ms)
 		return
+	toasts.offset_top = 24
 	var p := PanelContainer.new()
 	p.add_theme_stylebox_override("panel", UIKit.box(Color(0.04, 0.04, 0.05, 0.92), UIKit.LINE, 1, 20, Vector2(18, 8)))
 	var l := UIKit.label(text, 18)
@@ -186,8 +184,27 @@ func toast(text: String, ms: float = 2500.0) -> void:
 	toasts.add_child(p)
 	get_tree().create_timer(ms / 1000.0).timeout.connect(func() -> void: if is_instance_valid(p): p.queue_free())
 
+## A note of the phone's menus: in the middle, under the top bar (the notes began at the middle of the screen, and a long
+## one ran off its right edge).
+func _phone_note(note: Control, ms: float) -> void:
+	toasts.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	toasts.offset_top = MobileKit.r(6.2)
+	note.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	note.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	toasts.add_child(MobileKit.enter(note, "in"))
+	# (a method of the note's own: gone before its time, the timer lets go of it)
+	get_tree().create_timer(ms / 1000.0).timeout.connect(note.queue_free)
+
 ## Something went wrong: the message in plain words (ErrorText), with a red edge and a warning mark, longer on screen.
 func toast_error(text: String, ms: float = 5000.0) -> void:
+	if mobile_layout() and screen != "race":
+		var words := MobileKit.text(ErrorText.plain(text), 1.5, Color.WHITE, 700)
+		if words.get_combined_minimum_size().x > MobileKit.r(46.0):
+			MobileKit.wrap(words, 46.0)
+		var note := MobileKit.panel(MobileKit.row([MobileKit.icon("x", 2.0), words], 1.0), Vector2(1.6, 0.9), Color("c4231b"), 0.8)
+		_phone_note(note, ms)
+		return
+	toasts.offset_top = 24
 	var p := PanelContainer.new()
 	p.add_theme_stylebox_override("panel", UIKit.box(Color(0.08, 0.03, 0.04, 0.95), UIKit.BAD, 2, 10, Vector2(18, 10)))
 	var row := UIW.hbox(12)
