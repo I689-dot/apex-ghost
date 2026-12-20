@@ -12,8 +12,6 @@ extends RefCounted
 
 const PROFILE := {
 	"name": "suzuka",
-	# the Ise Bay's autumn afternoon: Monza's light with a little more of the coast's haze
-	"env": {"haze": 0.16, "fog": 0.15, "cover": 0.3, "cirrus": 0.35, "sun": 2.1, "ambient": 2.1, "sky": 0.68, "tonemap": "agx", "white": 6.0},
 	"draw": [
 		# the source's rubber and skid marks: decals over the road
 		["(?i)^asph_sz_g\\d", "blend"],
@@ -23,18 +21,17 @@ const PROFILE := {
 	# every road, pit lane and paved run-off: one scanned asphalt
 	"road_re": "^asph_sz_[a-z]",
 	"target": [
-		["^asph_sz_[a-z]", SpaLook.ROAD_ALBEDO],
+		["^asph_sz_[a-z]", "road"],
 		# the edge lines: geometry over the scanned asphalt (white paint, not glossy)
 		["^lines_sz_edge$", [1.0, 1.0, 1.0]],
 		# the paddock's and car parks' old cracked asphalt: a shade paler than the track
-		["^pavement_sz_paddock$", [0.15, 0.15, 0.15]],
+		["^pavement_sz_paddock$", "paddock"],
 		# Suzuka's gravel: a pale grey-beige
-		["^sand_sz$", [0.25, 0.23, 0.19]],
+		["^sand_sz$", "gravel"],
 	],
 	"scans": [["^sand_sz$", "gravel_floor", SpaLook.GRAVEL_TILE]],
 	"tint": [
 		["^asph_sz_g1", [1.0, 1.0, 1.0, 0.6]],
-		["@forest", SpaLook.FOREST_TINT],
 	],
 	# the verges and the banks: one lawn, drawn as the 3D grass draws it
 	"lawn_re": "^grass_sz(_ext|_bank|_bank2|_bank3)?$",

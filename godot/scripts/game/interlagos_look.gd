@@ -9,8 +9,6 @@ extends RefCounted
 
 const PROFILE := {
 	"name": "interlagos",
-	# a high, warm sun, more cumulus than the Mediterranean circuits', the city's haze
-	"env": {"haze": 0.17, "fog": 0.15, "cover": 0.36, "cirrus": 0.25, "sun": 2.25, "ambient": 2.15, "sky": 0.67, "tonemap": "agx", "white": 6.0},
 	"draw": [
 		# the marbles on the grid: a decal over the road
 		["(?i)^asph_il_g\\d", "blend"],
@@ -20,23 +18,21 @@ const PROFILE := {
 	# the racing surface: one scanned asphalt
 	"road_re": "^asph_il_(road|road2|runoff|inner)",
 	"target": [
-		["^asph_il_(road|road2)$", SpaLook.ROAD_ALBEDO],
+		["^asph_il_(road|road2)$", "road"],
 		# the run-off and the pit lane: a paler, older asphalt
-		["^asph_il_(runoff|inner)", [0.11, 0.11, 0.11]],
+		["^asph_il_(runoff|inner)", "runoff"],
 		# the old circuit's concrete, the service roads
-		["^pavement_il", [0.16, 0.15, 0.13]],
+		["^pavement_il", "paddock"],
 		# the run-off's paints: the green and the blue-green
-		["^astroturf_il$", [0.012, 0.2, 0.085]],
+		["^astroturf_il$", "paint_green"],
 		["^astroturf_il_blue$", [0.02, 0.12, 0.085]],
 		# the satellite photo of the valley and the city
-		["^top2_il", [0.055, 0.068, 0.036]],
-		["^water_il$", [0.02, 0.045, 0.04]],
+		["^top2_il", "land"],
+		["^water_il$", "water"],
 	],
 	"scans": [],
 	"tint": [
 		["^asph_il_g1", [1.0, 1.0, 1.0, 0.6]],
-		["@lawn", [0.95, 1.08, 0.75]],
-		["@forest", SpaLook.FOREST_TINT],
 	],
 	"lawn_re": "^grass_il$",
 	"paint_re": "^$",

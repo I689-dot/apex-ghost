@@ -12,9 +12,6 @@ extends RefCounted
 
 const PROFILE := {
 	"name": "monza",
-	# the Po plain's summer afternoon: a little more haze than Barcelona's (0.24 hid the circuit from 40 m up), Spa's sun
-	# and grade
-	"env": {"haze": 0.14, "fog": 0.14, "cover": 0.25, "cirrus": 0.3, "sun": 2.2, "ambient": 2.1, "sky": 0.68, "tonemap": "agx", "white": 6.0},
 	"draw": [
 		# the source's rubber: decals over the road
 		["(?i)^asph_mz_g", "blend"],
@@ -24,21 +21,20 @@ const PROFILE := {
 	# every paved surface the cars drive on: one scanned asphalt (the racing surface, the service road, the pit lane)
 	"road_re": "^asph_mz_(road|service|pit)$",
 	"target": [
-		["^asph_mz_(road|service|pit)$", SpaLook.ROAD_ALBEDO],
+		["^asph_mz_(road|service|pit)$", "road"],
 		# the tyre walls: black rubber (a white detail texture in the export)
-		["^wall_mz_tyres", [0.035, 0.035, 0.037]],
-		["^wall_mz$", [0.3, 0.29, 0.27]],
+		["^wall_mz_tyres", "tyres"],
+		["^wall_mz$", "concrete"],
 		# the concrete run-off in the chicanes (the walls' material laid flat: pavement_mz_conc, split by the prep)
-		["^pavement_mz_conc$", [0.115, 0.114, 0.11]],
+		["^pavement_mz_conc$", "runoff"],
 		# Monza's gravel: a pale, warm river gravel
-		["^sand_mz$", [0.25, 0.225, 0.18]],
+		["^sand_mz$", "gravel"],
 		# the satellite photo of the park: green, a little darker than the photo's haze
-		["^top2_mz", [0.085, 0.1, 0.06]],
+		["^top2_mz", "land"],
 	],
 	"scans": [["^sand_mz$", "gravel_floor", SpaLook.GRAVEL_TILE]],
 	"tint": [
 		["^asph_mz_g1", [1.0, 1.0, 1.0, 0.6]],
-		["@forest", SpaLook.FOREST_TINT],
 	],
 	# the verges and their borders: one lawn, drawn as the 3D grass draws it
 	"lawn_re": "^grass_mz(_border)?$",

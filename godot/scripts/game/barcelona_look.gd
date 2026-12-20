@@ -12,8 +12,6 @@ extends RefCounted
 
 const PROFILE := {
 	"name": "barcelona",
-	# a dry, clear Catalan afternoon: a little less haze and cloud than Spa's, the same sun and grade
-	"env": {"haze": 0.12, "fog": 0.12, "cover": 0.2, "cirrus": 0.25, "sun": 2.25, "ambient": 2.05, "sky": 0.72, "tonemap": "agx", "white": 6.0},
 	"draw": [
 		# the source's rubber and pit skid marks: decals over the road
 		["(?i)^asph_bc_g", "blend"],
@@ -23,27 +21,24 @@ const PROFILE := {
 	# the racing surface, the 2023 piece and the paddock / run-off asphalt: one scanned asphalt
 	"road_re": "^asph_bc_(road|old|fill|patch|patch2)$",
 	"target": [
-		["^asph_bc_(road|old|patch2)$", SpaLook.ROAD_ALBEDO],
-		["^asph_bc_(fill|patch)$", [0.205, 0.202, 0.2]],
+		["^asph_bc_(road|old|patch2)$", "road"],
+		["^asph_bc_(fill|patch)$", "runoff"],
 		# the painted run-off: green, red, yellow and pink paint on asphalt (as Spa's green paint and kerb red)
-		["^asph_bc_paint_green", [0.006, 0.22, 0.075]],
-		["^asph_bc_paint_red", [0.5, 0.085, 0.07]],
-		["^asph_bc_paint_yellow", [0.5, 0.42, 0.05]],
+		["^asph_bc_paint_green", "paint_green"],
+		["^asph_bc_paint_red", "paint_red"],
+		["^asph_bc_paint_yellow", "paint_yellow"],
 		["^asph_bc_paint_pink", [0.5, 0.18, 0.28]],
-		["^pavement_bc_conc2$", [0.3, 0.29, 0.26]],
+		["^pavement_bc_conc2?$", "concrete"],
 		# the gravel: Catalan gravel is a warm, pale limestone
-		["^sand_bc$", [0.36, 0.32, 0.25]],
-		["^sand_bc_(border|soil)$", [0.33, 0.28, 0.2]],
+		["^sand_bc$", "gravel"],
+		["^sand_bc_(border|soil)$", "soil"],
 		# the satellite photo of the surroundings: dry scrub and fields
-		["^top2_bc", [0.11, 0.1, 0.07]],
+		["^top2_bc", "land"],
 	],
 	"scans": [["^sand_bc$", "gravel_floor", SpaLook.GRAVEL_TILE]],
 	"tint": [
 		["^asph_bc_g1", [1.0, 1.0, 1.0, 0.6]],
-		# the lawn under a Mediterranean sun: drier and yellower than Spa's
-		["@lawn", [1.05, 1.05, 0.52]],
-		["@forest", SpaLook.FOREST_TINT],
-		["^trees_bc", [0.62, 0.6, 0.42]],
+		["^trees_bc", WorldColours.TREE_CARDS],
 	],
 	"lawn_re": "^grass_bc$",
 	"paint_re": "^$",

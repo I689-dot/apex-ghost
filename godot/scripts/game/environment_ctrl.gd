@@ -7,6 +7,8 @@ extends Node3D
 const NIGHT_C := Color(0.012, 0.016, 0.03)
 const OVERCAST_C := Color(0.62, 0.66, 0.7)
 const LUT_SIZE := Vector2i(128, 64)
+## The sun's height the camera's white balance is set for (radians): a European summer noon.
+const NOON_SUN := deg_to_rad(55.0)
 ## Where the sun's shadow cascades end, as shares of its reach: four cascades (a 4096 map and up), and the one split of
 ## two. Short first cascades: the car's shadow sharp (Ultra's reach 600 m: 24, 72, 210 m; High's 360 m: 22 m).
 const SHADOW_SPLITS_4 := Vector3(0.04, 0.12, 0.35)
@@ -18,8 +20,9 @@ const PHONE_FIRST_CASCADE_M := 11.0
 
 ## Tests and look comparisons: the sun's {elevation, azimuth} (radians) instead of the clock's (empty: off).
 static var sun_override := {}
-## A circuit's own look (SpaLook.ENV): multipliers on haze, fog, sun, ambient, exposure, the sky's brightness (sky), the
-## tonemapper and its white, cloud cover. Empty for the other circuits (their look unchanged).
+## The world's light (WorldColours.LIGHT, the same on every circuit): multipliers on haze, fog, sun, ambient, exposure,
+## the sky's brightness (sky), the tonemapper and its white, cloud cover, the camera's white balance (balance), the grade.
+## Empty: none of it.
 var look := {}
 var plan: Dictionary
 var quality: Dictionary
@@ -49,6 +52,8 @@ var _last_haze := -1.0
 var _col_sun := Vector3(0, -2, 0)
 var _col_haze := -1.0
 var _sun_t := Color.WHITE
+## The colour of a noon sun through the same air (its brightest channel 1): what the camera takes for white.
+var _noon := Color.WHITE
 var _zenith := Color.BLACK
 var _horizon_sun := Color.BLACK
 var _horizon_away := Color.BLACK
@@ -129,6 +134,9 @@ func _refresh_colours(haze: float) -> void:
 	_col_sun = s
 	_col_haze = haze
 	_sun_t = Atmosphere.sun_transmittance(s, haze)
+	_noon = Atmosphere.sun_transmittance(Vector3(0.0, sin(NOON_SUN), cos(NOON_SUN)), haze)
+	var noon_max := maxf(_noon.r, 1e-4)
+	_noon = Color(_noon.r / noon_max, _noon.g / noon_max, _noon.b / noon_max)
 	_zenith = Atmosphere.sky_radiance(Vector3(0, 1, 0), s, haze)
 	var az := atan2(s.z, s.x) if Vector2(s.x, s.z).length() > 1e-4 else 0.0
 	_horizon_sun = Atmosphere.sky_radiance(Vector3(cos(az), 0.035, sin(az)).normalized(), s, haze)
@@ -161,12 +169,16 @@ func update(dt: float, w: Dictionary, camera: Camera3D, focus: Vector3, car_vel:
 	# sun or moon light
 	var direct: float = (1.0 - overcast * 0.8) * (1.0 - w.fog * 0.6)
 	var st := _sun_t
-	var t_max := maxf(maxf(st.r, st.g), maxf(st.b, 1e-4))
 	var light_dir: Vector3
 	if elevation > -0.02:
 		light_dir = -sun_v
 		# hue from the atmosphere (white-yellow at noon, orange near the horizon); brightness falls with the air mass
-		var c := Color(st.r / t_max, st.g / t_max, st.b / t_max).lerp(Color.WHITE, overcast * 0.6)
+		# ... seen through a camera balanced for daylight: the air takes the blue out of a noon sun too, and with that left
+		# in, every surface was tinted (2026-12-20, Spa at midday: neutral asphalt came out 136 / 130 / 115)
+		var b: float = look.get("balance", 0.0)
+		var c := Color(st.r / lerpf(1.0, _noon.r, b), st.g / lerpf(1.0, _noon.g, b), st.b / lerpf(1.0, _noon.b, b))
+		var c_max := maxf(maxf(c.r, c.g), maxf(c.b, 1e-4))
+		c = Color(c.r / c_max, c.g / c_max, c.b / c_max).lerp(Color.WHITE, overcast * 0.6)
 		sun.light_color = c
 		var air_mass := clampf(sqrt((0.2126 * st.r + 0.7152 * st.g + 0.0722 * st.b) / 0.86), 0.35, 1.05)
 		# three's physical lights: irradiance 3.6 -> radiance albedo * 3.6 / pi; Godot's energy 1 is albedo * 1
@@ -188,7 +200,7 @@ func update(dt: float, w: Dictionary, camera: Camera3D, focus: Vector3, car_vel:
 	env.ambient_light_sky_contribution = lerpf(0.7, 0.25, night)
 	# at night the sky is nearly black, so the fill was nearly nothing: shadows, trees and barriers went pitch black (the
 	# user, 2026-11-18). A cool moonlit fill of its own instead, at least so strong
-	env.ambient_light_color = (Color(0.78, 0.76, 0.72) * (0.35 + 0.65 * day)).lerp(Color(0.32, 0.40, 0.62), night)
+	env.ambient_light_color = (Color(0.77, 0.75, 0.745) * (0.35 + 0.65 * day)).lerp(Color(0.32, 0.40, 0.62), night)
 	env.ambient_light_energy = maxf(env.ambient_light_energy, 0.42 * night * float(look.get("ambient", 1.0)))
 
 	# fog: the horizon colours of the sky in the same direction (towards / away from the sun), grey under cloud

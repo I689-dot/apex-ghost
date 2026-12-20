@@ -16,7 +16,7 @@ run() { # name, command...
   echo "$n exit=$rc"
 }
 run compile_all tools/godot/gd.sh tests/compile_all.gd
-for t in prngtest chat_test lapdelta_test replay_test time_trial_test settings_test setup_codes_test progression_test signin_test audiotest devices_test hud_layout_test conntest menu_test audit_test cup_prize_test error_text_test mobile_paint_test mobile_kit_test phone_settings_test paint_wheels_test car_entries_test career_pay_test wake_test incident_test credits_test modal_test shop_test purchase_test p2p_link_test synth_ahead_test engine_ahead_test input_read_test; do
+for t in prngtest chat_test lapdelta_test replay_test time_trial_test settings_test setup_codes_test progression_test signin_test audiotest devices_test hud_layout_test conntest menu_test audit_test cup_prize_test error_text_test mobile_paint_test mobile_kit_test phone_settings_test paint_wheels_test car_entries_test career_pay_test wake_test incident_test credits_test modal_test shop_test purchase_test p2p_link_test synth_ahead_test engine_ahead_test input_read_test colour_profile_test; do
   run $t tools/godot/gd.sh tests/$t.gd
 done
 # (the audit, A-TEST-6: headless tests that passed but were not run; touch_scroll_test is not here: its flick

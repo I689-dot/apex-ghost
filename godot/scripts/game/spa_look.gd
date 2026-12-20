@@ -12,7 +12,8 @@ extends RefCounted
 
 ## The same treatment for another circuit (the user, 2026-11-18: the Nürburgring as Spa): a profile overrides the
 ## tables below by key (NurburgringLook.PROFILE, SilverstoneLook.PROFILE, ZandvoortLook.PROFILE, NordschleifeLook, BarcelonaLook.PROFILE, ShanghaiLook.PROFILE); Spa's profile is empty, so Spa reads these constants as before.
-## use() picks the profile for a track (true: the circuit has a look of its own).
+## use() picks the profile for a track. What a surface looks like is not a profile's: the light and every kind of
+## surface's colour are the whole game's (WorldColours), a profile says which material is which surface.
 static var profile: Dictionary = {}
 
 static func use(track_data: Dictionary) -> bool:
@@ -57,8 +58,12 @@ static func use(track_data: Dictionary) -> bool:
 	if map == "interlagos":
 		profile = InterlagosLook.PROFILE
 		return true
-	profile = {}
-	return false
+	# a circuit without a look: the shared colours by its materials' names
+	if id == "":
+		profile = {}
+		return false
+	profile = WorldColours.new_circuit(track_data)
+	return true
 
 ## A profile's value, else Spa's.
 static func _p(key: String, spa: Variant) -> Variant:
@@ -77,24 +82,8 @@ const DRAW := [
 ## is tall conifers, trees2's broadleaf crowns.
 const CONIFER_RE := "(?i)^trees_new_spa1"
 
-## Values every circuit shares, as its surfaces are the same scans: the scanned road asphalt's albedo (a profile's
-## "target" for its racing surface), the scanned forest's tint ("@forest") and the scanned gravel's repeat in metres
-## (a profile's "scans").
-## The road at 0.08: the colour High and Ultra drew before 0d4cdb7 (their ground-detail pass halved it: 135-139/255 on
-## the Nürburgring grid at midday); one colour on every quality since, but at 0.19 it read near white in the sun
-## (176/255; dry asphalt photographs at about 100-130). Measured at 0.08: 129 / 137 / 137 / 146 (Low, Medium, High,
-## Ultra: Ultra's 16x anisotropic filtering samples the texture's finer, lighter mipmaps), 127 / 128 on the phones'
-## renderer. The user, 2026-11-30: "Darker, like old Ultra".
-const ROAD_ALBEDO := [0.08, 0.08, 0.082]
-const FOREST_TINT := [0.27, 0.31, 0.16]
+## The scanned gravel's repeat in metres (a profile's "scans").
 const GRAVEL_TILE := 1.5
-
-## The environment for Spa (GameEnvironment.look): fitted to the video's clear afternoon (matched chase camera, sun 38 deg
-## up at 142 deg; tools: ~/apex-ghost-sources/survey-tools/cmp_measure.py). AgX rolls the highlights off as the video
-## does (its brightest 0.1 % at 218/255, nothing clipped); the sun and the sky's fill are stronger and the sky itself
-## dimmer and clearer: the video's horizon is 3.3x as bright as sunlit asphalt, the game's was 11x. Little fog (at the
-## default the far forest turned blue-grey: the video's is olive), scattered cumulus and hardly any cirrus.
-const ENV := {"haze": 0.15, "fog": 0.15, "cover": 0.3, "cirrus": 0.2, "sun": 2.2, "ambient": 2.1, "sky": 0.7, "tonemap": "agx", "white": 6.0}
 
 ## Albedo multipliers by material name pattern (as albedo_color: sRGB-encoded, so 1.4 is about 2.1x in linear light; and
 ## alpha: the rubber decals' strength), fitted to the colours measured in the video.
@@ -103,12 +92,7 @@ const TINT := [
 	# off; the skid marks in the braking zones stay, at half strength
 	["^asph_spa_(g1|g2|gc)", [1.0, 1.0, 1.0, 0.0]],
 	["^asph_spa_g3", [1.0, 1.0, 1.0, 0.5]],
-	["^top2", [2.05, 1.78, 1.53]],
-	["@lawn", [1.98, 1.78, 1.47]],
-	# the forest (scanned spruces, beech) and the source's distant tree cards: the video's spruce is a dark green
-	# (red nearly equal to green read olive-beige on the sunlit side of the crowns once they were lit as crowns)
-	["@forest", FOREST_TINT],
-	["^(trees_|bushes)", [0.57, 0.54, 0.38]],
+	["^(trees_|bushes)", WorldColours.TREE_CARDS],
 ]
 
 ## Spa draws its own rubber (the source's layers): no generic RoadWear decal on top.
@@ -129,22 +113,20 @@ const ASPHALT_DETAIL_MEAN := 0.5
 const SKY_FP := 0.62 / 0.70
 
 const TARGET := [
-	["^asph_spa_(base|base2|new|pit|pit2)$", ROAD_ALBEDO],
-	["^pavement_spa", [0.17, 0.17, 0.172]],
+	["^asph_spa_(base|base2|new|pit|pit2)$", "road"],
+	["^pavement_spa", "paddock"],
+	["^top2", "land"],
+	["^gravel_spa", "gravel"],
 	# the source's bare dirt banks (the hill after La Source, behind Raidillon) carry the planted forest
 	# (build_forest.py): a needle-strewn forest floor in shade, not a quarry
-	["^sand_spa_dirt", [0.045, 0.042, 0.03]],
+	["^sand_spa_dirt", "forest_floor"],
 ]
 
 ## The painted run-off (the source's "astroturf" materials: a pale green, a blue and a strip of concrete, green paint and
 ## white line; and the worn teal strip in the kerb atlas curb_spa_b): not lawn (GroundDetail.paint_re), and every painted
 ## texel brought to the video's green paint. The video has no blue run-off.
 const PAINT_RE := "^(astroturf_spa|curb_spa_b)"
-## The video's green run-off paint as an albedo (linear): measured lit at the chicane and Pouhon, (0.005-0.016, 0.32,
-## 0.12), over the lit / albedo ratio of the lawn beside it.
-const PAINT_GREEN := Color(0.006, 0.22, 0.075)
-
-## The texture with its paint (green or blue texels) recoloured to PAINT_GREEN, the texels' brightness kept as grain.
+## The texture with its paint (green or blue texels) recoloured to WorldColours' paint_green, the texels' brightness kept as grain.
 static var _painted := {}
 static func _paint(m: StandardMaterial3D) -> void:
 	var t := m.albedo_texture
@@ -163,7 +145,7 @@ static func _paint(m: StandardMaterial3D) -> void:
 		if paint.is_empty():
 			_painted[t] = t
 		else:
-			_regrain(img, paint, _p("paint_green", PAINT_GREEN), 0.6, 1.4)
+			_regrain(img, paint, WorldColours.surface("paint_green"), 0.6, 1.4)
 			img.generate_mipmaps()
 			_painted[t] = ImageTexture.create_from_image(img)
 	m.albedo_texture = _painted[t]
@@ -258,8 +240,6 @@ static func _catch_fence(m: StandardMaterial3D) -> void:
 ## the video's (measured lit at Les Combes and Raidillon: red 0.59-0.79 / 0.13-0.15 / 0.12-0.13, yellow 0.66-0.75 /
 ## 0.58-0.65 / 0.08-0.11 linear) as albedos, each texel's brightness kept as grain; white left alone.
 const KERB_RE := "^(curb_spa|lines_spa$)"
-const KERB_RED := Color(0.5, 0.085, 0.07)
-const KERB_YELLOW := Color(0.5, 0.42, 0.05)
 
 static func _kerb(m: StandardMaterial3D) -> void:
 	var t := m.albedo_texture
@@ -287,7 +267,7 @@ static func _kerb(m: StandardMaterial3D) -> void:
 		if g.is_empty():
 			continue
 		changed = true
-		_regrain(img, g, _p("kerb_red", KERB_RED) if key == "red" else _p("kerb_yellow", KERB_YELLOW), 0.7, 1.3)
+		_regrain(img, g, WorldColours.surface("paint_red" if key == "red" else "paint_yellow"), 0.7, 1.3)
 	# matte paint: the source's kerbs were glossy and a flat kerb seen low against the sky came out pale pink and cream
 	m.roughness = 0.85
 	m.metallic = 0.0
@@ -326,6 +306,8 @@ static func _lawn(m: StandardMaterial3D) -> void:
 ## brightness changes along their length: the same layer showed light on one straight and dark on the next.
 const ROAD_RE := "^asph_spa_(base|base2|new|pit|pit2)$"
 const ROAD_TILE_M := 2.0
+## Spa's other scans: its gravel traps (their own texture, untinted until 2026-12-20, burnt out near white in the sun).
+const SCANS := [["^gravel_spa", "gravel_floor", GRAVEL_TILE]]
 ## The scan's mean linear colour, measured from the file (reading it back from the GPU's compressed copy came out wrong).
 const ROAD_TEX_MEAN := Color(0.0163, 0.0128, 0.0120)
 
@@ -404,9 +386,9 @@ static func texture_mean(t: Texture2D) -> Color:
 	_means[t] = Color(acc.x, acc.y, acc.z)
 	return _means[t]
 
-## The circuit's ENV (its sky with the Forward+ ratio on the PC).
+## The shared light (WorldColours.LIGHT), its sky with the Forward+ ratio on the PC.
 static func env_look() -> Dictionary:
-	var l: Dictionary = (_p("env", ENV) as Dictionary).duplicate()
+	var l: Dictionary = WorldColours.LIGHT.duplicate()
 	if forward_plus():
 		l.sky = float(l.get("sky", 1.0)) * SKY_FP
 	return l
@@ -419,12 +401,9 @@ static func tints() -> Array:
 	return _p("tint", TINT)
 
 ## Tints of what draws its own shared textures, not the circuit's materials: "@lawn" (the 3D grass shells and blades),
-## "@forest" (the forest's trees and impostors).
+## "@forest" (the forest's trees and impostors): the same on every circuit (WorldColours).
 static func global_tint(key: String) -> Vector3:
-	for t: Array in tints():
-		if t[0] == key:
-			return Vector3(t[1][0], t[1][1], t[1][2])
-	return Vector3.ONE
+	return WorldColours.lawn_tint() if key == "@lawn" else WorldColours.FOREST_TINT
 
 static func apply(track: TrackScene) -> void:
 	var res := []
@@ -432,19 +411,19 @@ static func apply(track: TrackScene) -> void:
 		res.append([RegEx.create_from_string(d[0]), d[1]])
 	var tint_res := []
 	for t: Array in tints():
-		if String(t[0]).begins_with("@"):
-			continue
 		tint_res.append([RegEx.create_from_string(t[0]), Color(t[1][0], t[1][1], t[1][2], t[1][3] if t[1].size() > 3 else 1.0)])
 	var target_res := []
 	for t: Array in _p("target", TARGET):
-		target_res.append([RegEx.create_from_string(t[0]), Color(t[1][0], t[1][1], t[1][2])])
+		# a surface by its name; a colour of its own only for what one circuit alone has
+		var want: Color = WorldColours.surface(t[1]) if t[1] is String else Color(t[1][0], t[1][1], t[1][2])
+		target_res.append([RegEx.create_from_string(t[0]), want])
 	var road_re := RegEx.create_from_string(_p("road_re", ROAD_RE))
 	var lawn_re := RegEx.create_from_string(_p("lawn_re", LAWN_RE))
 	var paint_re := RegEx.create_from_string(_p("paint_re", PAINT_RE))
 	var kerb_re := RegEx.create_from_string(_p("kerb_re", KERB_RE))
 	var fence_re := RegEx.create_from_string(_p("fence_re", "^fence_spa$"))
 	var scan_res := []
-	for sc: Array in _p("scans", []):
+	for sc: Array in _p("scans", SCANS):
 		scan_res.append([RegEx.create_from_string(sc[0]), sc[1], float(sc[2])])
 	var seen := {}
 	var counts := {}

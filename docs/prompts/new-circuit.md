@@ -34,6 +34,13 @@ merged meshes (one surface per material per 200 m cell): their props are not cut
 - `godot/assets` and `godot/data` are git-ignored: the generator is what is committed; its output goes to the draft
   release with the rest (an upload: ask first).
 
+## Its colours (2026-12-20)
+
+None to choose: light, grade and every surface come from `WorldColours` (docs/PHOTOREALISM.md). Name the materials by its
+conventions (`WorldColours.new_circuit`) and no look file is needed; a model with other names gets a look whose "target"
+says which material is which surface. Every paved surface belongs in "road_re", every material measured near white or
+black in a surface. Then `tests/colour_profile_test.gd`, and driving pictures beside another circuit's.
+
 ## Steps
 
 1. **The layout**: control points of a closed spline (x, z, height), designed on paper: corner list with radius,

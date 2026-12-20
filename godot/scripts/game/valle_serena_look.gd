@@ -16,8 +16,6 @@ extends RefCounted
 
 const PROFILE := {
 	"name": "valle_serena",
-	# Spa's / the Nürburgring's clear afternoon
-	"env": {"haze": 0.18, "fog": 0.16, "cover": 0.3, "cirrus": 0.2, "sun": 2.2, "ambient": 2.1, "sky": 0.7, "tonemap": "agx", "white": 6.0},
 	"draw": [
 		["(?i)^fence_valle", "scissor"],
 		["(?i)^(asph|pits|curb|lines|grass|gravel|top2|wall|grail|galvanized|tyrewall|building|paddock|openstand|marshal|signs|ad_board|details)", "opaque"],
@@ -25,14 +23,12 @@ const PROFILE := {
 	# every paved surface the cars drive on: one scanned asphalt (the road, the aprons, the pit lane)
 	"road_re": "^(asph_valle|asph_valle_apron|pits_asphalt)$",
 	"target": [
-		["^(asph_valle|asph_valle_apron|pits_asphalt)$", SpaLook.ROAD_ALBEDO],
-		["^walls_new_concrete", [0.2, 0.19, 0.17]],
-		["^gravel_valle", [0.3, 0.24, 0.17]],
+		["^(asph_valle|asph_valle_apron|pits_asphalt)$", "road"],
+		["^walls_new_concrete", "concrete"],
+		["^gravel_valle", "gravel"],
 	],
 	"scans": [["^gravel_valle$", "gravel_floor", SpaLook.GRAVEL_TILE]],
-	"tint": [
-		["@forest", SpaLook.FOREST_TINT],
-	],
+	"tint": [],
 	# the verges and the meadow: one lawn, drawn as the 3D grass draws it
 	"lawn_re": "^(grass_valle|top2_valle_meadow)$",
 	"paint_re": "^$",

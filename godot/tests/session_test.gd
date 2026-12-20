@@ -49,6 +49,10 @@ func _run() -> void:
 		CarVisual.test_lights = OS.get_environment("LIGHTS")
 	if OS.get_environment("CAMERA") != "":
 		Settings.data.camera = OS.get_environment("CAMERA")
+	# APP_GRAPHICS=1: the preset's anti-aliasing and render scale too, as the app sets them (without it a picture has
+	# none: what TAA smooths, the fences' and the clouds' dither, shows as dots)
+	if OS.get_environment("APP_GRAPHICS") != "":
+		add_child(Graphics.new())
 	LocalRoom.create()
 	var conn := Connection.new().setup(LocalRoom.LOCAL_CODE, "Max")
 	add_child(conn)

@@ -13,8 +13,6 @@ extends RefCounted
 
 const PROFILE := {
 	"name": "zandvoort",
-	# a clear afternoon on the North Sea coast: more haze (sea air) than the Ardennes, the same sun and grade
-	"env": {"haze": 0.26, "fog": 0.17, "cover": 0.32, "cirrus": 0.3, "sun": 2.2, "ambient": 2.1, "sky": 0.68, "tonemap": "agx", "white": 6.0},
 	"draw": [
 		# the source's rubber, skid marks and the soft edges where the dunes meet the lawn: decals over what is under them
 		["(?i)^(asph_zv6[01]|grass_zv(55|71|74))$", "blend"],
@@ -26,13 +24,15 @@ const PROFILE := {
 	"target": [
 		# the two asphalts: asph_zv96 is the run-off and the pit apron, and the racing surface in places too (the banked
 		# turns): one albedo for both
-		["^asph_zv(42|96)$", SpaLook.ROAD_ALBEDO],
-		["^conc_zv", [0.2, 0.19, 0.17]],
+		["^asph_zv(42|96)$", "road"],
+		["^conc_zv", "concrete"],
+		["^pavement_zv", "paddock"],
+		["^top2_zv", "land"],
 		# the gravel traps: Zandvoort's gravel is pale, near the dunes' sand
-		["^gravel_zv43$", [0.36, 0.31, 0.21]],
+		["^gravel_zv43$", "gravel"],
 		# the dunes: sand and dry marram grass, lighter and yellower than the model's
-		["^grass_zv(51|66)$", [0.3, 0.26, 0.18]],
-		["^grass_zv24$", [0.3, 0.27, 0.19]],
+		["^grass_zv(51|66)$", "sand"],
+		["^grass_zv24$", "sand"],
 	],
 	# the gravel traps: the scanned gravel in world space (SpaLook._scan_surface), at its target above
 	"scans": [["^gravel_zv43$", "gravel_floor", SpaLook.GRAVEL_TILE]],
@@ -40,10 +40,7 @@ const PROFILE := {
 		# the rubber: the band down the racing line at half strength (it darkened the road in one long stripe), the
 		# skid marks in full
 		["^asph_zv61$", [1.0, 1.0, 1.0, 0.5]],
-		# the lawn by the sea: a little drier than Spa's
-		["@lawn", [1.0, 1.06, 0.56]],
-		["@forest", SpaLook.FOREST_TINT],
-		["^Dado_LW_041_87", [0.62, 0.6, 0.42]],
+		["^Dado_LW_041_87", WorldColours.TREE_CARDS],
 	],
 	"lawn_re": "^(grass_zv97|grass_fill)$",
 	"paint_re": "^$",

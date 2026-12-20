@@ -12,8 +12,6 @@ extends RefCounted
 
 const PROFILE := {
 	"name": "nurburgring",
-	# Spa's clear afternoon (the same Eifel / Ardennes sky)
-	"env": {"haze": 0.18, "fog": 0.16, "cover": 0.3, "cirrus": 0.2, "sun": 2.2, "ambient": 2.1, "sky": 0.7, "tonemap": "agx", "white": 6.0},
 	"draw": [
 		["(?i)^(trees|pines|tree[0-9]|fences_b|fence_green|grille|box_fence)", "scissor"],
 		["(?i)^(asph|curb|lines|grass|gravel|sand|astroturf|pavement|top2|wall|grail|galvanized|conc_|travert_0|tiles|terrain_fill)", "opaque"],
@@ -25,26 +23,23 @@ const PROFILE := {
 	# (2026-11-19, the user: "important color issues on the road")
 	"road_re": "^(asph_(new|mid|old|003|ext_new)|travert_0|pavement_brick)",
 	"target": [
-		["^(asph_ext_new|travert_0|asph_(new|mid|old|003))", SpaLook.ROAD_ALBEDO],
+		["^(asph_ext_new|travert_0|pavement_brick|asph_(new|mid|old|003))", "road"],
 		# the painted concrete strips: Spa's green paint, the kerbs' red
-		["^conc_green", [0.006, 0.22, 0.075]],
-		["^conc_red", [0.5, 0.085, 0.07]],
+		["^conc_green", "paint_green"],
+		["^conc_red", "paint_red"],
 		# the artificial turf on the run-off (Mercedes-Arena, the chicane): a turf green, not Spa's green paint (repainted
 		# to that it showed as a pale mint beside the lawn)
-		["^astroturf", [0.03, 0.085, 0.035]],
+		["^astroturf", "astroturf"],
 		# the terrain under the forest and on the banks: a dark meadow and forest floor, not black
-		["^(top2|terrain_fill)", [0.05, 0.068, 0.026]],
-		["^gravel_ext", [0.3, 0.24, 0.17]],
-		["^(sand_0|sandbrd)", [0.32, 0.25, 0.16]],
+		["^(top2|terrain_fill)", "land"],
+		["^pits_0", "paddock"],
+		["^gravel_ext", "gravel"],
+		["^(sand_0|sandbrd)", "gravel"],
 	],
 	# the gravel traps: the scanned gravel in world space (SpaLook._scan_surface), at its target above
 	"scans": [["^(gravel_ext|sand_0)", "gravel_floor", SpaLook.GRAVEL_TILE]],
 	"tint": [
-		# the GP's lawns are open to the sky (Spa's mostly stand by the forest): Spa's tint came out pale yellow-green
-		# (183, 191, 130 on screen against Spa's 114, 127, 85); this one 129, 145, 61, a mown lawn in sun
-		["@lawn", [1.0, 1.1, 0.55]],
-		["@forest", SpaLook.FOREST_TINT],
-		["^(trees|pines|tree[0-9])", [0.57, 0.54, 0.38]],
+		["^(trees|pines|tree[0-9])", WorldColours.TREE_CARDS],
 	],
 	"lawn_re": "^(grass_0|grassbrd_gp|grass_fill)",
 	"paint_re": "^$",

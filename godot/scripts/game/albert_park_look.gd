@@ -9,8 +9,6 @@ extends RefCounted
 
 const PROFILE := {
 	"name": "albert_park",
-	# a clear southern afternoon: less haze than any European circuit's, a brighter sun
-	"env": {"haze": 0.1, "fog": 0.1, "cover": 0.22, "cirrus": 0.3, "sun": 2.2, "ambient": 2.1, "sky": 0.7, "tonemap": "agx", "white": 6.0},
 	"draw": [
 		# the groove and the tyre marks: decals over the road (solid, the marks were a dark, striped road)
 		["(?i)^(asph_ap_g\\d|skid)", "blend"],
@@ -20,25 +18,22 @@ const PROFILE := {
 	# every paved surface the cars race on: one scanned asphalt (the resurfaced patches, the pit lane)
 	"road_re": "^asph_ap_(road|patch|pit)$",
 	"target": [
-		["^asph_ap_(road|patch|pit)$", SpaLook.ROAD_ALBEDO],
+		["^asph_ap_(road|patch|pit)$", "road"],
 		# the garages' lane keeps its blue strip and joints
-		["^asph_ap_pitbox$", [0.16, 0.16, 0.165]],
+		["^asph_ap_pitbox$", "paddock"],
 		# the park's roads and paths, the streets round it: older, paler asphalt
-		["^pavement_ap_out$", [0.15, 0.15, 0.148]],
-		["^pavement_ap_green$", [0.03, 0.11, 0.045]],
-		["^grass_ap_dirt$", [0.22, 0.17, 0.12]],
+		["^pavement_ap_out$", "runoff"],
+		["^pavement_ap_green$", "astroturf"],
+		["^grass_ap_dirt$", "soil"],
 		# the traps' pale, pinkish gravel
-		["^sand_ap$", [0.27, 0.225, 0.175]],
-		["^water_ap$", [0.03, 0.05, 0.05]],
+		["^sand_ap$", "gravel"],
+		["^water_ap$", "water"],
 		# the pit screens' tinted glass (mauve in the source)
-		["^Vetr", [0.045, 0.05, 0.055]],
+		["^Vetr", "glass"],
 	],
 	"scans": [["^sand_ap$", "gravel_floor", SpaLook.GRAVEL_TILE]],
 	"tint": [
 		["^asph_ap_g1", [1.0, 1.0, 1.0, 0.6]],
-		# a late summer's lawn: drier than Spa's
-		["@lawn", [1.0, 1.0, 0.7]],
-		["@forest", SpaLook.FOREST_TINT],
 	],
 	"lawn_re": "^grass_ap$",
 	"paint_re": "^$",

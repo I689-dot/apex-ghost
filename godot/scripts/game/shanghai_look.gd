@@ -12,8 +12,6 @@ extends RefCounted
 
 const PROFILE := {
 	"name": "shanghai",
-	# a humid afternoon: hazier and cloudier than Spa's, a softer sun
-	"env": {"haze": 0.34, "fog": 0.22, "cover": 0.42, "cirrus": 0.35, "sun": 2.05, "ambient": 2.2, "sky": 0.64, "tonemap": "agx", "white": 6.0},
 	"draw": [
 		["(?i)^(asph_sh_g|asph_sh_trans)", "blend"],
 		["(?i)^(trees_sh|treeline|fence_sh|lines_sh)", "scissor"],
@@ -22,24 +20,22 @@ const PROFILE := {
 	# every asphalt: one scanned asphalt
 	"road_re": "^asph_sh_(road|runoff|runoff_art1|runoff_art2|paddock|paddock2|pit)$",
 	"target": [
-		["^asph_sh_road$", SpaLook.ROAD_ALBEDO],
-		["^asph_sh_(runoff|runoff_art1|runoff_art2)$", [0.205, 0.202, 0.2]],
+		["^asph_sh_road$", "road"],
+		["^asph_sh_(runoff|runoff_art1|runoff_art2)$", "runoff"],
 		# the paddock and the pit lane: the pale concrete-grey asphalt of a new circuit
-		["^asph_sh_(paddock|paddock2|pit)$", [0.22, 0.218, 0.215]],
-		["^sand_sh", [0.34, 0.3, 0.23]],
+		["^asph_sh_(paddock|paddock2|pit)$", "paddock"],
+		["^sand_sh", "gravel"],
 		# the outfield beyond the model's ground: grass and paving round the circuit's buildings
-		["^top2_sh$", [0.08, 0.095, 0.05]],
-		["^top2_sh_paddock$", [0.2, 0.2, 0.2]],
+		["^top2_sh$", "land"],
+		["^top2_sh_paddock$", "paddock"],
 		# the run-off's painted turf: green and the blue of the hairpin's
-		["^astroturf_sh$", [0.03, 0.12, 0.045]],
-		["^astroturf_sh_blue$", [0.03, 0.09, 0.2]],
+		["^astroturf_sh$", "astroturf"],
+		["^astroturf_sh_blue$", "paint_blue"],
 	],
 	"scans": [["^sand_sh", "gravel_floor", SpaLook.GRAVEL_TILE]],
 	"tint": [
 		["^asph_sh_g1", [1.0, 1.0, 1.0, 0.6]],
-		["@lawn", [0.98, 1.08, 0.6]],
-		["@forest", SpaLook.FOREST_TINT],
-		["^(trees_sh|treeline)", [0.62, 0.6, 0.42]],
+		["^(trees_sh|treeline)", WorldColours.TREE_CARDS],
 	],
 	"lawn_re": "^grass_sh(_bank)?$",
 	"paint_re": "^$",

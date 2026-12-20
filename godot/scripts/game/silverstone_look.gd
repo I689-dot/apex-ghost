@@ -14,8 +14,6 @@ extends RefCounted
 
 const PROFILE := {
 	"name": "silverstone",
-	# an English summer afternoon: a little more haze and cumulus than Spa's clear Ardennes sky
-	"env": {"haze": 0.22, "fog": 0.14, "cover": 0.38, "cirrus": 0.25, "sun": 2.2, "ambient": 2.15, "sky": 0.72, "tonemap": "agx", "white": 6.0},
 	"draw": [
 		# the source's rubber (a racing groove and the braking zones' marks): black decals whose alpha is the rubber
 		["(?i)^asph_ss_g", "blend"],
@@ -23,19 +21,19 @@ const PROFILE := {
 		["(?i)^(asph|curb|lines|grass|sand|pavement|top2|wall_|grail)", "opaque"],
 	],
 	# the racing surface: the scanned asphalt at Spa's albedo; the pit lane keeps its painted texture
-	"road_re": "^asph_ss_road$",
+	"road_re": "^asph_ss_(road|pit)$",
 	"target": [
-		["^asph_ss_road$", SpaLook.ROAD_ALBEDO],
+		["^asph_ss_(road|pit)$", "road"],
 		# the run-off: older, dustier asphalt (keeps the atlas: its green paint strip and the pit lane's markings)
-		["^asph_ss_runoff", [0.2, 0.198, 0.195]],
-		["^pavement_ss(_b)?$", [0.21, 0.21, 0.205]],
+		["^asph_ss_runoff", "runoff"],
+		["^pavement_ss(_b)?$", "paddock"],
 		# the gravel traps: Silverstone's are pale (a washed flint gravel)
-		["^sand_ss$", [0.34, 0.3, 0.22]],
+		["^sand_ss$", "gravel"],
 		# the gravel traps' borders and the concrete pavement are the source's white base textures (Assetto Corsa's
 		# multi-layer shader coloured them; their alpha is a specular mask): drawn as they are they glared white
-		["^sand_ss_border", [0.3, 0.27, 0.2]],
+		["^sand_ss_border", "soil"],
 		# the farmland round the circuit's own terrain: summer grass and crop, not the source's grey-olive
-		["^top2_ss", [0.06, 0.075, 0.03]],
+		["^top2_ss", "land"],
 	],
 	# the gravel traps: the scanned gravel in world space (SpaLook._scan_surface), at its target above
 	"scans": [["^sand_ss$", "gravel_floor", SpaLook.GRAVEL_TILE]],
@@ -44,9 +42,7 @@ const PROFILE := {
 		["^asph_ss_g1", [1.0, 1.0, 1.0, 0.6]],
 		# the edge lines: geometry over the scanned asphalt (white paint, not glossy)
 		["^lines_ss", [1.0, 1.0, 1.0]],
-		["@lawn", [1.0, 1.08, 0.58]],
-		["@forest", SpaLook.FOREST_TINT],
-		["^trees_ss", [0.6, 0.58, 0.4]],
+		["^trees_ss", WorldColours.TREE_CARDS],
 	],
 	"lawn_re": "^grass_ss(_nm)?$",
 	# no painted run-off of its own (the run-off's paint is in the asphalt atlas)

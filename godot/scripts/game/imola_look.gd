@@ -13,8 +13,6 @@ extends RefCounted
 
 const PROFILE := {
 	"name": "imola",
-	# the Romagna plain's summer afternoon: Monza's light, a little less haze (the hills are closer than the Alps)
-	"env": {"haze": 0.12, "fog": 0.12, "cover": 0.25, "cirrus": 0.3, "sun": 2.2, "ambient": 2.1, "sky": 0.68, "tonemap": "agx", "white": 6.0},
 	"draw": [
 		# the source's rubber and marbles: decals over the road
 		["(?i)^asph_im_g", "blend"],
@@ -25,18 +23,17 @@ const PROFILE := {
 	# pit lane)
 	"road_re": "^asph_im_(road|dark|old|pit)$",
 	"target": [
-		["^asph_im_(road|dark|old|pit)$", SpaLook.ROAD_ALBEDO],
+		["^asph_im_(road|dark|old|pit)$", "road"],
 		# the concrete: the white run-off slabs and the walls' faces laid flat (pavement_im_wallflat, split by the prep)
-		["^pavement_im_(conc|wallflat)$", [0.3, 0.29, 0.27]],
+		["^pavement_im_(conc|wallflat)$", "concrete"],
 		# Imola's gravel: a warm river gravel, as Monza's
-		["^sand_im(_border)?$", [0.25, 0.22, 0.175]],
+		["^sand_im(_border)?$", "gravel"],
 		# the satellite photo of the hills round the park: green, a little darker than the photo's haze
-		["^top2_im$", [0.085, 0.1, 0.06]],
+		["^top2_im$", "land"],
 	],
 	"scans": [["^sand_im(_border)?$", "gravel_floor", SpaLook.GRAVEL_TILE]],
 	"tint": [
 		["^asph_im_g1", [1.0, 1.0, 1.0, 0.6]],
-		["@forest", SpaLook.FOREST_TINT],
 	],
 	# the verges and their borders: one lawn, drawn as the 3D grass draws it; and the four plates round the circuit
 	# (top2_im_a to d), whose satellite photos the conversion lost (empty 256 px textures: drawn as they were, a
