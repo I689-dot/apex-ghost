@@ -106,7 +106,9 @@ func _build_mesh() -> void:
 	var quad := QuadMesh.new()
 	quad.size = Vector2(2, 2)
 	quad.orientation = PlaneMesh.FACE_Y
-	_mat.shader = load("res://shaders/puddle.gdshader")
+	# (asked here, not through SpaLook: the physics tests load this class without the autoloads that one needs)
+	var pc := RenderingServer.get_current_rendering_method() == "forward_plus"
+	_mat.shader = load("res://shaders/puddle_ssr.gdshader" if pc else "res://shaders/puddle.gdshader")
 	quad.material = _mat
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -119,6 +121,8 @@ func _build_mesh() -> void:
 		mm.set_instance_transform(k, Transform3D(b, Vector3(p.x, p.y + 0.012, p.z)))
 		mm.set_instance_custom_data(k, Color(p.depth, randf(), 0, 0))
 	_mm.multimesh = mm
+	# over the road's rubber and skid marks
+	_mat.render_priority = 2
 	_mm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_mm.visible = false
 	add_child(_mm)

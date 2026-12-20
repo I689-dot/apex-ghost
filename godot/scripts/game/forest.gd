@@ -79,6 +79,9 @@ static func ensure_globals() -> void:
 		RenderingServer.global_shader_parameter_add("tree_tint", RenderingServer.GLOBAL_VAR_TYPE_VEC3, Vector3.ONE)
 		# the widths of the trees' level blends (Forest.HERO_BAND, FAR_BAND)
 		RenderingServer.global_shader_parameter_add("tree_bands", RenderingServer.GLOBAL_VAR_TYPE_VEC2, Vector2(Forest.HERO_BAND, Forest.FAR_BAND))
+		# the water on the track and the rain falling now, 0..1 (SessionWorld), for the road's shader
+		RenderingServer.global_shader_parameter_add("track_wet", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 0.0)
+		RenderingServer.global_shader_parameter_add("track_rain", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 0.0)
 		# what the multiply-blended ground passes (ground_overlay, road_wear) scale their output by. The Mobile renderer
 		# writes every pass at half value into its 10-bit buffer and decodes x2, a multiply pass included: each one
 		# halves what it covers (measured: Zandvoort's road 35/255 on Mobile, 158 on Forward+, 155 on Mobile with a gain

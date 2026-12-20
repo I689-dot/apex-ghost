@@ -19,8 +19,15 @@ void vertex() {
 	rel.y += 6.0;
 	// streak length follows the relative wind (car speed)
 	vec3 rv = fall - uVel;
-	rel += normalize(rv) * COLOR.r * clamp(length(rv) * 0.03, 0.25, 1.4);
+	float streak = clamp(length(rv) * 0.03, 0.25, 1.4);
+	rel += normalize(rv) * COLOR.r * streak;
 	vA = (1.0 - COLOR.r * 0.6) * step(fract(VERTEX.x * 13.7 + VERTEX.z * 7.1), uIntensity);
+	// a drop a metre from the lens is out of focus, not a line across the picture: at speed a streak is 1.4 m long, and
+	// the nearest ones crossed the whole screen as white needles (Monza in the rain, 2026-12-20)
+	vA *= smoothstep(1.5, 5.0, length(rel));
+	// a drop's light spread over its streak: as long again, half as bright (at full opacity, 280 km/h's 1.4 m streaks drew
+	// a field of white needles)
+	vA *= clamp(0.35 / streak, 0.2, 1.0);
 	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(uCam + rel, 1.0);
 }
 

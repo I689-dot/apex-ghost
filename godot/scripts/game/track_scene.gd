@@ -34,6 +34,9 @@ var road_materials: Array = [] # {mat, color, roughness}
 var light_materials: Array = []
 var start_lights := {"red": [], "green": []}
 var lawn_materials: Array = []
+## The water on the track and the rain last given to the materials (apply_wetness).
+var _wet := -1.0
+var _rain := -1.0
 ## Every ground surface (grass, gravel, terrain, paving): not structures.
 var ground_materials: Array = []
 var ground_query: GroundQuery = null
@@ -281,8 +284,15 @@ func show_all() -> void:
 	for d: Dictionary in _barriers:
 		d.mesh.visible = true
 
-## Darker, glossier asphalt as the track gets wet.
-func apply_wetness(w: float) -> void:
+## Darker, glossier asphalt as the track gets wet; rain (0..1): its rings on the water. The PC's road does it in its
+## shader (road_surface.gdshader), the rest here.
+func apply_wetness(w: float, rain: float = 0.0) -> void:
+	if is_equal_approx(w, _wet) and is_equal_approx(rain, _rain):
+		return
+	_wet = w
+	_rain = rain
+	RenderingServer.global_shader_parameter_set("track_wet", w)
+	RenderingServer.global_shader_parameter_set("track_rain", rain)
 	for r: Dictionary in road_materials:
 		var col: Color = r.color
 		# water on the road: darker (wet asphalt absorbs), near mirror-smooth, reflecting more (the user, 2026-11-24:

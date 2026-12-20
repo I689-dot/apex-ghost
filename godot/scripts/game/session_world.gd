@@ -39,7 +39,7 @@ func _apply_weather() -> void:
 		track.set_night(env.night)
 		headlights_on = env.night > 0.3 or w.fog > 0.45 or w.rain > 0.4 or (env.sun_elevation < 0.08 and w.clouds > 0.6)
 	vehicle.drivetrain.power_scale = damage.power_scale()
-	track.apply_wetness(w.wetness)
+	track.apply_wetness(w.wetness, w.rain)
 	if road_wear != null:
 		road_wear.set_wetness(w.wetness)
 	if tyre_smoke != null:

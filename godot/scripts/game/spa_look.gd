@@ -361,6 +361,39 @@ static func _world_scan(m: StandardMaterial3D, scan: String, tile: float) -> boo
 		m.normal_scale = 1.0
 	return true
 
+## The PC's road: road_surface.gdshader in place of the material SpaLook prepared (m: its scan, and its colour as tinted),
+## so the same colour with the water and without the repeat. null when the scan is not there.
+static func _road_shader(m: StandardMaterial3D) -> ShaderMaterial:
+	var arm := _scan_file("asphalt_track", "arm")
+	if arm == "" or m.albedo_texture == null or m.normal_texture == null:
+		return null
+	Forest.ensure_globals()
+	var s := ShaderMaterial.new()
+	s.resource_name = m.resource_name
+	s.shader = load("res://shaders/road_surface.gdshader")
+	s.set_shader_parameter("albedo_tex", m.albedo_texture)
+	s.set_shader_parameter("normal_tex", m.normal_texture)
+	s.set_shader_parameter("arm_tex", load(arm))
+	var c := m.albedo_color.srgb_to_linear()
+	s.set_shader_parameter("gain", Vector3(c.r, c.g, c.b))
+	s.set_shader_parameter("tex_mean", (ROAD_TEX_MEAN.r + ROAD_TEX_MEAN.g + ROAD_TEX_MEAN.b) / 3.0)
+	s.set_shader_parameter("tile_m", ROAD_TILE_M)
+	return s
+
+## The materials of these surfaces exchanged everywhere the circuit keeps them.
+static func _exchange(track: TrackScene, by_old: Dictionary) -> void:
+	for n: Node in CarVisual._walk(track):
+		if n is MeshInstance3D and (n as MeshInstance3D).mesh != null:
+			var mesh := (n as MeshInstance3D).mesh
+			for k in mesh.get_surface_count():
+				var now := mesh.surface_get_material(k)
+				if by_old.has(now):
+					mesh.surface_set_material(k, by_old[now])
+	for k in track.ground_materials.size():
+		track.ground_materials[k] = by_old.get(track.ground_materials[k], track.ground_materials[k])
+	# (its wetness is the shader's: TrackScene.apply_wetness has nothing to set on it)
+	track.road_materials = track.road_materials.filter(func(r: Dictionary) -> bool: return not by_old.has(r.mat))
+
 ## Linear to sRGB encoding, also above 1 (a factor brightening a dark texture).
 static func _enc(x: float) -> float:
 	return x * 12.92 if x <= 0.0031308 else 1.055 * pow(x, 1.0 / 2.4) - 0.055
@@ -427,6 +460,7 @@ static func apply(track: TrackScene) -> void:
 		scan_res.append([RegEx.create_from_string(sc[0]), sc[1], float(sc[2])])
 	var seen := {}
 	var counts := {}
+	var paved: Array[StandardMaterial3D] = []
 	var off: Array = []
 	for n: Node in CarVisual._walk(track):
 		if not (n is MeshInstance3D) or (n as MeshInstance3D).mesh == null:
@@ -466,6 +500,7 @@ static func apply(track: TrackScene) -> void:
 				counts[how] = counts.get(how, 0) + 1
 			if road_re.search(m.resource_name) != null:
 				_road_surface(m)
+				paved.append(m)
 			if lawn_re.search(m.resource_name) != null:
 				_lawn(m)
 			if paint_re.search(m.resource_name) != null:
@@ -517,6 +552,13 @@ static func apply(track: TrackScene) -> void:
 				if (d[0] as RegEx).search(sm.resource_name) != null:
 					_detail(sm, d[1], d[2])
 					break
+	if forward_plus():
+		var by_old := {}
+		for pm in paved:
+			var road := _road_shader(pm)
+			if road != null:
+				by_old[pm] = road
+		_exchange(track, by_old)
 	if not off.is_empty():
 		for n: Node in CarVisual._walk(track):
 			if n is MeshInstance3D and (n as MeshInstance3D).mesh != null:

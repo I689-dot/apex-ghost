@@ -38,13 +38,22 @@ static func _material(alpha: float, flipbook: bool) -> StandardMaterial3D:
 		m.particles_anim_h_frames = 8
 		m.particles_anim_v_frames = 8
 		m.particles_anim_loop = false
-		m.albedo_color = Color(0.82 / 0.44, 0.85 / 0.44, 0.88 / 0.44, alpha)
+		# (a mist, not smoke: at 0.85, and more than half opaque, it hid the cars behind a white cloud)
+		m.albedo_color = Color(0.5 / 0.44, 0.52 / 0.44, 0.54 / 0.44, alpha)
 	else:
 		m.albedo_texture = _soft_texture()
 		m.albedo_color = Color(0.82, 0.85, 0.88, alpha)
 	m.vertex_color_use_as_albedo = true
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
 	m.disable_receive_shadows = true
+	# fading where it meets the road and the cars instead of cutting a straight line (needs the depth of the scene: the
+	# PC's renderer), and thin right in front of the lens
+	if SpaLook.forward_plus():
+		m.proximity_fade_enabled = true
+		m.proximity_fade_distance = 0.7
+		m.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+		m.distance_fade_min_distance = 1.5
+		m.distance_fade_max_distance = 6.0
 	return m
 
 func _init(length: float, width: float) -> void:
@@ -69,7 +78,7 @@ func _init(length: float, width: float) -> void:
 	pm.scale_curve = sct
 	var ramp := Gradient.new()
 	ramp.set_color(0, Color(1, 1, 1, 0.0))
-	ramp.add_point(0.12, Color(1, 1, 1, 0.58))
+	ramp.add_point(0.12, Color(1, 1, 1, 0.3))
 	ramp.set_color(ramp.get_point_count() - 1, Color(1, 1, 1, 0.0))
 	var rt := GradientTexture1D.new()
 	rt.gradient = ramp

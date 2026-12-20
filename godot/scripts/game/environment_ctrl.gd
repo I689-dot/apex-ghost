@@ -30,6 +30,10 @@ var world_env := WorldEnvironment.new()
 var env := Environment.new()
 var sky_mat := ShaderMaterial.new()
 var _noise3d: NoiseTexture3D = null
+## High draws reflections on the road only while it is wet enough to show them (this much water, 0..1).
+const MIRROR_FROM := 0.25
+var _wet_mirror := false
+var _wet := 0.0
 var sun := DirectionalLight3D.new()
 var lut_viewport := SubViewport.new()
 var lut_mat := ShaderMaterial.new()
@@ -245,6 +249,9 @@ func update(dt: float, w: Dictionary, camera: Camera3D, focus: Vector3, car_vel:
 	if push_sky:
 		sky_mat.set_shader_parameter("uNight", night)
 
+	_wet = w.wetness
+	if _wet_mirror and env.ssr_enabled != (_wet > MIRROR_FROM):
+		env.ssr_enabled = _wet > MIRROR_FROM
 	# rain
 	_rain.visible = w.rain > 0.01 and not hide_rain
 	_rain_mat.set_shader_parameter("uTime", _time)
@@ -336,8 +343,10 @@ func _apply_post(q: Dictionary) -> void:
 	env.ssao_ao_channel_affect = 0.4
 	var aoq := {"Low": RenderingServer.ENV_SSAO_QUALITY_LOW, "Medium": RenderingServer.ENV_SSAO_QUALITY_MEDIUM, "High": RenderingServer.ENV_SSAO_QUALITY_HIGH}
 	RenderingServer.environment_set_ssao_quality(aoq.get(String(q.get("aoQuality", "Medium")), RenderingServer.ENV_SSAO_QUALITY_MEDIUM), not bool(q.get("aoFullRes", false)), 0.5, 2, 50.0, 300.0)
-	# screen-space reflections (Ultra)
-	env.ssr_enabled = bool(q.get("ssr", false))
+	# screen-space reflections: always on Ultra, on High while the road is wet (_wet_mirror), at half size there
+	_wet_mirror = not bool(q.get("ssr", false)) and bool(q.grade) and not compat
+	env.ssr_enabled = bool(q.get("ssr", false)) or (_wet_mirror and _wet > MIRROR_FROM)
+	RenderingServer.environment_set_ssr_half_size(_wet_mirror)
 	env.ssr_max_steps = 48
 	env.ssr_fade_in = 0.15
 	env.ssr_fade_out = 2.0
