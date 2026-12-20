@@ -5,8 +5,9 @@ extends RefCounted
 ## weekend's Results & Stats, a championship round's scoring, and what comes next in the bottom bar (the race loading by
 ## itself, the next round, or back to the lobby).
 
-static func _classified(r: Dictionary, race: bool) -> bool:
-	return (not r.dnf and r.totalMs != null) if race else r.bestLapMs != null
+## Has a result: the race finished, or a lap set in a timed session.
+static func classified(r: Dictionary, race: bool) -> bool:
+	return (not r.dnf and r.totalMs != null) if race else r.get("bestLapMs") != null
 
 static func _total(r: Dictionary) -> Variant:
 	return null if r.totalMs == null else r.totalMs + r.penaltyMs
@@ -58,7 +59,7 @@ static func build(app: App, m: Dictionary, gain: Variant) -> Control:
 	var podium := UIW.hbox(14)
 	var shown := 0
 	for r: Dictionary in m.rows:
-		if not _classified(r, race) or shown >= 3:
+		if not classified(r, race) or shown >= 3:
 			continue
 		var card := UIW.vbox(0)
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -105,7 +106,7 @@ static func build(app: App, m: Dictionary, gain: Variant) -> Control:
 		hr.add_child(l)
 	standing.add_child(UIW.margins(hr, 10, 0, 10, 6))
 	for r: Dictionary in m.rows:
-		var cl := _classified(r, race)
+		var cl := classified(r, race)
 		var me: bool = r.id == app.me
 		var cells: Array = []
 		var colours: Array = []
@@ -157,44 +158,18 @@ static func build(app: App, m: Dictionary, gain: Variant) -> Control:
 	if gain != null:
 		col.add_child(career_block(gain))
 
-	# the weekend's record
-	for r: Dictionary in m.rows:
-		var p := {}
-		for x: Dictionary in app.room.get("players", []):
-			if x.id == r.id:
-				p = x
-		var w: Dictionary = app.weekend.get(r.id, {"nick": r.nick, "num": p.get("num"), "country": p.get("country")})
-		var pos: Variant = r.position if _classified(r, race) else null
-		if m.kind == "practice":
-			w.practice = pos
-		elif race:
-			if not w.has("grid"):
-				w.grid = w.get("qualify")
-			w.race = I18n.t("DNF") if r.dnf else (str(pos) if pos != null else "–")
-		else:
-			w.qualify = pos
-			w.qualifyMs = r.bestLapMs
-		app.weekend[r.id] = w
+	record_weekend(app, m)
 	var wk := _weekend_table(app, "race" if race else ("practice" if m.kind == "practice" else "qualify"))
 	if wk != null:
 		col.add_child(wk)
 
 	# a championship round (offline, on the round's circuit)
-	var champ: Variant = Championship.load_saved()
-	var champ_track: Variant = app.room.get("conditions", {}).get("trackId")
 	var next_button: Control = null
 	var my_nick: String = app.my_info().get("nick", Settings.data.nickname)
-	var champ_key := Championship.race_key(champ, int(m.raceId)) if champ != null else ""
-	# the round the app started (App.champ_round), on its circuit; or already scored (the screen built again)
-	if race and champ != null and app.champ_round != "" and app.champ_round == str(champ.get("roundId", "")) and champ_track != null and (champ.lastScored == champ_key or (champ.done < champ.rounds.size() and champ.rounds[champ.done] == champ_track)):
-		var fastest_nick: Variant = null
-		if m.get("fastestLap") != null:
-			for r: Dictionary in m.rows:
-				if r.id == m.fastestLap.id:
-					fastest_nick = r.nick
-		Championship.score_race(champ, champ_key, m.rows.map(func(r: Dictionary) -> Dictionary: return {"nick": r.nick, "carId": r.carId, "classified": _classified(r, true)}), fastest_nick)
-		var over: bool = champ.done >= champ.rounds.size()
-		Championship.save(null if over else champ)
+	var scored := score_championship(app, m)
+	if not scored.is_empty():
+		var champ: Dictionary = scored.champ
+		var over: bool = scored.over
 		var table := Championship.standings(champ)
 		var cb := UIW.vbox(4)
 		cb.add_child(UIW.section(I18n.t("Championship final standings") if over else I18n.t("Championship after round {n} of {m}", {"n": champ.done, "m": champ.rounds.size()})))
@@ -244,17 +219,66 @@ static func build(app: App, m: Dictionary, gain: Variant) -> Control:
 	var top := UIW.top_bar({"title": I18n.t("Results")})
 	return UIW.screen(top, UIW.scroll(col), UIW.action_bar(note, actions))
 
-static func _weekend_table(app: App, by: String) -> Control:
+## The weekend's record (App.weekend): this session's place, time and grid beside the sessions before it.
+static func record_weekend(app: App, m: Dictionary) -> void:
+	var race: bool = m.kind == "race"
+	for r: Dictionary in m.rows:
+		var p := {}
+		for x: Dictionary in app.room.get("players", []):
+			if x.id == r.id:
+				p = x
+		var w: Dictionary = app.weekend.get(r.id, {"nick": r.nick, "num": p.get("num"), "country": p.get("country")})
+		var pos: Variant = r.position if classified(r, race) else null
+		if m.kind == "practice":
+			w.practice = pos
+		elif race:
+			if not w.has("grid"):
+				w.grid = w.get("qualify")
+			w.race = I18n.t("DNF") if r.dnf else (str(pos) if pos != null else "–")
+		else:
+			w.qualify = pos
+			w.qualifyMs = r.bestLapMs
+		app.weekend[r.id] = w
+
+## A championship round's race (the one the app started, App.champ_round, on its circuit) scored, once: {champ, over},
+## {} for any other session. Called again for the same race it changes nothing (Championship.race_key).
+static func score_championship(app: App, m: Dictionary) -> Dictionary:
+	var champ: Variant = Championship.load_saved()
+	var track: Variant = app.room.get("conditions", {}).get("trackId")
+	if m.kind != "race" or champ == null or app.champ_round == "" or app.champ_round != str(champ.get("roundId", "")) or track == null:
+		return {}
+	var key := Championship.race_key(champ, int(m.raceId))
+	if champ.lastScored != key and not (champ.done < champ.rounds.size() and champ.rounds[champ.done] == track):
+		return {}
+	var fastest: Variant = null
+	if m.get("fastestLap") != null:
+		for r: Dictionary in m.rows:
+			if r.id == m.fastestLap.id:
+				fastest = r.nick
+	Championship.score_race(champ, key, m.rows.map(func(r: Dictionary) -> Dictionary: return {"nick": r.nick, "carId": r.carId, "classified": classified(r, true)}), fastest)
+	var over: bool = champ.done >= champ.rounds.size()
+	Championship.save(null if over else champ)
+	return {"champ": champ, "over": over}
+
+## The weekend's drivers ([id, record], App.weekend) in the order of a session ("race", "qualify" or "practice"), empty
+## before its second session.
+static func weekend_rows(app: App, by: String) -> Array:
 	var rows: Array = app.weekend.keys().map(func(k: String) -> Array: return [k, app.weekend[k]])
 	var sessions := [rows.any(func(r: Array) -> bool: return r[1].has("practice")), rows.any(func(r: Array) -> bool: return r[1].has("qualify")), rows.any(func(r: Array) -> bool: return r[1].has("race"))]
 	if sessions.filter(func(b: bool) -> bool: return b).size() < 2:
-		return null
+		return []
 	var key := func(w: Dictionary) -> int:
 		if by == "race":
 			return int(w.get("race", 999)) if str(w.get("race", "")).is_valid_int() else 999
 		var v: Variant = w.get("qualify") if by == "qualify" else w.get("practice")
 		return int(v) if v != null else 999
 	rows.sort_custom(func(a: Array, b: Array) -> bool: return key.call(a[1]) < key.call(b[1]))
+	return rows
+
+static func _weekend_table(app: App, by: String) -> Control:
+	var rows := weekend_rows(app, by)
+	if rows.is_empty():
+		return null
 	var grid := GridContainer.new()
 	grid.columns = 6
 	grid.add_theme_constant_override("h_separation", 22)

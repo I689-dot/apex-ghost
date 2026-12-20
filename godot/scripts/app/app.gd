@@ -218,7 +218,7 @@ func set_ui(c: Control) -> void:
 			keep.insert(0, n.get_index())
 			n = n.get_parent()
 	# the phone: the page left fades back under the new one, whose parts come in on their own (MobileKit.enter)
-	var phone := mobile_layout() and (screen == "menu" or screen.begins_with("m_") or c is MobileRaceSetup.Page or c is MobileLoading)
+	var phone := mobile_layout() and (screen == "menu" or screen.begins_with("m_") or screen == "results" or c is MobileRaceSetup.Page or c is MobileLoading)
 	for ch in ui.get_children():
 		if phone and key != _ui_key and ch == old:
 			MobileKit.leave(old, leaving)
@@ -871,17 +871,11 @@ func show_results(m: Dictionary) -> void:
 	if m.kind == "race":
 		Garage.end_trial()
 	screen = "results"
-	set_backdrop("pole", pending_race.get("trackId", ""))
-	if mobile_layout() and not prog.is_empty() and m.kind == "race":
-		# the phone: its results first (driver cards), then the rewards over the full results page
-		MobileResults.show(self, m, me, boss, func() -> void:
-			screen = "results"
-			set_ui(ResultsScreen.build(self, m, gain))
-			MobileHome.race_rewards(self, prog, ev_result, gain, bonus), not ev_result.is_empty() and Progression.career_race_active())
+	set_backdrop("pole" if not mobile_layout() else "", pending_race.get("trackId", ""))
+	if mobile_layout():
+		MobileResults.open(self, m, gain, prog, ev_result, bonus, boss)
 		return
 	set_ui(ResultsScreen.build(self, m, gain))
-	if mobile_layout() and not prog.is_empty():
-		MobileHome.race_rewards(self, prog, ev_result, gain)
 
 ## The mobile layout's progression after a session: pass XP, contracts, chests, the callouts' credits (`bonus`); a
 ## career cup race's trophies. {prog: Progression.record_session's, event: Progression.score_event's, {} for none}
@@ -911,7 +905,7 @@ func _score_progression(m: Dictionary, s: Dictionary, bonus: Dictionary) -> Dict
 		first = beat and not Progression.boss_beaten(str(pev.cup))
 		Progression.record_boss(str(pev.cup), beat)
 	out.event = Progression.score_event(s.position, s.field, s)
-	# the rival's victory card after the rewards (MobileHome.race_rewards)
+	# the rival's victory card after the results (MobileResults)
 	if first and not (out.event as Dictionary).is_empty():
 		out.event.rivalBeaten = true
 	return out
