@@ -45,6 +45,7 @@ var _wall := ColorRect.new()
 var _wall_mat := ShaderMaterial.new()
 var _word := Label.new()
 var _photo: MobileKit.Cover = null
+var _photo_file := ""
 var _photo_shade: Control = null
 var _dark := ColorRect.new()
 var _box := SubViewportContainer.new()
@@ -131,7 +132,11 @@ static func show_flat(app: App, word: String) -> MobileStage:
 ## A page over a photo of ui/menu; `shades`: [stops, direction] pairs (MobileKit.shade).
 static func show_photo(app: App, file: String, shades: Array, focus: Vector2 = Vector2(0.5, 0.55), colour: Color = MobileKit.INK) -> MobileStage:
 	var s := of(app)
+	# the same photo asked for again (a page redrawn by the room's news): it stays, without a blink
+	if s._photo != null and s._photo_file == file:
+		return s
 	s.flat("")
+	s._photo_file = file
 	s._photo = MobileKit.Cover.new(MobileKit.load_menu(file), focus)
 	s.add_child(s._photo)
 	s._photo_shade = Control.new()

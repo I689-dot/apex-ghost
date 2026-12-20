@@ -16,9 +16,17 @@ func _init(id: String, min_size: Vector2 = Vector2(120, 120)) -> void:
 		_load.call_deferred()
 
 func _load() -> void:
-	if not _cache.has(layout_id):
-		_cache[layout_id] = _outline_of(Assets.load_track_file(layout_id))
+	learn(layout_id, {})
 	queue_redraw()
+
+## A layout's line (0..100), empty while nobody has read its track file yet.
+static func points(id: String) -> PackedVector2Array:
+	return _cache.get(id, PackedVector2Array())
+
+## Keeps a layout's line, from its track data when the caller has it already, else from its file (a few MB to read).
+static func learn(id: String, data: Dictionary) -> void:
+	if not _cache.has(id):
+		_cache[id] = _outline_of(data if data.has("centerline") else Assets.load_track_file(id))
 
 static func _outline_of(td: Dictionary) -> PackedVector2Array:
 	var cl: Array = td.centerline

@@ -34,12 +34,19 @@ static var _tick_at := 0
 # ---------------------------------------------------------------- measure ---
 
 ## The rem for this window, taken before each screen is built. From the window and the menus' own scale
-## (App._apply_ui_scale sets it a frame later when a race ends), not from the viewport's size of the moment.
-static func measure(app: App) -> void:
+## (App._apply_ui_scale sets it a frame later when a race ends), not from the viewport's size of the moment. `enlarged`
+## false: the race's own scale (its loading screen: menus are enlarged on a touch screen, a race is not).
+static func measure(app: App, enlarged: bool = true) -> void:
 	var win := Vector2(DisplayServer.window_get_size())
 	var size := app.get_viewport().get_visible_rect().size
 	if win.x > 1.0 and win.y > 1.0 and DisplayServer.get_name() != "headless":
-		size = win / (minf(win.x / 1280.0, win.y / 720.0) * UIKit.ui_scale())
+		# (a PC's canvas follows its interface size, 1600 x 900 by default: Graphics.UI_CANVAS; a phone's is the project's)
+		var canvas := Vector2(app.get_window().content_scale_size)
+		if canvas.x < 1.0 or canvas.y < 1.0:
+			canvas = Vector2(1280, 720)
+		size = win / (minf(win.x / canvas.x, win.y / canvas.y) * UIKit.ui_scale())
+		if not enlarged:
+			size *= UIKit.ui_scale()
 	rem = minf(size.y / 39.0, size.x / 76.0)
 	screen = size / rem
 
@@ -71,6 +78,10 @@ static func title(t: String, size: float = 2.2, c: Color = Color.WHITE, weight: 
 	l.add_theme_constant_override("line_spacing", roundi(-r(size * 0.28)))
 	return l
 
+## The size (rem) a title takes to be at most `width` wide, `size` when it fits.
+static func fit(t: String, size: float, width: float) -> float:
+	return minf(size, width / maxf(0.01, font(900, true, 118).get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 100).x / 100.0))
+
 static func _label(t: String, size: float, c: Color, f: Font) -> Label:
 	var l := Label.new()
 	l.text = t
@@ -83,6 +94,9 @@ static func _label(t: String, size: float, c: Color, f: Font) -> Label:
 ## The label wraps at this width (rem), or fills its container's (0).
 static func wrap(l: Label, width: float = 0.0) -> Label:
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	# (Saira's lines stand 1.57 apart: the prototype's 1.3)
+	if not l.has_theme_constant_override("line_spacing"):
+		l.add_theme_constant_override("line_spacing", -roundi(l.get_theme_font_size("font_size") * 0.25))
 	if width > 0.0:
 		l.custom_minimum_size.x = r(width)
 	return l
