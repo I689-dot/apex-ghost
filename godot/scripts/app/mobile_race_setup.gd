@@ -373,8 +373,7 @@ static func _car_picker(app: App) -> void:
 ## Back: the event dropped (a cup race not raced), the room left, the page it was started from.
 static func _leave(app: App) -> void:
 	var kind := kind_of(app)
-	if not Progression.data().event.is_empty():
-		Progression.clear_event()
+	MobileModes.drop_event()
 	if app.conn != null:
 		app.conn.leave()
 	app.teardown_connection()

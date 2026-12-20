@@ -111,6 +111,7 @@ func _run() -> void:
 	_ok(_button("Nürburgring 24h") == null and is_equal_approx(Settings.data.ai.difficulty, 0.88), "nothing of it can be changed; the AI at the cup's level")
 	_press("Back")
 	_ok(app.screen == "m_career" and (Progression.data().event as Dictionary).is_empty() and app.conn == null, "back: the cup's page, no race left behind")
+	_ok(is_equal_approx(Settings.data.ai.difficulty, 0.86), "and the AI back at your own level (%.2f)" % Settings.data.ai.difficulty)
 
 	# its last race: the rival first
 	MobileModes.start_cup_race(app, "rookie_cup", 2)

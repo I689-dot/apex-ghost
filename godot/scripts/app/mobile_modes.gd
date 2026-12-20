@@ -291,12 +291,20 @@ static func wait_page(app: App, words: String, online: bool = false) -> void:
 static func waiting(app: App) -> bool:
 	return app.screen == "m_wait"
 
+## A cup's or the week's race that is not raced after all: nothing left to score, the AI back at your own level.
+static func drop_event() -> void:
+	var ev: Dictionary = Progression.data().event
+	if ev.has("difficulty"):
+		Settings.data.ai.difficulty = float(ev.difficulty)
+	if not ev.is_empty():
+		Progression.clear_event()
+
 ## A room alone with the AI, set up: the race setup shows it (App.render_lobby, MobileRaceSetup).
 static func _solo(app: App, track: String, laps: int, bots: int, quali_min: int, boss: String = "") -> void:
 	await wait_page(app, I18n.t("Getting the grid ready"))
 	var err := await app.join(LocalRoom.create(), MobileHome.nick())
 	if err != "":
-		Progression.clear_event()
+		drop_event()
 		app.show_menu(err)
 		return
 	app.send({"t": "setConditions", "trackId": track})
@@ -316,7 +324,7 @@ static var _quick_track := ""
 static func quick(app: App, track: String = "") -> void:
 	# a quick race is no cup's: a career race left unfinished stays recorded as the event until then (seen on the
 	# phone, 2026-12-06: a quick race showed the Rookie Cup's fixed rules, and its result would have scored there)
-	Progression.clear_event()
+	drop_event()
 	if track != "":
 		_quick_track = track
 	var ids := app.track_index.map(func(t: Dictionary) -> String: return t.id)
