@@ -39,7 +39,11 @@ static func measure(app: App) -> void:
 	var win := Vector2(DisplayServer.window_get_size())
 	var size := app.get_viewport().get_visible_rect().size
 	if win.x > 1.0 and win.y > 1.0 and DisplayServer.get_name() != "headless":
-		size = win / (minf(win.x / 1280.0, win.y / 720.0) * UIKit.ui_scale())
+		# (a PC's canvas follows its interface size, 1600 x 900 by default: Graphics.UI_CANVAS; a phone's is the project's)
+		var canvas := Vector2(app.get_window().content_scale_size)
+		if canvas.x < 1.0 or canvas.y < 1.0:
+			canvas = Vector2(1280, 720)
+		size = win / (minf(win.x / canvas.x, win.y / canvas.y) * UIKit.ui_scale())
 	rem = minf(size.y / 39.0, size.x / 76.0)
 	screen = size / rem
 
@@ -425,6 +429,42 @@ static func enter(c: Control, from: String, delay: float = 0.0) -> Control:
 		c.tree_entered.connect(go, CONNECT_ONE_SHOT)
 	return c
 
+## A part of a page drawn again in its place (the panel of another car, another tab's choices): the new one slides in
+## under the finger, quicker than a page; the keys' and the pad's focus stays on the same control, or goes to the first
+## one of the new part.
+static func swap(host: Control, c: Control, slide: bool = true) -> void:
+	var f := host.get_viewport().gui_get_focus_owner() if host.is_inside_tree() else null
+	var hidden := f != null and not f.has_focus(true)
+	var path := PackedInt32Array()
+	var focused := f != null and host.is_ancestor_of(f)
+	if focused:
+		var n: Node = f
+		while n.get_parent() != host:
+			path.insert(0, n.get_index())
+			n = n.get_parent()
+	for o: Control in host.get_children():
+		o.visible = false
+		o.queue_free()
+	host.add_child(c)
+	if focused:
+		var to: Node = c
+		for i in path:
+			to = to.get_child(i) if to != null and i < to.get_child_count() else null
+		if to is Control and (to as Control).focus_mode != Control.FOCUS_NONE and not (to is BaseButton and (to as BaseButton).disabled):
+			(to as Control).grab_focus(hidden)
+		else:
+			UIW.focus_first(c)
+	if not slide or not c.is_inside_tree():
+		return
+	wake()
+	c.modulate.a = 0.0
+	c.offset_transform_enabled = true
+	c.offset_transform_visual_only = true
+	c.offset_transform_position = Vector2(r(1.6), 0.0)
+	var t := c.create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	t.tween_property(c, "modulate:a", 1.0, 0.14)
+	t.tween_property(c, "offset_transform_position", Vector2.ZERO, 0.22)
+
 ## The page being left: it stays a moment under the new one, fading back, its buttons dead.
 static func leave(page: Control, holder: Control) -> void:
 	page.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED
@@ -442,6 +482,12 @@ static func leave(page: Control, holder: Control) -> void:
 static func count(l: Label, from: int, to: int, s: float = 0.7) -> void:
 	wake(int(s * 1000.0) + 200)
 	l.create_tween().tween_method(func(n: float) -> void: l.text = StoreScreen.fmt(roundi(n)), float(from), float(to), s).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+
+## The top bar's credits count from what they were to what they are (something was bought without leaving the page).
+static func recount(app: App, from: int) -> void:
+	for w: Node in app.get_tree().get_nodes_in_group("wallet_credit"):
+		if not w.is_queued_for_deletion() and app.ui.is_ancestor_of(w):
+			count(w.find_children("*", "Label", true, false)[0] as Label, from, Progression.credits())
 
 ## What was just won flies from where it was claimed to the wallet (top_bar's credits or coins).
 static func fly(app: App, kind: String, from: Vector2, n: int = 12) -> void:
@@ -571,8 +617,8 @@ static func bar(share: float, c: Color = Color.WHITE, h: float = 0.5) -> Control
 		f.create_tween().tween_property(f, "anchor_right", to, 0.6).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT), CONNECT_ONE_SHOT)
 	return back
 
-## Slanted pips: `n` lit of `of`.
-static func pips(n: int, of: int, w: float = 0.0, h: float = 0.7, lit: Color = GO) -> HBoxContainer:
+## Slanted pips: `n` lit of `of`, the others in `rest`.
+static func pips(n: int, of: int, w: float = 0.0, h: float = 0.7, lit: Color = GO, rest: Color = Color(1, 1, 1, 0.2)) -> HBoxContainer:
 	var b := hbox(0.4)
 	for i in of:
 		var p := Panel.new()
@@ -581,7 +627,7 @@ static func pips(n: int, of: int, w: float = 0.0, h: float = 0.7, lit: Color = G
 		if w <= 0.0:
 			p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		var s := box(lit if i < n else Color(1, 1, 1, 0.2), 0.2)
+		var s := box(lit if i < n else rest, 0.2)
 		s.skew = Vector2(0.25, 0.0)
 		p.add_theme_stylebox_override("panel", s)
 		b.add_child(p)
@@ -705,10 +751,17 @@ static func list(children: Array, gap_: float = 0.6) -> ScrollContainer:
 
 ## Brings a child of a strip to its middle, once laid out.
 static func centre_on(s: ScrollContainer, c: Control) -> void:
-	var go := func() -> void:
-		if is_instance_valid(s) and is_instance_valid(c):
-			s.scroll_horizontal = roundi(c.position.x + c.size.x * 0.5 - s.size.x * 0.5)
+	# (by their ids: the strip may be drawn again, and gone, before the frame ends)
+	var strip_id := s.get_instance_id()
+	var child_id := c.get_instance_id()
+	var go := func() -> void: _centre(strip_id, child_id)
 	s.tree_entered.connect(func() -> void: s.get_tree().process_frame.connect(go, CONNECT_ONE_SHOT), CONNECT_ONE_SHOT)
+
+static func _centre(strip_id: int, child_id: int) -> void:
+	var s := instance_from_id(strip_id) as ScrollContainer
+	var c := instance_from_id(child_id) as Control
+	if s != null and c != null:
+		s.scroll_horizontal = roundi(c.position.x + c.size.x * 0.5 - s.size.x * 0.5)
 
 # ------------------------------------------------------------------ pages ---
 
