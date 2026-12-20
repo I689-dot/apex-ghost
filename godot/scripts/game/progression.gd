@@ -116,12 +116,15 @@ const STAR_TEXT := ["Finish in the top 6", "Finish on the podium", "Win, or a cl
 ## Contract kinds: [kind, text (with {n}), target range [lo, hi], credits, pass XP]
 const CONTRACTS := [
 	["finish", "Finish {n} races", [2, 3], 3000, 120],
-	["win", "Win {n} race", [1, 1], 4000, 160],
+	["win", "Win {n} races", [1, 1], 4000, 160],
 	["podium", "Finish {n} races on the podium", [1, 2], 3500, 140],
 	["clean", "Drive {n} clean laps", [4, 8], 2500, 100],
 	["km", "Drive {n} km", [20, 40], 2500, 100],
 	["overtakes", "Gain {n} places in races", [3, 6], 3000, 120],
 ]
+
+## The same texts for a target of one.
+const CONTRACT_ONE := {"finish": "Finish a race", "win": "Win a race", "podium": "Finish a race on the podium", "clean": "Drive a clean lap", "overtakes": "Gain a place in a race"}
 
 ## Daily goals a day (5 of the CONTRACTS kinds; 3 before 2026-11-24), each also BLUEPRINTS_GOAL blueprints for the goal
 ## car (Garage.goal: references 078, "complete daily goals to get blueprints for this car").
@@ -442,6 +445,8 @@ static func _daily() -> void:
 		d.contracts.append({"kind": c[0], "target": n, "progress": 0, "claimed": false})
 
 static func contract_text(c: Dictionary) -> String:
+	if int(c.target) == 1 and CONTRACT_ONE.has(c.kind):
+		return I18n.t(CONTRACT_ONE[c.kind])
 	for k: Array in CONTRACTS:
 		if k[0] == c.kind:
 			return I18n.t(k[1], {"n": int(c.target)})
