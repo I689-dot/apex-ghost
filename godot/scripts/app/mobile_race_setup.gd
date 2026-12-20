@@ -151,8 +151,14 @@ class Page:
 		if _cards.has(track):
 			create_tween().tween_property(_edge(_cards[track]), "modulate:a", 1.0, 0.15)
 			if _lit == "":
-				MobileKit.centre_on(_strip, _cards[track])
+				_show_card(_cards[track])
 		_lit = track
+
+	## The chosen circuit in the middle of the strip, once it is laid out (the strip is in the tree already: not centre_on).
+	func _show_card(card: Control) -> void:
+		await get_tree().process_frame
+		if is_instance_valid(card) and is_instance_valid(_strip):
+			_strip.scroll_horizontal = roundi(card.position.x + card.size.x * 0.5 - _strip.size.x * 0.5)
 
 # ----------------------------------------------------------------- parts ---
 
