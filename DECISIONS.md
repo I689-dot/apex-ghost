@@ -2234,3 +2234,17 @@ the checks: `docs/prompts/new-mobile-menu.md`. The PC's menus are unchanged.
 - **Each car keeps its own paint** (changes behaviour): `Garage.livery_of`, `Garage.drive`. Before, one paint went from car
   to car, and the menu's colour with it. An old save's paint belongs to the car that was being driven.
 - **RACE on the home starts the next career race** (changes behaviour): it opened the mode list before.
+
+## Godot: one colour profile, the wet track, the clouds (2026-12-20)
+
+- The user asked to study a list of open-source Godot rendering projects from their source and make the game as
+  photoreal as possible, with the same colours on every circuit. What each project taught, what went in and what did not
+  (planar reflections, SDFGI, RealisticEnvironments' sky on Godot 4.8): docs/PHOTOREALISM.md.
+- Colours: WorldColours is the only place a light or a surface colour is set. A look maps its materials to surface
+  names; colour_profile_test fails a look that brings its own. Measured at Spa's midday: the asphalt 136 / 130 / 115 ->
+  118 / 120 / 116 (the sun white-balanced), the exposure a stop lower (an 18 % grey card a middle grey).
+- The wet track: road_surface.gdshader (water in the pores, a film, pools, rings), puddle_ssr.gdshader (their own
+  reflections), SSR on High while wet. GPU at Spa, 1080p, two runs each: dry Ultra 17.4 -> 17.65 ms (noise), heavy
+  rain Ultra 17.8 -> 19.65 ms, heavy rain High 13.45 -> 14.75 ms (with reflections it had not). Rain only, so kept.
+- Rain streaks: a drop's light spread over its streak (at 280 km/h the streaks were 1.4 m of full white).
+- Pictures (before / after, 13 circuits, rain, evening, overcast) and the speed runs: ~/apex-ghost-sources/photoreal.
