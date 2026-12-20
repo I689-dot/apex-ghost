@@ -104,6 +104,8 @@ static func reward_text(c: Array) -> String:
 	match c[0]:
 		"blueprints":
 			var car := str(CarsDb.by_id(Garage.goal()).get("name", ""))
+			if int(c[1]) == 1:
+				return I18n.t("1 blueprint for the {car}", {"car": car}) if car != "" else I18n.t("1 blueprint")
 			return I18n.t("{n} blueprints for the {car}", {"n": int(c[1]), "car": car}) if car != "" else I18n.t("{n} blueprints", {"n": int(c[1])})
 		"passXp":
 			return I18n.t("{n} pass XP", {"n": int(c[1])})

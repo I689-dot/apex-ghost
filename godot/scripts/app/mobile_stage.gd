@@ -30,7 +30,8 @@ const VIEWS := {
 	"reveal": [0.5, 0.07, 10.4, Vector3(0, 0.56, 0), Vector2(0.0, 0.02)],
 }
 const FOV := 28.0
-## The phones' 3D resolution (of the screen's).
+## The phones' 3D resolution (of the screen's real pixels, not of the menus' canvas: on a Pixel 10a that is 1075x478,
+## and the car drawn at it was a blur of 860x383 on a 2424x1080 screen).
 const RENDER_SCALE_PHONE := 0.8
 ## How fast the camera, the light and the floor's tint settle (1/s).
 const GLIDE := 5.2
@@ -48,7 +49,7 @@ var _photo: MobileKit.Cover = null
 var _photo_file := ""
 var _photo_shade: Control = null
 var _dark := ColorRect.new()
-var _box := SubViewportContainer.new()
+var _box := TextureRect.new()
 var _vp := SubViewport.new()
 var _cam := Camera3D.new()
 var _env := Environment.new()
@@ -179,7 +180,7 @@ func _init(app: App) -> void:
 	_dark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	UIKit.full(_dark)
 	add_child(_dark)
-	_box.stretch = true
+	_box.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	UIKit.full(_box)
 	add_child(_box)
@@ -188,12 +189,18 @@ func _init(app: App) -> void:
 	_vp.transparent_bg = true
 	_vp.msaa_3d = Viewport.MSAA_2X if _phone else Viewport.MSAA_4X
 	_vp.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
-	if _phone:
-		_vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
-		_vp.scaling_3d_scale = RENDER_SCALE_PHONE
 	_box.add_child(_vp)
+	_box.texture = _vp.get_texture()
 	_build_studio()
 	resized.connect(_fit_word)
+	resized.connect(_fit_studio)
+
+## The studio's picture follows the screen's pixels (the canvas it is laid out in is much coarser on a phone).
+func _fit_studio() -> void:
+	if not is_inside_tree():
+		return
+	var px := size * get_viewport().get_final_transform().get_scale() * (RENDER_SCALE_PHONE if _phone else 1.0)
+	_vp.size = Vector2i(maxi(2, roundi(px.x)), maxi(2, roundi(px.y)))
 
 static func _shader(code: String) -> Shader:
 	var s := Shader.new()
