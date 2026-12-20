@@ -306,8 +306,11 @@ func show_start() -> void:
 	if Account.auto_resume and not Account.device().is_empty():
 		screen = "signin"
 		# (a blank screen while it waited, up to the request's timeout: the audit, A-APP-5)
-		set_backdrop("hero")
-		set_ui(MenuScreen.busy("Signing in…"))
+		if mobile_layout():
+			MobileSignIn.waiting(self, I18n.t("Signing in…"))
+		else:
+			set_backdrop("hero")
+			set_ui(MenuScreen.busy("Signing in…"))
 		var r: Dictionary = await Account.resume()
 		# (left meanwhile: a race joined, the menu shown by another path)
 		if screen != "signin":
@@ -326,7 +329,8 @@ func show_sign_in() -> void:
 	set_countdown("", "")
 	teardown_connection()
 	set_backdrop("hero")
-	set_ui(SocialUI.sign_in_screen(self, func() -> void: show_menu(), func() -> void: offline = true; show_menu()))
+	var build: Callable = MobileSignIn.build if mobile_layout() else SocialUI.sign_in_screen
+	set_ui(build.call(self, func() -> void: show_menu(), func() -> void: offline = true; show_menu()))
 	# a server that keeps no accounts: nobody signs in, straight on
 	var on: bool = await Account.probe_accounts()
 	if not on and screen == "signin":
@@ -357,8 +361,11 @@ func show_menu(error: String = "") -> void:
 func mobile_layout() -> bool:
 	return MobileUI.layout_on()
 
-## The PC menu's tab (Friends, Online) from the mobile layout, with back to the home.
+## The PC menu's tab from the mobile layout, with back to the home; its friends are a page of their own (MobileFriends).
 func show_classic_menu(tab: String) -> void:
+	if tab == "friends":
+		MobileFriends.show(self)
+		return
 	MenuScreen._tab = tab
 	screen = "m_classic"
 	back_to = func() -> void: show_menu()

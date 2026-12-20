@@ -199,7 +199,7 @@ static func _sign_in_form(body: VBoxContainer, on_done: Callable, on_unreachable
 
 # ----------------------------------------------------------------- friends ---
 
-static func _where(p: Variant, app: App) -> String:
+static func where(p: Variant, app: App) -> String:
 	if p == null:
 		return I18n.t("Offline")
 	var track: String = app.track_entry(str(p.get("trackId", ""))).get("name", "")
@@ -212,7 +212,7 @@ static func _where(p: Variant, app: App) -> String:
 		return I18n.t("Watching {room}", {"room": p.get("room", "")})
 	return I18n.t("Racing · {track} {session}", {"track": track, "session": session}).strip_edges() if track != "" else I18n.t("Racing")
 
-static func _ago(ms: Variant) -> String:
+static func ago(ms: Variant) -> String:
 	if ms == null or ms == 0:
 		return ""
 	var m := roundi((Time.get_unix_time_from_system() * 1000.0 - ms) / 60000.0)
@@ -297,9 +297,9 @@ static func _friend_row(app: App, f: Dictionary, join: Callable, watch: Callable
 	elif f.status == "outgoing":
 		status = I18n.t("Request sent")
 	elif p != null:
-		status = _where(p, app)
+		status = where(p, app)
 	else:
-		status = "%s · %s" % [I18n.t("Offline"), _ago(f.get("lastSeen"))]
+		status = "%s · %s" % [I18n.t("Offline"), ago(f.get("lastSeen"))]
 	info.add_child(UIKit.label(status, 13, UIKit.MUTED))
 	row.add_child(info)
 	var act := func(label: String, fn: Callable) -> void:

@@ -60,7 +60,7 @@ static func build(app: App) -> Control:
 			["wrench", I18n.t("Upgrades"), func() -> void: MobileCars.upgrades(app, str(car.get("id", "")), rerender), Garage.can_upgrade(str(car.get("id", "")))],
 			["shopping-cart-simple", I18n.t("Shop"), func() -> void: open_store(app, "foryou"), Shop.has_free() or Shop.starter_left_s() > 0],
 			["target", I18n.t("Goals"), func() -> void: MobileDaily.show(app, "daily"), Progression.goals_ready() > 0],
-			["users-three", I18n.t("Friends"), func() -> void: app.show_classic_menu("friends"), false]]:
+			["users-three", I18n.t("Friends"), func() -> void: MobileFriends.show(app), false]]:
 		var l := MobileKit.text(it[1], 1.2, Color.WHITE, 700)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		var c := MobileKit.vbox(0.2)
