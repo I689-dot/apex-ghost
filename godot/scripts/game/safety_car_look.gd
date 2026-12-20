@@ -47,6 +47,10 @@ func _build() -> void:
 	_on_mat.emission_energy_multiplier = 6.0
 	_off_mat.albedo_color = Color(0.35, 0.2, 0.06)
 	_off_mat.roughness = 0.2
+	# unlit but emissive too (black): the two then share one shader, there since the car was made. A material without
+	# emission has another, and the lit one's was compiled as the lamps first flashed: 1.6 s the first time on a device
+	_off_mat.emission_enabled = true
+	_off_mat.emission = Color.BLACK
 	var w := BAR_SIZE.x / LAMPS
 	for i in LAMPS:
 		var lamp := MeshInstance3D.new()

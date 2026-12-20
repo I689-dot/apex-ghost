@@ -26,7 +26,7 @@ func toggle_tv() -> void:
 		tv.reset()
 	flash(I18n.t("TV cameras") if tv_view else I18n.t({"cockpit": "Cockpit camera", "chase": "Chase camera", "far": "Far chase camera"}[Settings.data.camera]), 1200.0, "osd")
 
-## Placed the first time they are wanted: a sightline check per tower against the circuit's collision.
+## Placed while the race loads (load_session): a sightline check per tower against the circuit's collision.
 func tv_cameras() -> TvCameras:
 	if tv != null:
 		return tv

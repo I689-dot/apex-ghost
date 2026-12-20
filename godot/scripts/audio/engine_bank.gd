@@ -2,13 +2,48 @@ class_name EngineBank
 extends RefCounted
 ## Recorded engine loops (port of audio/engineBank.ts): engine_<name>.bin is int16 PCM, engine_<name>.json indexes
 ## constant-rpm loops (each a whole number of firing periods, with an on-throttle and an off-throttle take).
+## A race reads the banks of its whole grid in a thread while it loads (start, then finish): read at its first use, as
+## another car came into earshot, one held the frame for 6-10 ms on a PC. Every bank there is together is 4.7 MB (six,
+## shared by the cars), so they are kept from race to race.
 
 static var _cache := {}
 
+## The banks being read for a race.
+class Reading:
+	extends RefCounted
+	var thread := Thread.new()
+	var banks := {}
+	var done := false
+
+## Reads in a thread the banks these cars (CarEntry) play that are not here yet.
+static func start(entries: Array) -> Reading:
+	var r := Reading.new()
+	for e: Dictionary in entries:
+		var name: String = EngineProfiles.for_car(e).bank
+		if not _cache.has(name):
+			r.banks[name] = {}
+	# (its own names and its own dictionary: the main thread may read a bank meanwhile)
+	r.thread.start(func() -> void:
+		for name: String in r.banks:
+			r.banks[name] = _read(name)
+		r.done = true)
+	return r
+
+## Awaits the reading; its banks are then in the cache.
+static func finish(r: Reading) -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	while not r.done:
+		await tree.process_frame
+	r.thread.wait_to_finish()
+	_cache.merge(r.banks)
+
 ## {order, cyl, norm, loops: [{rpm, on, off}]} (streams looping at their own rate), or {} when the files are missing.
 static func load_bank(name: String) -> Dictionary:
-	if _cache.has(name):
-		return _cache[name]
+	if not _cache.has(name):
+		_cache[name] = _read(name)
+	return _cache[name]
+
+static func _read(name: String) -> Dictionary:
 	var base := "res://assets/audio/engine_%s" % name
 	var out := {}
 	if FileAccess.file_exists(base + ".json") and FileAccess.file_exists(base + ".bin"):
@@ -31,7 +66,6 @@ static func load_bank(name: String) -> Dictionary:
 		out = {"order": float(meta.order), "cyl": int(meta.cyl), "loops": loops, "norm": 0.2 / sqrt(maxf(1e-9, sum / maxf(1.0, cnt)))}
 	else:
 		push_warning("engine bank %s unavailable" % name)
-	_cache[name] = out
 	return out
 
 static func _loop(pcm: PackedByteArray, span: Array, rate: int) -> AudioStreamWAV:

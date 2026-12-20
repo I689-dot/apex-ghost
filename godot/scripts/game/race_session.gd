@@ -60,6 +60,12 @@ func load_session(progress: Callable) -> void:
 	var q := Settings.quality_config()
 	# the racing line is optimised in a thread meanwhile
 	var line_task := RacingLinePrep.start(track_data)
+	# and every engine of the grid is read in another: heard for the first time in the race, each held a frame
+	var engines: Array = [my_entry]
+	for r: Dictionary in racers:
+		if r.player != null and r.player.carId != null and entries.has(r.player.carId):
+			engines.append(entries[r.player.carId])
+	var engine_task := EngineBank.start(engines)
 	var step := func(label: String) -> void:
 		progress.call(1.0, 1.0, label)
 		await get_tree().process_frame
@@ -182,10 +188,12 @@ func load_session(progress: Callable) -> void:
 	var line: Variant = await RacingLinePrep.finish(line_task)
 	if line != null:
 		AiDriver.prime_racing_line(track_data, line)
+	await EngineBank.finish(engine_task)
 	# a phone career race's rival (a bot of that name in a solo room)
 	if LocalRoom.is_local_code(conn.code):
 		boss_name = Progression.current_boss()
 	_create_local_bots(entries)
+	_prepare_sprays()
 	# contact rule: a collision box for every car not simulated here (the bots I simulate are real vehicles)
 	if contact:
 		for r: Remote in remotes.values():
@@ -196,11 +204,16 @@ func load_session(progress: Callable) -> void:
 		_load_safety_car()
 	await step.call(I18n.t("Drawing the racing line"))
 	_attach_line_extras(tuned)
+	# your best lap's ghost: built as the first good lap ended, it held a frame for 80 ms
+	if not spectator:
+		await ensure_ghost_visual()
 	if track_data.get("pitLane") != null:
 		_build_pit_lane()
 	local_tracker = make_tracker(0.0)
 
 	await step.call(I18n.t("Preparing the TV intro"))
+	# the race ends on them (and T or a replay asks for them): placing the towers held a frame for 50 ms
+	tv_cameras()
 	_build_cinematic(entries)
 	hud = Hud.new()
 	hud.set_track(track_data)
