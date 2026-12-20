@@ -37,8 +37,20 @@ not (more tabs, rules, states) is kept, in the same look.
 
 - `tools/godot/gd.sh tests/compile_all.gd < /dev/null` says `0 failed`.
 - Pictures: add your screens to `tests/mobile_menu_shots.gd` and look at them yourself, all three sizes, next to the
-  prototype's. `SCALE=1.5 RES=1616x720 bash /tmp/claude-1000/s/109862884006/scratchpad/shots.sh <names>` writes them to
-  that folder's `n/` (run from your copy's root; set `OUT=<your folder>` to write elsewhere). Off-screen, one at a time.
-- The headless tests that touch your screens (`W=$PWD bash .../scratchpad/tests.sh <names>`): modal_test, shop_test,
+  prototype. From your copy's root: `bash /tmp/claude-1000/s/109862884006/scratchpad/shots.sh <name1,name2>` (a Pixel;
+  `SCALE=1 RES=1280x720` or `SCALE=1 RES=1024x768` for the others), then `sheet.sh <folder> <columns> <names>` puts them
+  side by side. Off-screen, one run at a time for the whole PC: a call waits its turn, so ask for several screens in one.
+- The headless tests that touch your screens (`bash .../scratchpad/tests.sh <name1> <name2>` from your
+  copy's root): modal_test, shop_test,
   mobile_kit_test, mobile_paint_test, progression_test, audit_test, purchase_test, phone_settings_test. A test changes only
   where it looked for the old layout, never what it demands.
+
+## Who does what (three copies in `~/gridcorsa-wt/`, one branch each)
+
+- **garage**: `MobileCars` (the garage, the upgrades as a full screen, the reveal), `MobilePaint`, `MobileControls`.
+- **race**: `MobileModes` (the four modes, career, quick, events, online), `CareerMap` (goes), `MobileRaceSetup`, the phone's
+  loading screen in `App.start_loading`, `MobileResults`, and `MobileHome`'s `race_rewards`, `rival_card`, `cup_complete`, `_rate`.
+- **shop**: `MobileStore`, `MobilePass`, `MobileDaily`, `MobileProfile`, `MobileNews`, friends, `MobileAds`' looks, the sign-in
+  screen, and `MobileHome`'s `free_bonus`.
+- `mobile_kit.gd`, `mobile_stage.gd`, `mobile_ui.gd` and `MobileHome.build` are shared: a small addition or a fix is its own
+  commit, and it is reported. `MobileUI`'s old widgets are deleted after the merge, when nobody uses them.
