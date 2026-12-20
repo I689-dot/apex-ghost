@@ -45,7 +45,7 @@ func _init(app: App, race: Dictionary, info: String) -> void:
 		what = I18n.t("{n}-minute practice", {"n": roundi(float(race.sessionMs) / 60000.0)})
 	elif racing:
 		var laps := int(race.get("laps", 0))
-		what = I18n.t("{n}-minute race", {"n": roundi(float(race.raceMs) / 60000.0)}) if float(race.get("raceMs", 0)) > 0.0 else (I18n.t("1 lap") if laps == 1 else I18n.t("{n} laps", {"n": laps}))
+		what = I18n.t("{n}-minute race", {"n": roundi(float(race.raceMs) / 60000.0)}) if float(race.get("raceMs", 0)) > 0.0 else MobileCircuit.laps(laps)
 	var head := MobileKit.hbox(0.8)
 	var fl := MobileCircuit.flag_of(app, id, 1.5)
 	if fl.texture != null:

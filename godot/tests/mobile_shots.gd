@@ -67,9 +67,6 @@ func _run() -> void:
 	await _shot("pass", 1.0)
 	app.show_menu()
 	await get_tree().create_timer(1.0).timeout
-	MobileHome.contracts(app, func(): pass)
-	await _shot("contracts")
-	await _clear_overlays()
 	MobileHome.free_bonus(app, func(): pass)
 	await _shot("free_bonus")
 	await _clear_overlays()

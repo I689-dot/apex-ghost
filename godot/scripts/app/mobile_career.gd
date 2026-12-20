@@ -20,7 +20,7 @@ static func show(app: App, cup_id: String = "") -> void:
 	var p := MobileKit.page(app)
 	MobileStage.show_flat(app, I18n.t("CAREER"))
 	MobileKit.top_bar(app, p, I18n.t("Career"), back)
-	var cups := MobileKit.vbox(0.6)
+	var cups := MobileKit.vbox(0.0)
 	cups.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var rows := MobileKit.list([cups])
 	MobileKit.inset(p, MobileKit.enter(rows, "l"), MobileKit.PAD, MobileKit.TOP, 0.0, 1.4)
@@ -36,11 +36,7 @@ static func show(app: App, cup_id: String = "") -> void:
 	side.offset_left = -MobileKit.r(MobileKit.PAD + RIVAL_W)
 	var _self := {}
 	_self.pick = func(id: String) -> void:
-		for c in cups.get_children():
-			c.queue_free()
-			cups.remove_child(c)
-		for c: Array in Progression.CUPS:
-			cups.add_child(_cup_row(c, c[0] == id, _self.pick))
+		MobileKit.swap(cups, MobileKit.col(Progression.CUPS.map(func(c: Array) -> Control: return _cup_row(c, c[0] == id, _self.pick)), 0.6), false)
 		_fill(mid, _races(app, id), "b")
 		_fill(side, _rival(app, id), "r")
 	var first := cup_id if cup_id != "" else str(Progression.next_race()[0])
@@ -51,11 +47,13 @@ static func show(app: App, cup_id: String = "") -> void:
 		if Progression.CUPS[i][0] == first and i > 2:
 			p.get_tree().process_frame.connect(func() -> void: if is_instance_valid(rows): rows.scroll_vertical = roundi(MobileKit.r(6.0 * (i - 2))), CONNECT_ONE_SHOT)
 
+## A part of the page: it comes in with the page, and slides into place when another cup is chosen.
 static func _fill(holder: Control, c: Control, from: String) -> void:
-	for old in holder.get_children():
-		old.queue_free()
 	UIKit.full(c)
-	holder.add_child(MobileKit.enter(c, from, 0.04))
+	if holder.is_inside_tree():
+		MobileKit.swap(holder, c)
+	else:
+		holder.add_child(MobileKit.enter(c, from, 0.04))
 
 ## The race of a cup to drive next: the one with the fewest stars.
 static func next_in(id: String) -> int:
@@ -122,11 +120,10 @@ static func _race_card(app: App, id: String, i: int, next: bool, open: bool) -> 
 	var tag := MobileKit.tag(what, MobileKit.BUY, MobileKit.INK, "check") if rival != "" and Progression.boss_beaten(id) else MobileKit.tag(what)
 	var line := MobileCircuit.new(tid, 4.0)
 	tag.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	var laps := I18n.t("{l} laps", {"l": int(r[1])}) if int(r[1]) != 1 else I18n.t("1 lap")
 	var foot := MobileKit.row([MobileKit.stars(int(Progression.cup_results(id)[i])), MobileKit.gap(), MobileKit.text(I18n.t("AI {d}%", {"d": roundi(float(r[3]) * 100.0)}), 1.2, MobileKit.SOFT)], 0.4)
 	var c := MobileKit.col([MobileKit.row([tag, MobileKit.gap(), line], 0.4), MobileKit.gap(),
 		MobileKit.trim(MobileKit.title(MobileModes.short_name(app, tid), 1.9)),
-		MobileKit.text(laps + " · " + I18n.t("{b} rivals", {"b": int(r[2])}), 1.25, Color("dfe2e8"), 500), foot], 0.4)
+		MobileKit.text(MobileCircuit.laps(int(r[1])) + " · " + I18n.t("{b} rivals", {"b": int(r[2])}), 1.25, Color("dfe2e8"), 500), foot], 0.4)
 	var photo := MobileKit.circuit(tid)
 	var opts := {"photo": photo, "focus": Vector2(float(MobileKit.FOCUS.get(photo.trim_prefix("c_"), 0.5)), 0.5), "part": 0.8, "shade": TALL_SHADE, "color": MobileKit.INK, "w": 17.5, "pad": Vector2(1.2, 1.1)}
 	if next:
@@ -212,25 +209,6 @@ static func face(cup_id: String) -> TextureRect:
 	f.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	return f
 
-## A light behind somebody: `inner` at a point of the box (shares of it), `outer` round it.
-static func glow(inner: Color, outer: Color, at: Vector2, reach: float = 0.7) -> TextureRect:
-	var g := Gradient.new()
-	g.offsets = PackedFloat32Array([0.0, 1.0])
-	g.colors = PackedColorArray([inner, outer])
-	var t := GradientTexture2D.new()
-	t.gradient = g
-	t.width = 64
-	t.height = 64
-	t.fill = GradientTexture2D.FILL_RADIAL
-	t.fill_from = at
-	t.fill_to = at + Vector2(reach, 0.0)
-	var i := TextureRect.new()
-	i.texture = t
-	i.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	i.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	UIKit.full(i)
-	return i
-
 ## The rival's card: their picture before their colour, the words given at its foot. `h`: its height (rem).
 static func rival_face(cup_id: String, content: Control, shade: Array = [[0.0, 1.0], [0.42, 0.96], [0.62, 0.0]]) -> Control:
 	var clip := Panel.new()
@@ -239,7 +217,7 @@ static func rival_face(cup_id: String, content: Control, shade: Array = [[0.0, 1
 	clip.add_theme_stylebox_override("panel", MobileKit.box(MobileKit.INK, 1.2))
 	var c := wall_of(cup_id)
 	var pale := Color("f4eeee")
-	clip.add_child(glow(pale, pale.lerp(c, 0.55), Vector2(0.5, 0.3)))
+	clip.add_child(MobileKit.glow(pale, pale.lerp(c, 0.55), Vector2(0.5, 0.3), 0.7))
 	var f := face(cup_id)
 	f.anchor_right = 1.0
 	f.offset_top = MobileKit.r(1.2)
@@ -314,7 +292,7 @@ static func versus(app: App, cup_id: String, beaten: bool, then: Callable) -> vo
 	UIKit.full(root)
 	root.theme = UIKit.theme
 	root.clip_contents = true
-	root.add_child(glow(Color.WHITE.lerp(wall, 0.4), wall, Vector2(0.72, 0.4), 0.55))
+	root.add_child(MobileKit.glow(Color.WHITE.lerp(wall, 0.4), wall, Vector2(0.72, 0.4), 0.55))
 	# their surname across the floor, behind them
 	var big := MobileKit.title(name.get_slice(" ", 1).to_upper(), 19.0, Color(1, 1, 1, 0.28))
 	big.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT

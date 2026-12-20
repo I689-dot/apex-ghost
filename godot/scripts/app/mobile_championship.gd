@@ -40,7 +40,7 @@ static func _running(app: App, p: Control, cur: Dictionary) -> void:
 	o.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	o.size_flags_vertical = Control.SIZE_EXPAND | Control.SIZE_SHRINK_CENTER
 	side.add_child(o)
-	side.add_child(MobileKit.text(I18n.t("{n} laps, {b} rivals", {"n": int(cur.raceLaps), "b": int(cur.bots)}), 1.35, MobileKit.SOFT))
+	side.add_child(MobileKit.text(MobileCircuit.laps(int(cur.raceLaps)) + ", " + I18n.t("{b} rivals", {"b": int(cur.bots)}), 1.35, MobileKit.SOFT))
 	side.add_child(MobileKit.pad(MobileKit.go_button(I18n.t("Continue"), func() -> void: start_round(app, cur), 0.0, 5.2, 2.5), 0.5, 0.2, 0.5, 0.2))
 	side.add_child(MobileKit.btn(I18n.t("Start a new one"), "dark", func() -> void: _abandon(app), {"h": 3.9, "size": 1.4}))
 
@@ -106,11 +106,9 @@ static func _new(app: App, p: Control) -> void:
 		var key: String = c[2]
 		var values: Array = c[1]
 		_self.draw = func() -> void:
-			for old in holder.get_children():
-				old.queue_free()
-			holder.add_child(MobileKit.tabs(values.map(func(n: int) -> Array: return [n, str(n)]), st[key], func(n: int) -> void:
+			MobileKit.swap(holder, MobileKit.tabs(values.map(func(n: int) -> Array: return [n, str(n)]), st[key], func(n: int) -> void:
 				st[key] = n
-				_self.draw.call(), 1.5))
+				_self.draw.call(), 1.5), false)
 		_self.draw.call()
 		side.add_child(holder)
 	side.add_child(MobileKit.pad(go, 0.5, 0.5, 0.5, 0.0))
@@ -122,8 +120,6 @@ static func _round_card(app: App, id: String, picks: Dictionary, say: Callable) 
 	holder.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var _self := {}
 	_self.draw = func() -> void:
-		for old in holder.get_children():
-			old.queue_free()
 		var on := picks.has(id)
 		var mark := MobileKit.panel(MobileKit.icon("check", 1.4, MobileKit.INK), Vector2(0.4, 0.4), MobileKit.GO, 0.5) if on else MobileKit.panel(MobileKit.sized(MobileKit.gap(), 1.4, 1.4), Vector2(0.4, 0.4), Color(0, 0, 0, 0.5), 0.5)
 		mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -143,7 +139,7 @@ static func _round_card(app: App, id: String, picks: Dictionary, say: Callable) 
 		if not on:
 			b.modulate = Color(0.62, 0.62, 0.66)
 		b.tooltip_text = MobileModes.short_name(app, id)
-		holder.add_child(b)
+		MobileKit.swap(holder, b, false)
 	_self.draw.call()
 	return holder
 

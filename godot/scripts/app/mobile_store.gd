@@ -1,63 +1,68 @@
 class_name MobileStore
 extends RefCounted
-## The phone store (docs/prompts/mobile-f2p-pass.md 22, 23, 25, 27-31, E; references 006-010, 036, 058-066, 074, 092):
-## the categories down the left (For you, Deals, Cars, Coins, Cosmetics, VIP, Free, Codes), the offers as cards on the
-## right, each with a timer when it ends, a tag ("+25 %", "Most popular", "-50 %"), a green price and, when it costs
-## money, the line saying so. Money is not taken (StoreScreen.checkout, a preview) until Google Play Billing is set up
-## with the user's OK; credits, blueprints and free packs are real (Shop, Garage). Replaces the PC store page on the
-## phone (MobileHome.open_store); the screen keeps its state to itself.
+## The phone store (docs/prompts/mobile-f2p-pass.md 22, 23, 25, 27-31, E; the new look: the approved prototype,
+## 2026-12-20): the categories down the left, the offers as picture cards on a strip at the right, each with a tag
+## ("-50 %", "Most popular"), the time it has left and a green price; what costs money says so. "For you" holds the
+## starter pack and the day's, week's and month's deals (credits are sold in those only), then Cars, Coins, Paint, VIP,
+## Free, Codes. Money is not taken (checkout below, a preview) until Google Play Billing is set up with the user's OK;
+## credits, blueprints and free packs are real (Shop, Garage). The screen keeps its state to itself.
 
-const CATS := [["foryou", "For you", "star"], ["deals", "Deals", "clock"], ["cars", "Cars", "car"], ["coins", "Coins", "coin"],
-	["cosmetics", "Cosmetics", "brush"], ["vip", "VIP", "star"], ["free", "Free rewards", "gift"], ["codes", "Codes & invites", "mail"]]
+const CATS := [["foryou", "For you", "star"], ["cars", "Cars", "car-profile"], ["coins", "Coins", "coins"], ["cosmetics", "Paint", "paint-brush"],
+	["vip", "VIP", "crown"], ["free", "Free", "gift"], ["codes", "Codes", "envelope-simple"]]
+const TOP := 6.6
+const RAIL := 15.0
+## The shades over an offer's picture (MobileKit.shade): an upright one, the wide starter pack.
+const UP := [[0.0, 0.96], [0.22, 0.96], [0.42, 0.72], [0.6, 0.0]]
+const WIDE := [[0.0, 0.95], [0.14, 0.95], [0.3, 0.8], [0.54, 0.0]]
+## What lies behind a heap of credits and of coins.
+const SILVER := [Color("4b6a94"), Color("16202f")]
+const GOLD := [Color("b06a09"), Color("2c1a06")]
+## A deal's picture: a photo of ui/menu, or a heap of credits.
+const DEAL_LOOK := {"d_cr": "credit_1", "d_bp": "tienda_planos", "d_mix": "tienda_pit", "w_bp": "tienda_planos", "w_cr": "credit_2", "m_big": "credit_3"}
 
 static func show(app: App, cat: String = "foryou") -> void:
 	Shop.opened()
 	app.screen = "m_store"
 	app.back_to = func() -> void: app.show_menu()
-	var holder := Control.new()
-	UIKit.full(holder)
-	var st := {"cat": cat}
+	var p := MobileKit.page(app)
+	MobileStage.show_flat(app, I18n.t("Shop").to_upper())
+	MobileKit.top_bar(app, p, I18n.t("Shop"), app.back_to)
+	# (the deals are in For you, beside the starter pack)
+	var st := {"cat": "foryou" if cat == "deals" else cat}
+	var rail := MobileKit.slot(p)
+	var body := MobileKit.slot(p)
+	# (a lambda captures by value: it reaches itself through this dictionary)
 	var _self := {}
-	_self.render = func() -> void:
-		for c in holder.get_children():
-			c.queue_free()
-		holder.add_child(_build(app, st, _self.render))
-	_self.render.call()
-	app.set_ui(holder)
-
-static func _build(app: App, st: Dictionary, rerender: Callable) -> Control:
-	var top := UIW.top_bar({"title": I18n.t("Store"), "back": func() -> void: app.show_menu(),
-		"right": [MobileUI.currency("credit", Progression.credits(), func() -> void: st.cat = "deals"; rerender.call()),
-			MobileUI.currency("coin", StoreScreen.coins(), func() -> void: st.cat = "coins"; rerender.call())]})
-	var row := UIW.hbox(18)
-	# the categories
-	var cats := UIW.vbox(4)
-	cats.custom_minimum_size = Vector2(250, 0)
-	for c: Array in CATS:
-		var key: String = c[0]
-		cats.add_child(_cat_button(I18n.t(c[1]), c[2], st.cat == key, _dot(key), func() -> void: st.cat = key; rerender.call()))
-	row.add_child(UIW.scroll(cats))
-	# the offers
-	var body: Control
-	match st.cat:
-		"deals": body = _deals(app, rerender)
-		"cars": body = _cars(app)
-		"coins": body = _coins(app)
-		"cosmetics": body = _cosmetics(app, rerender)
-		"vip": body = _vip(app)
-		"free": body = _free(app, rerender)
-		"codes":
-			body = UIW.vbox(16)
-			body.add_child(StoreScreen.redeem_panel(rerender))
-			body.add_child(StoreScreen.invite_panel())
-		_: body = _for_you(app, st, rerender)
-	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var sc := UIW.scroll(body)
-	sc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(sc)
-	var scr := UIW.screen(top, row)
-	UIKit.full(scr)
-	return scr
+	_self.open = func(key: String) -> void:
+		st.cat = key
+		_self.draw.call("r")
+	# `from`: where the offers come in from; "": drawn again in their place (something claimed)
+	_self.draw = func(from: String) -> void:
+		if not is_instance_valid(p):
+			return
+		MobileKit.refill(rail, func(s: Control) -> void:
+			var items := CATS.map(func(c: Array) -> Array: return [c[0], I18n.t(c[1]), c[2], "dot" if _dot(c[0]) else ""])
+			MobileKit.pin(s, MobileKit.rail(items, st.cat, _self.open, RAIL - 1.0, 4.0), "tl", MobileKit.PAD, TOP))
+		var at := 0
+		if from == "":
+			for old: Node in body.find_children("*", "ScrollContainer", true, false):
+				at = (old as ScrollContainer).scroll_horizontal
+		MobileKit.refill(body, func(s: Control) -> void:
+			var c := _body(app, st.cat, _self)
+			MobileKit.inset(s, c, MobileKit.PAD + RAIL + 0.9, TOP, 0.0 if c is ScrollContainer else MobileKit.PAD, 1.6)
+			if from != "":
+				MobileKit.enter(c, from)
+			elif c is ScrollContainer:
+				c.set_deferred("scroll_horizontal", at))
+	_self.draw.call("r")
+	MobileKit.enter(rail, "l")
+	app.set_ui(p)
+	# signed in: the server's coins and invite (the phone showed the preview's balance until a code was redeemed)
+	StoreScreen.refresh(func() -> void:
+		if is_instance_valid(p) and app.screen == "m_store":
+			MobileKit.wallet_now(app)
+			if st.cat == "codes":
+				_self.draw.call(""))
 
 static func _dot(key: String) -> bool:
 	match key:
@@ -65,243 +70,393 @@ static func _dot(key: String) -> bool:
 		"foryou": return Shop.starter_left_s() > 0
 	return false
 
-## A category: its icon and name, yellow when chosen (reference 058), a red dot when something waits there.
-static func _cat_button(text: String, icon: String, on: bool, dot: bool, cb: Callable) -> Button:
-	var b := Button.new()
-	b.focus_mode = Control.FOCUS_ALL
-	b.custom_minimum_size = Vector2(250, 52)
-	for s: String in ["normal", "hover", "pressed"]:
-		var c := MobileUI.MAIN if on else Color(0, 0, 0, 0.45 if s == "normal" else 0.7)
-		b.add_theme_stylebox_override(s, UIKit.box(c, Color(1, 1, 1, 0.1), 1, 4, Vector2(14, 6)))
-	var r := UIW.hbox(10)
-	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	UIKit.full(r)
-	var fg := UIKit.INK if on else UIKit.TEXT
-	r.add_child(UIW.margins(MobileUI.Icon.make(icon, 22, fg), 14, 0, 0, 0))
-	var t := UIKit.label(text.to_upper(), 18, fg, true, 700)
-	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	r.add_child(t)
-	if dot:
-		r.add_child(UIW.margins(MobileUI.Icon.make("dot", 12, UIKit.BAD), 0, 0, 12, 0))
-	b.add_child(r)
-	b.pressed.connect(cb)
-	return b
+static func _body(app: App, cat: String, ctl: Dictionary) -> Control:
+	var redraw := func() -> void: ctl.draw.call("")
+	match cat:
+		"cars": return _strip(_cars(app))
+		"coins": return _strip(_coins(app))
+		"cosmetics": return _strip(_paint(app, redraw))
+		"vip": return _vip(app)
+		"free": return _strip(_free(app, redraw))
+		"codes": return _codes(app)
+	return _strip(_for_you(app, ctl))
 
-## An offer card: a title strip, an optional tag and timer, the contents, then the action (the price) at the bottom;
-## `money` adds the line that it costs real money (reference 006).
-static func _offer(title: String, lines: Array, tag: String, left_s: int, action: Button, money: bool, w: float = 330.0) -> Control:
-	var p := PanelContainer.new()
-	p.custom_minimum_size = Vector2(w, 300)
-	p.add_theme_stylebox_override("panel", UIKit.box(MobileUI.GLASS, Color(1, 1, 1, 0.14), 1, 8, Vector2(14, 12)))
-	var col := UIW.vbox(8)
-	var head := UIW.hbox(8)
-	var t := UIKit.label(title.to_upper(), 22, UIKit.TEXT, true, 800)
-	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	head.add_child(t)
-	if tag != "":
-		head.add_child(MobileUI.badge(tag, UIKit.BAD))
-	col.add_child(head)
-	if left_s > 0:
-		col.add_child(MobileUI.badge(Progression.fmt_left(left_s), Color(0, 0, 0, 0.7), UIKit.TEXT, "clock"))
-	for l: String in lines:
-		var r := UIW.hbox(8)
-		r.add_child(MobileUI.Icon.make("gift", 18, MobileUI.GOLD))
-		var ll := UIKit.label(l, 17, UIKit.TEXT, true, 600)
-		ll.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		ll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		r.add_child(ll)
-		col.add_child(r)
-	var fill := Control.new()
-	fill.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	col.add_child(fill)
-	action.size_flags_horizontal = Control.SIZE_FILL
-	col.add_child(action)
-	if money:
-		col.add_child(UIW.muted(I18n.t("Costs real money."), 12))
-	p.add_child(col)
-	return p
+## The offers side by side, off the right edge of the screen; room after the last one.
+static func _strip(cards: Array) -> ScrollContainer:
+	var end := Control.new()
+	end.custom_minimum_size.x = MobileKit.r(MobileKit.PAD - 0.9)
+	end.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return MobileKit.strip(cards + [end])
 
-static func _flow() -> HFlowContainer:
-	var f := HFlowContainer.new()
-	f.add_theme_constant_override("h_separation", 14)
-	f.add_theme_constant_override("v_separation", 14)
-	return f
+# ----------------------------------------------------------------- cards ---
 
-static func _money_button(app: App, title: String, lines: Array, price: float) -> Button:
-	return MobileUI.buy_button(I18n.t("Buy"), StoreScreen.money(price), "", func() -> void:
-		StoreScreen.checkout(app, title, lines.map(func(l: String) -> Array: return [l, ""]), price))
+## An offer: its tags on top, a picture, the title, a line, then what it costs. opts: tags ([Control]), picture (a
+## Control in the middle), photo / focus / glow / color / edge / shade (MobileKit.card_face), size (the title's), money.
+static func _card(w: float, title: String, body: Variant, action: Control, opts: Dictionary = {}) -> Control:
+	var c := MobileKit.vbox(0.0)
+	var tags := MobileKit.row(opts.get("tags", []), 0.5)
+	tags.custom_minimum_size.y = MobileKit.r(2.4)
+	c.add_child(tags)
+	if opts.has("picture"):
+		c.add_child(opts.picture)
+	else:
+		c.add_child(MobileKit.gap())
+	c.add_child(MobileKit.wrap(MobileKit.title(title, float(opts.get("size", 2.0)))))
+	var b: Control = body if body is Control else MobileKit.wrap(MobileKit.text(str(body), 1.3, Color("dfe2e8")))
+	c.add_child(MobileKit.pad(b, 0.0, 0.2, 0.0, 0.8))
+	c.add_child(action)
+	if opts.get("money", false):
+		var note := MobileKit.text(I18n.t("Costs real money."), 1.15, MobileKit.SOFT)
+		note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		c.add_child(MobileKit.pad(note, 0.0, 0.2, 0.0, -0.5))
+	var o := {"w": w, "color": MobileKit.PANEL2, "pad": Vector2(1.3, 1.2), "shade": UP, "focus": Vector2(0.5, 0.46)}
+	o.merge(opts, true)
+	var face := MobileKit.card_face(c, o)
+	face.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	face.clip_contents = true
+	return face
+
+## A picture that takes the height left, `share` of its place wide: its edges run off the card. `tall`: the same in
+## height (a car's picture has empty room over and under the car).
+static func big(t: TextureRect, share: float, tall: float = 1.0) -> Control:
+	var c := Control.new()
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	t.custom_minimum_size = Vector2.ZERO
+	t.anchor_left = 0.5 - share * 0.5
+	t.anchor_right = 0.5 + share * 0.5
+	t.anchor_top = 0.5 - tall * 0.5
+	t.anchor_bottom = 0.5 + tall * 0.5
+	c.add_child(t)
+	return c
+
+static func _tag(t: String, c: Color = MobileKit.HOT) -> Control:
+	return MobileKit.tag(t, c, MobileKit.on(c) if c != MobileKit.HOT else Color.WHITE)
+
+static func _left(s: int) -> Control:
+	return MobileKit.tag(Progression.fmt_left(s), Color(0, 0, 0, 0.7), Color.WHITE, "timer")
+
+## A price in money: it opens the checkout.
+static func _price(app: App, title: String, lines: Array, price: float) -> Control:
+	return MobileKit.btn(StoreScreen.money(price), "buy", func() -> void:
+		StoreScreen.checkout(app, title, lines.map(func(l: String) -> Array: return [l]), price), {"tip": I18n.t("Buy")})
+
+## A heap of credits or coins, as wide as its card.
+static func _heap(file: String) -> Control:
+	return big(MobileKit.picture(file), 1.24)
 
 # --------------------------------------------------------------- for you ---
 
-static func _for_you(app: App, st: Dictionary, rerender: Callable) -> Control:
-	var f := _flow()
+static func _for_you(app: App, ctl: Dictionary) -> Array:
+	var out: Array = []
 	var left := Shop.starter_left_s()
 	if left > 0:
 		var lines: Array = [Shop.reward_text(["credits", Shop.STARTER.credits]), Shop.reward_text(["coins", Shop.STARTER.coins]), Shop.reward_text(["blueprints", Shop.STARTER.blueprints])]
-		f.add_child(_offer(I18n.t("Starter pack"), lines, I18n.t("Once only"), left, _money_button(app, I18n.t("Starter pack"), lines, Shop.STARTER.price), true))
-	var d := Shop.deal("day")
-	var dl: Array = d.deal
-	f.add_child(_offer(I18n.t(dl[1]), Shop.contents_text(dl[2]), dl[4], d.left_s, _money_button(app, I18n.t(dl[1]), Shop.contents_text(dl[2]), dl[3]), true))
-	var vip := MobileUI.main_button(I18n.t("See VIP"), func() -> void: st.cat = "vip"; rerender.call())
-	f.add_child(_offer(I18n.t("VIP membership"), [I18n.t(Shop.VIP.perks[0]), I18n.t(Shop.VIP.perks[1])], I18n.t("{n} days free", {"n": Shop.VIP.trialDays}), 0, vip, false))
-	if Shop.has_free():
-		f.add_child(_offer(I18n.t("Free rewards"), [I18n.t("A gift every day and free packs")], "", 0,
-			MobileUI.main_button(I18n.t("Open"), func() -> void: st.cat = "free"; rerender.call()), false))
-	return f
-
-# ----------------------------------------------------------------- deals ---
-
-static func _deals(app: App, _rerender: Callable) -> Control:
-	var f := _flow()
+		out.append(_card(34.0, I18n.t("Starter pack"), ", ".join(PackedStringArray(lines)), _price(app, I18n.t("Starter pack"), lines, Shop.STARTER.price),
+			{"photo": "pack_inicio", "focus": Vector2(0.5, 1.0), "shade": WIDE, "size": 3.4, "money": true, "tags": [_tag(I18n.t("Once only")), _left(left)]}))
 	for per: Array in [["day", "Daily deal"], ["week", "Weekly deal"], ["month", "Monthly deal"]]:
 		var d := Shop.deal(per[0])
 		var dl: Array = d.deal
 		var lines := Shop.contents_text(dl[2])
-		f.add_child(_offer(I18n.t(per[1]) + " · " + I18n.t(dl[1]), lines, dl[4], d.left_s, _money_button(app, I18n.t(dl[1]), lines, dl[3]), true))
-	return f
+		var opts := {"money": true, "tags": [_tag(str(dl[4])), _left(d.left_s)]}
+		var look: String = DEAL_LOOK[dl[0]]
+		if look.begins_with("credit_"):
+			opts.merge({"picture": _heap(look), "glow": SILVER})
+		else:
+			opts.photo = look
+		var body := MobileKit.col([MobileKit.text(I18n.t(per[1]), 1.25, MobileKit.GO, 700), MobileKit.wrap(MobileKit.text(", ".join(PackedStringArray(lines)), 1.25, Color("dfe2e8")))], -0.1)
+		out.append(_card(21.0, I18n.t(dl[1]), body, _price(app, I18n.t(dl[1]), lines, dl[3]), opts))
+	var ads: Array = [I18n.t("No more ads between races"), I18n.t("Rewarded ads stay: they are your choice")]
+	out.append(_card(21.0, I18n.t("Remove ads"), ". ".join(PackedStringArray(ads)) + ".", _price(app, I18n.t("Remove ads"), ads, Shop.REMOVE_ADS), {"photo": "tienda_anuncios", "focus": Vector2(0.5, 0.64), "money": true}))
+	out.append(_card(21.0, I18n.t("VIP membership"), I18n.t(Shop.VIP.perks[0]), MobileKit.btn(I18n.t("See VIP"), "go", func() -> void: ctl.open.call("vip")),
+		{"photo": "vip", "focus": Vector2(0.74, 0.5), "tags": [_tag(I18n.t("{n} days free", {"n": Shop.VIP.trialDays}), MobileKit.GO)]}))
+	if Shop.has_free():
+		out.append(_card(21.0, I18n.t("Free rewards"), I18n.t("A gift every day and free packs"), MobileKit.btn(I18n.t("Open"), "go", func() -> void: ctl.open.call("free")), {"photo": "tienda_regalo"}))
+	return out
 
 # ------------------------------------------------------------------ cars ---
 
-static func _cars(app: App) -> Control:
-	var f := _flow()
+static func _cars(app: App) -> Array:
+	var out: Array = []
 	for c: Dictionary in CarsDb.selectable():
 		if Garage.owns(c.id):
 			continue
-		var p := PanelContainer.new()
-		p.custom_minimum_size = Vector2(300, 0)
-		p.add_theme_stylebox_override("panel", UIKit.box(MobileUI.GLASS, Garage.RARITY_COLOUR[Garage.rarity(c.id)], 1, 8, Vector2(10, 10)))
-		var col := UIW.vbox(6)
-		# (the far model's small picture, as the car screen's strip: 120 high asked for the near models, loaded one after the
-		# other on the main thread, and the test stalled)
-		col.add_child(CarStudio.picture_rect(c, CarStudio.my_livery(), Vector2(0, 80)))
-		col.add_child(UIKit.label(str(c.name).to_upper(), 18, UIKit.TEXT, true, 700))
-		col.add_child(MobileUI.rarity_tag(c.id))
-		col.add_child(UIKit.label(I18n.t("{n}/{m} blueprints", {"n": Garage.blueprints(c.id), "m": Garage.blueprints_needed(c.id)}), 15, UIKit.SOFT, true, 600))
 		var id: String = c.id
-		col.add_child(MobileUI.buy_button(I18n.t("View"), StoreScreen.fmt(Garage.price(c.id)), "credit", func() -> void: MobileCars.show(app, id)))
-		p.add_child(col)
-		f.add_child(p)
-	if f.get_child_count() == 0:
-		f.add_child(UIKit.label(I18n.t("Every car is in your garage."), 20, UIKit.SOFT, true, 600))
-	return f
+		var n := Garage.blueprints(id)
+		var need := Garage.blueprints_needed(id)
+		var bp := MobileKit.row([MobileKit.icon("blueprint", 1.8), MobileKit.bar(n / float(need), MobileKit.BLUEPRINT), MobileKit.text("%d/%d" % [n, need], 1.25, Color.WHITE, 700)], 0.6)
+		bp.tooltip_text = I18n.t("{n}/{m} blueprints", {"n": n, "m": need})
+		var body := MobileKit.col([MobileKit.row([MobileKit.rarity_tag(id), MobileKit.text(I18n.t("{n} PR", {"n": MobileKit.rating(id)}), 1.3, Color.WHITE, 700)], 0.7), bp], 0.8)
+		out.append(_card(21.0, short_car(c), body, MobileKit.btn("", "buy", func() -> void: MobileCars.show(app, id), {"price": StoreScreen.fmt(Garage.price(id)), "tip": I18n.t("View")}),
+			{"picture": big(car_picture(c), 1.6, 1.5), "glow": [Color("3a3d47"), MobileKit.PANEL2]}))
+	if out.is_empty():
+		out.append(_card(34.0, I18n.t("Every car is in your garage."), I18n.t("Their parts are the next step: every car has its own."), MobileKit.btn(I18n.t("Garage"), "white", func() -> void: MobileCars.show(app)), {"photo": "tienda_pit", "size": 2.6}))
+	return out
+
+## A car's name without its maker's.
+static func short_car(c: Dictionary) -> String:
+	return str(c.get("name", "")).trim_prefix(str(c.get("manufacturer", ""))).strip_edges()
+
+## A car in its own paint, from the near model, as large as its place.
+static func car_picture(c: Dictionary) -> TextureRect:
+	return CarStudio.picture_rect(c, CarStudio.livery_of(str(c.id)), Vector2.ZERO)
 
 # ----------------------------------------------------------------- coins ---
 
-## Coin packs with their bonus as "+N %" and the references' tags (reference 058).
-static func _coins(app: App) -> Control:
-	var f := _flow()
-	for pk: Dictionary in StoreScreen.PACKS:
+## The coin packs, their bonus as "+N %".
+static func _coins(app: App) -> Array:
+	var out: Array = []
+	for i in StoreScreen.PACKS.size():
+		var pk: Dictionary = StoreScreen.PACKS[i]
 		var total := int(pk.coins) + int(pk.bonus)
 		var more := roundi(100.0 * int(pk.bonus) / maxf(1.0, float(pk.coins)))
-		var tag := I18n.t(str(pk.tag)) if str(pk.tag) != "" and not str(pk.tag).begins_with("+") else ("+%d %%" % more if more > 0 else "")
-		var lines: Array = [I18n.t("{n} coins", {"n": StoreScreen.fmt(total)})]
+		var top: bool = pk.tag == "Most popular"
+		var tags: Array = []
+		if str(pk.tag) != "" and not str(pk.tag).begins_with("+"):
+			tags.append(_tag(I18n.t(str(pk.tag)), MobileKit.GO if top else Color.WHITE))
+		if more > 0:
+			tags.append(_tag("+%d %%" % more, Color.WHITE))
+		var name := I18n.t("{n} coins", {"n": StoreScreen.fmt(total)})
+		var lines: Array = [name]
 		if more > 0:
 			lines.append(I18n.t("{n} more than the base pack", {"n": "%d %%" % more}))
-		f.add_child(_offer(I18n.t("{n} coins", {"n": StoreScreen.fmt(total)}), lines, tag, 0, _money_button(app, I18n.t("{n} coins", {"n": StoreScreen.fmt(total)}), lines, float(pk.price)), true, 260.0))
-	return f
+		var opts := {"picture": _heap("coin_%d" % mini(3, i)), "glow": GOLD, "size": 2.8, "money": true, "tags": tags}
+		if top:
+			opts.edge = MobileKit.GO
+		out.append(_card(17.5, StoreScreen.fmt(total), I18n.t("coins"), _price(app, name, lines, float(pk.price)), opts))
+	return out
 
-# ------------------------------------------------------------- cosmetics ---
+# ----------------------------------------------------------------- paint ---
 
-static func _cosmetics(app: App, rerender: Callable) -> Control:
-	var col := UIW.vbox(12)
-	col.add_child(UIW.muted(I18n.t("Paint and parts for coins. Until the store opens they are free on the Paint page."), 15))
-	var f := _flow()
+## Paint and parts for coins, each on your car.
+static func _paint(app: App, redraw: Callable) -> Array:
+	var out: Array = []
+	var car := CarStudio.my_car()
 	for it: Dictionary in StoreScreen.ITEMS:
 		var item := it
-		var b := MobileUI.buy_button(I18n.t("Unlock"), StoreScreen.fmt(int(it.price)), "coin", func() -> void: StoreScreen.spend_item(app, item, rerender))
-		f.add_child(_offer(I18n.t(it.name), [I18n.t(it.kind)], "", 0, b, false, 240.0))
-	col.add_child(f)
-	return col
+		var paint := CarStudio.my_livery().duplicate()
+		paint.merge(it.change, true)
+		var b: Control
+		if StoreScreen.owns_item(it):
+			b = MobileKit.btn(I18n.t("Unlocked"), "dark", Callable(), {"icon": "check"}).off(true)
+		else:
+			b = MobileKit.btn("", "buy", func() -> void: StoreScreen.spend_item(app, item, redraw), {"price": StoreScreen.fmt(int(it.price)), "currency": "coin", "tip": I18n.t("Unlock")})
+		out.append(_card(19.0, I18n.t(it.name), I18n.t(it.kind), b, {"picture": big(CarStudio.picture_rect(car, paint, Vector2.ZERO), 1.6, 1.5), "glow": [Color("3a3d47"), MobileKit.PANEL2]}))
+	out.append(_card(19.0, I18n.t("Free for now"), I18n.t("Paint and parts for coins. Until the store opens they are free on the Paint page."), MobileKit.btn(I18n.t("Paint"), "white", func() -> void: MobilePaint.show(app)), {"photo": "tienda_pit"}))
+	return out
 
 # ------------------------------------------------------------------- VIP ---
 
 static func _vip(app: App) -> Control:
-	var col := UIW.vbox(12)
-	col.add_child(UIKit.label(I18n.t("Be a VIP member").to_upper(), 34, MobileUI.GOLD, true, 800))
-	for perk: String in Shop.VIP.perks:
-		var r := UIW.hbox(10)
-		r.add_child(MobileUI.Icon.make("star", 22, MobileUI.GOLD))
-		r.add_child(UIKit.label(I18n.t(perk), 19, UIKit.TEXT, true, 600))
-		col.add_child(r)
 	var price := float(Shop.VIP.price)
-	var b := MobileUI.buy_button(I18n.t("Subscribe"), I18n.t("{p} a month", {"p": StoreScreen.money(price)}), "", func() -> void:
+	var c := MobileKit.vbox(0.2)
+	c.alignment = BoxContainer.ALIGNMENT_END
+	c.add_child(MobileKit.title(I18n.t("VIP member"), 3.6))
+	for perk: String in Shop.VIP.perks:
+		c.add_child(MobileKit.row([MobileKit.icon("check", 1.6, MobileKit.GO), MobileKit.text(I18n.t(perk), 1.35)], 0.8))
+	var go := MobileKit.btn(I18n.t("Try {n} days free", {"n": Shop.VIP.trialDays}), "go", func() -> void:
 		StoreScreen.checkout(app, I18n.t("VIP membership"), [[I18n.t("{n} days free, then monthly", {"n": Shop.VIP.trialDays}), StoreScreen.money(price)]], price))
-	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	b.custom_minimum_size = Vector2(420, 58)
-	col.add_child(b)
-	var fine := UIW.muted(I18n.t("{n}-day free trial, then {p} a month until you cancel. It renews by itself unless turned off at least 24 hours before the period ends; cancel at any time in Google Play › Subscriptions. Costs real money.", {"n": Shop.VIP.trialDays, "p": StoreScreen.money(price)}), 13)
-	fine.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	col.add_child(fine)
-	col.add_child(UIW.hair())
-	var lines: Array = [I18n.t("No more ads between races"), I18n.t("Rewarded ads stay: they are your choice")]
-	var row := _flow()
-	row.add_child(_offer(I18n.t("Remove ads"), lines, "", 0, _money_button(app, I18n.t("Remove ads"), lines, Shop.REMOVE_ADS), true, 360.0))
-	col.add_child(row)
-	return col
+	c.add_child(MobileKit.pad(MobileKit.row([go, MobileKit.wrap(MobileKit.text(I18n.t("Then {p} a month. Cancel any time.", {"p": StoreScreen.money(price)}), 1.35), 14.0)], 1.2), 0.0, 0.4, 0.0, 0.3))
+	var fine := MobileKit.wrap(MobileKit.text(I18n.t("{n}-day free trial, then {p} a month until you cancel. It renews by itself unless turned off at least 24 hours before the period ends; cancel at any time in Google Play › Subscriptions. Costs real money.", {"n": Shop.VIP.trialDays, "p": StoreScreen.money(price)}), 1.15, MobileKit.SOFT, 500), 40.0)
+	fine.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	c.add_child(fine)
+	var black := Color("0b0908")
+	var opts := {"photo": "vip", "color": black, "pad": Vector2(1.8, 1.2)}
+	if narrow():
+		# a squarer screen: the car along the top, the words under it
+		opts.merge({"part": 0.46, "focus": Vector2(0.62, 0.5), "shade": [[0.0, 1.0], [0.54, 1.0], [0.72, 0.0]]})
+	else:
+		opts.merge({"focus": Vector2(0.4, 0.5), "dir": "right", "shade": [[0.0, 0.9], [0.18, 0.9], [0.4, 0.72], [0.66, 0.0]]})
+	opts.shade_color = black
+	return MobileKit.card_face(c, opts)
+
+## A 16:9 screen or squarer.
+static func narrow() -> bool:
+	return MobileKit.screen.x / MobileKit.screen.y < 1.95
 
 # ------------------------------------------------------------------ free ---
 
-static func _free(app: App, rerender: Callable) -> Control:
-	var f := _flow()
+static func _free(app: App, redraw: Callable) -> Array:
 	# the gift of the day
-	var gift := MobileUI.main_button(I18n.t("Claim") if Shop.gift_ready() else I18n.t("Tomorrow"), func() -> void:
-		var r := Shop.claim_gift()
-		if not r.is_empty():
-			MobileUI.reward_popup(app, I18n.t("Daily gift"), r)
-		rerender.call())
-	gift.disabled = not Shop.gift_ready()
-	f.add_child(_offer(I18n.t("Daily gift"), [Shop.reward_text(["credits", 5000])], "", 0, gift, false, 280.0))
+	var gift := MobileKit.btn(I18n.t("Claim") if Shop.gift_ready() else I18n.t("Tomorrow"), "go" if Shop.gift_ready() else "dark", func() -> void:
+		MobileHome.claim(app, func() -> Array:
+			Shop.claim_gift()
+			redraw.call()
+			return []))
+	gift.off(not Shop.gift_ready())
+	var out: Array = [_card(18.4, I18n.t("Daily gift"), I18n.t("5,000 credits, every day"), gift, {"photo": "tienda_regalo"})]
 	# the free pack: an ad, then one draw, its odds shown (decision C)
-	var odds: Array = []
+	var odds := MobileKit.vbox(0.1)
 	for o: Array in Shop.FREE_PACK_ODDS:
-		odds.append("%d %%: %s" % [int(o[0]), Shop.odds_text(o)])
-	var pk := MobileUI.buy_button(I18n.t("Watch ad"), I18n.t("{n} left", {"n": Shop.free_packs_left()}), "tv", func() -> void:
+		odds.add_child(MobileKit.row([MobileKit.sized(MobileKit.text("%d %%" % int(o[0]), 1.3, MobileKit.GO, 700), 3.4), MobileKit.text(Shop.odds_text(o), 1.3, Color("dfe2e8"))], 0.4))
+	var left := Shop.free_packs_left()
+	var pack := MobileKit.btn(I18n.t("Watch, {n} left", {"n": left}) if left > 0 else I18n.t("Tomorrow"), "white", func() -> void:
 		MobileAds.rewarded(app, I18n.t("A free pack"), func(ok: bool) -> void:
-			if ok:
-				var line := Shop.open_free_pack()
-				if line != "":
-					MobileUI.reward_popup(app, I18n.t("Free pack"), [line])
-			rerender.call()))
-	pk.disabled = Shop.free_packs_left() <= 0
-	f.add_child(_offer(I18n.t("Free pack"), odds, I18n.t("Odds shown"), 0, pk, false, 360.0))
-	# the ad ladder (reference 036): each step takes more ads and gives more
-	var ladder := UIW.hbox(10)
+			if not ok:
+				return
+			var line := Shop.open_free_pack()
+			redraw.call()
+			MobileKit.wallet_now(app)
+			if line != "":
+				MobileUI.reward_popup(app, I18n.t("Free pack"), [[_picture_of(line), line]], "chest")), {"icon": "video"})
+	pack.off(left <= 0)
+	out.append(_card(21.4, I18n.t("Free pack"), odds, pack, {"photo": "tienda_planos", "tags": [_tag(I18n.t("Odds shown"), Color.WHITE)]}))
+	out.append(_relay(app, redraw))
+	return out
+
+## The picture for a reward's line ("12,000 credits").
+static func _picture_of(line: String) -> String:
+	return "credit" if line.contains(I18n.t("credits")) else ("blueprint" if line.contains(I18n.t("blueprints")) else "star")
+
+## The ad relay (reference 036): each step takes more ads and gives more.
+static func _relay(app: App, redraw: Callable) -> Control:
+	var c := MobileKit.vbox(0.5)
+	c.add_child(MobileKit.title(I18n.t("Ad relay"), 2.0))
+	c.add_child(MobileKit.wrap(MobileKit.text(I18n.t("Each step takes a few ads and gives more. It starts again every day."), 1.2, MobileKit.SOFT)))
 	for i in Shop.LADDER.size():
 		var step: Array = Shop.LADDER[i]
+		# (without the car they are for: the whole line has to fit)
+		var gives := I18n.t("{n} blueprints", {"n": int(step[1][1])}) if step[1][0] == "blueprints" else Shop.reward_text(step[1])
 		var done := i < Shop.ladder_step()
-		var current := i == Shop.ladder_step()
-		var p := PanelContainer.new()
-		p.custom_minimum_size = Vector2(200, 170)
-		p.add_theme_stylebox_override("panel", UIKit.box(MobileUI.GLASS, MobileUI.MAIN if current else Color(1, 1, 1, 0.12), 2 if current else 1, 8, Vector2(10, 10)))
-		var col := UIW.vbox(6)
-		col.add_child(UIKit.label(I18n.t("Step {n}", {"n": i + 1}).to_upper(), 16, UIKit.SOFT, true, 700))
-		var rl := UIKit.label(Shop.reward_text(step[1]), 17, UIKit.TEXT, true, 700)
-		rl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		col.add_child(rl)
-		var fill := Control.new()
-		fill.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		col.add_child(fill)
+		var now := i == Shop.ladder_step()
+		var what := MobileKit.col([MobileKit.text(I18n.t("Step {n}", {"n": i + 1}), 1.2, MobileKit.SOFT), MobileKit.trim(MobileKit.text(gives, 1.3, Color.WHITE, 700))], 0.0)
+		what.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		what.alignment = BoxContainer.ALIGNMENT_CENTER
+		var row := MobileKit.row([MobileKit.icon("credit" if step[1][0] == "credits" else "blueprint", 2.6), what], 0.9)
 		if done:
-			col.add_child(UIKit.label(I18n.t("Collected"), 16, UIKit.GOOD, true, 700))
-		elif current:
-			var watched := Shop.ladder_ads()
-			col.add_child(MobileUI.buy_button("%d/%d" % [watched, int(step[0])], "", "tv", func() -> void:
+			row.add_child(MobileKit.icon("check", 2.0, MobileKit.BUY))
+			row.add_child(MobileKit.text(I18n.t("Collected"), 1.35, MobileKit.BUY, 700))
+		elif now:
+			row.add_child(MobileKit.btn("%d/%d" % [Shop.ladder_ads(), int(step[0])], "go", func() -> void:
 				MobileAds.rewarded(app, Shop.reward_text(step[1]), func(ok: bool) -> void:
-					if ok:
+					if not ok:
+						return
+					MobileHome.claim(app, func() -> Array:
 						var line := Shop.ladder_watched()
-						if line != "":
-							MobileUI.reward_popup(app, I18n.t("Ad relay"), [line])
-					rerender.call())))
+						redraw.call()
+						return [line] if line != "" and step[1][0] != "credits" else [])), {"icon": "video", "h": 3.8, "tip": I18n.t("Watch ad")}))
 		else:
-			col.add_child(MobileUI.Icon.make("lock", 22, UIKit.SOFT))
-		p.add_child(col)
-		ladder.add_child(p)
-	var lcol := UIW.vbox(8)
-	lcol.add_child(UIKit.label(I18n.t("Ad relay").to_upper(), 22, UIKit.TEXT, true, 800))
-	lcol.add_child(UIW.muted(I18n.t("Each step takes a few ads and gives more. It starts again every day."), 14))
-	lcol.add_child(ladder)
-	var col2 := UIW.vbox(18)
-	col2.add_child(f)
-	col2.add_child(lcol)
-	return col2
+			row.add_child(MobileKit.icon("lock-simple", 1.9, MobileKit.SOFT))
+		var line := MobileKit.panel(row, Vector2(1.1, 0.3), Color(1, 1, 1, 0.1 if now else 0.05), 0.8)
+		line.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		c.add_child(line)
+	var face := MobileKit.card_face(c, {"w": 26.0, "color": MobileKit.PANEL2, "pad": Vector2(1.2, 1.1)})
+	face.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	face.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return face
+
+# ----------------------------------------------------------------- codes ---
+
+## A promotional code, and your own invite with what it gives.
+static func _codes(app: App) -> Control:
+	var c := MobileKit.vbox(0.8)
+	c.add_child(MobileKit.title(I18n.t("Promotional code"), 1.75 if narrow() else 2.0))
+	c.add_child(MobileKit.wrap(MobileKit.text(I18n.t("Codes come from events, partners, streams and the newsletter. One use per account."), 1.3, MobileKit.SOFT)))
+	var code := MobileKit.Edit.new("XXXX-XXXX", 20, 2.0)
+	code.text_changed.connect(func(t: String) -> void: code.text = t.to_upper(); code.caret_column = code.text.length())
+	var msg := MobileKit.wrap(MobileKit.text("", 1.35, Color.WHITE, 700))
+	var go := MobileKit.btn(I18n.t("Redeem"), "go", Callable())
+	var redeem := func() -> void:
+		go.disabled = true
+		var before := StoreScreen.coins()
+		var r: Dictionary = await StoreScreen.redeem(code.text)
+		if not is_instance_valid(msg):
+			return
+		go.disabled = false
+		msg.text = r.text
+		msg.add_theme_color_override("font_color", MobileKit.BUY if r.ok else Color("ff8d86"))
+		if r.ok:
+			code.text = ""
+			MobileKit.earn(app, "coin", MobileKit.press_at, before)
+	go.pressed.connect(redeem)
+	code.text_submitted.connect(func(_t: String) -> void: redeem.call())
+	c.add_child(code)
+	c.add_child(go)
+	c.add_child(msg)
+	c.add_child(MobileKit.gap())
+	if not StoreScreen.signed_in():
+		c.add_child(MobileKit.wrap(MobileKit.text(I18n.t("Try the preview's codes: WELCOME500, GRIDCORSA, SPA2026."), 1.2, MobileKit.SOFT)))
+	var left := MobileKit.card_face(c, {"w": 18.2 if narrow() else 23.0, "color": MobileKit.PANEL, "pad": Vector2(1.5, 1.1)})
+
+	var inv := StoreScreen.my_invite()
+	var d := MobileKit.vbox(0.3)
+	d.add_child(MobileKit.title(I18n.t("Invite friends"), 2.0))
+	d.add_child(MobileKit.wrap(MobileKit.text(I18n.t("They get coins to start with, you get coins when they race."), 1.3, MobileKit.SOFT)))
+	var mine := MobileKit.title(str(inv.code), 2.1 if narrow() else 2.8, MobileKit.GO)
+	mine.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var copy := func(what: String, note: String) -> Callable:
+		return func() -> void:
+			DisplayServer.clipboard_set(what)
+			app.toast(note)
+	d.add_child(MobileKit.row([mine, MobileKit.btn(I18n.t("Copy code"), "white", copy.call(inv.code, I18n.t("Code copied")), {"h": 3.8, "size": 1.3}),
+		MobileKit.btn(I18n.t("Copy link"), "dark", copy.call(inv.link, I18n.t("Link copied")), {"h": 3.8, "size": 1.3})], 0.7))
+	for r: Array in StoreScreen.invite_rewards():
+		var line := MobileKit.panel(MobileKit.row([_filling(MobileKit.text(r[0], 1.3)), MobileKit.text(r[1], 1.3, MobileKit.GO, 700)], 0.8), Vector2(1.0, 0.2), Color(1, 1, 1, 0.06), 0.6)
+		line.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		d.add_child(line)
+	d.add_child(MobileKit.row([MobileKit.text(I18n.t("Friends joined: {j} · racing: {n} of 3", {"j": inv.joined, "n": inv.racing}), 1.25, MobileKit.SOFT), MobileKit.bar(minf(1.0, inv.racing / 3.0), MobileKit.GO)], 1.0))
+	var right := MobileKit.card_face(d, {"color": MobileKit.PANEL, "pad": Vector2(1.5, 1.1)})
+	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return MobileKit.row([left, right], 0.9)
+
+# --------------------------------------------------------------- windows ---
+
+## The checkout preview of something bought with money (StoreScreen.checkout): what is bought, what it costs, who takes
+## the payment, the pay button (off: no payment is switched on) and the terms. lines: [what, (how much)].
+static func checkout(app: App, title: String, lines: Array, price: float) -> void:
+	var m := MobileKit.modal(app, title, Callable(), 72.0, "checkout")
+	var b: VBoxContainer = m.body
+	var order := MobileKit.vbox(0.5)
+	for l: Array in lines:
+		order.add_child(MobileKit.row([MobileKit.icon("check", 1.5, MobileKit.BUY), _filling(MobileKit.text(str(l[0]), 1.4))] + ([MobileKit.text(str(l[1]), 1.4, MobileKit.GO, 700)] if l.size() > 1 else []), 0.8))
+	order.add_child(MobileKit.gap())
+	var total := MobileKit.title(I18n.t("Total"), 1.9)
+	total.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	order.add_child(MobileKit.row([total, MobileKit.title(StoreScreen.money(price), 2.6)]))
+	order.add_child(_filling(MobileKit.text(I18n.t("VAT included where it applies (shown in your local currency in the real store)."), 1.15, MobileKit.SOFT)))
+	var who := "Google Play" if OS.has_feature("android") else ("Apple Pay" if OS.has_feature("ios") else I18n.t("payment"))
+	var pay := MobileKit.btn(I18n.t("Pay {p}", {"p": StoreScreen.money(price)}), "buy", Callable(), {"tip": I18n.t("Payments are not switched on in this preview")})
+	pay.disabled = true
+	pay.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var how := MobileKit.col([MobileKit.tag(I18n.t("Preview"), MobileKit.GO, MobileKit.INK), _filling(MobileKit.text(StoreScreen.preview_text(), 1.25, MobileKit.SOFT)),
+		_filling(MobileKit.text(I18n.t("You would finish paying in a {m} window, then come back here.", {"m": who}), 1.25)), MobileKit.gap(),
+		MobileKit.row([MobileKit.btn(I18n.t("Cancel"), "dark", m.close, {"w": 10.0}), pay])], 0.8)
+	var halves := MobileKit.row([MobileKit.panel(order, Vector2(1.3, 1.1), Color(1, 1, 1, 0.06), 0.9), how], 1.6)
+	for half: Control in halves.get_children():
+		half.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.add_child(halves)
+	b.add_child(_filling(MobileKit.text(I18n.t(StoreScreen.FINE_PRINT), 1.15, MobileKit.SOFT, 500)))
+	UIW.focus_first.call_deferred(b)
+
+## A text that wraps and takes the width left.
+static func _filling(l: Label) -> Label:
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return MobileKit.wrap(l)
+
+## Unlocking an item with coins (StoreScreen.spend_item): the balance before and after; `redraw` once it is yours.
+static func unlock(app: App, it: Dictionary, redraw: Callable) -> void:
+	var m := MobileKit.modal(app, I18n.t(it.name), Callable(), 44.0, "unlock")
+	var b: VBoxContainer = m.body
+	if StoreScreen.signed_in():
+		# the real balance is not spent before the store opens: until then everything on the Paint page is free
+		b.add_child(_filling(MobileKit.text(I18n.t("Unlocking with coins opens with the store. Until then this, and everything else on the Paint page, is free: choose it there."), 1.5, MobileKit.SOFT)))
+		b.add_child(MobileKit.btn(I18n.t("OK"), "go", m.close))
+	else:
+		var price := int(it.price)
+		var have := StoreScreen.coins()
+		for r: Array in [[I18n.t("Your coins"), have], [I18n.t("Price"), -price], [I18n.t("Left after"), have - price]]:
+			b.add_child(MobileKit.row([_filling(MobileKit.text(r[0], 1.5, MobileKit.SOFT)), MobileKit.icon("coin", 2.0), MobileKit.text(StoreScreen.fmt(r[1]), 1.6, Color("ff8d86") if r[1] < 0 and r[1] != -price else Color.WHITE, 700)], 0.6))
+		var go: MobileKit.Tap
+		if have >= price:
+			go = MobileKit.btn(I18n.t("Unlock for {n} coins", {"n": StoreScreen.fmt(price)}), "buy", func() -> void:
+				if StoreScreen.unlock_item(it):
+					m.close.call()
+					MobileKit.wallet_now(app)
+					redraw.call())
+		else:
+			go = MobileKit.btn(I18n.t("Get coins"), "go", func() -> void: m.close.call(); show(app, "coins"))
+		go.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.add_child(MobileKit.row([MobileKit.btn(I18n.t("Cancel"), "dark", m.close, {"w": 13.0}), go]))
+	# (a double tap's second press lands on this window's price)
+	UIW.rest_spending()
+	UIW.focus_first.call_deferred(b)

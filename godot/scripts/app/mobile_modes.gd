@@ -251,7 +251,7 @@ static func car_strip(cars: Array, pick: Callable, current: String = "") -> Cont
 		pic.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		c.add_child(pic)
 		c.add_child(MobileKit.trim(MobileKit.text(str(car.name).trim_prefix(str(car.get("manufacturer", ""))).strip_edges(), 1.35, Color.WHITE, 700)))
-		var opts := {"w": 17.0, "h": 11.4, "color": Color("2b2e37"), "pad": Vector2(1.1, 1.0), "radius": 1.0}
+		var opts := {"w": 17.0, "h": 11.4, "color": MobileKit.DARK, "pad": Vector2(1.1, 1.0), "radius": 1.0}
 		if id == current:
 			opts.edge = Color.WHITE
 		cards.append(MobileKit.card(c, pick.bind(id) if pick.is_valid() else Callable(), opts))
@@ -352,7 +352,7 @@ static func _events(app: App) -> void:
 	_tiles_page(app, "m_events", I18n.t("EVENTS"), I18n.t("Events"), func() -> void: show(app), [
 		UIW.default_focus(_tile(app, I18n.t("{track} sprint", {"track": short_name(app, w.track)}), func() -> void: start_weekly(app), {"photo": id, "big": true, "width": wide,
 			"focus": Vector2(float(MobileKit.FOCUS.get(id.trim_prefix("c_"), 0.5)), 0.5), "tag": [Progression.fmt_left(w.left_s), "timer", MobileKit.INK],
-			"sub": I18n.t("{n} laps, {b} rivals", {"n": int(w.laps), "b": int(w.bots)}),
+			"sub": MobileCircuit.laps(int(w.laps)) + ", " + I18n.t("{b} rivals", {"b": int(w.bots)}),
 			"extra": MobileKit.pad(MobileKit.row([MobileKit.icon("coins", 1.7, MobileKit.GO), MobileKit.text(I18n.t("Double credits"), 1.5, MobileKit.GO, 800)], 0.5), 0.0, 0.6, 0.0, 0.0)})),
 		_tile(app, I18n.t("Championship"), func() -> void: MobileChampionship.show(app), {"width": narrow, "photo": "splash", "focus": Vector2(0.56, 0.5),
 			"sub": I18n.t("Round {n} of {m}", {"n": champ.done + 1, "m": champ.rounds.size()}) if champ != null else I18n.t("A season on every circuit, points for the top ten")}),
@@ -412,18 +412,11 @@ static func _host(app: App) -> void:
 
 static func _join_dialog(app: App) -> void:
 	var m := MobileKit.modal(app, I18n.t("Join room"), Callable(), 44.0)
-	# in the upper half: the phone's keyboard takes the lower one
-	(m.root.get_child(1) as Control).offset_bottom = -MobileKit.r(14.0)
 	var b: VBoxContainer = m.body
-	var code := LineEdit.new()
-	code.max_length = 7
-	code.placeholder_text = I18n.t("Room code")
+	# (it moves up over the phone's keyboard by itself)
+	var code := MobileKit.Edit.new(I18n.t("Room code"), 7, 2.4)
 	code.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	code.custom_minimum_size = MobileKit.v(0.0, 5.6)
-	code.add_theme_font_override("font", MobileKit.font(800, false, 112))
-	code.add_theme_font_size_override("font_size", roundi(MobileKit.r(2.6)))
-	for st: String in ["normal", "focus"]:
-		code.add_theme_stylebox_override(st, MobileKit.box(Color(1, 1, 1, 0.1), 0.8, Vector2(1.4, 0.0), 0.2 if st == "focus" else 0.0))
+	code.custom_minimum_size.y = MobileKit.r(5.6)
 	b.add_child(code)
 	var msg := MobileKit.text("", 1.4, Color("ff8d86"), 700)
 	var go := func() -> void:

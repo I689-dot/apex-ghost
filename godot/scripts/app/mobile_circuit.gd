@@ -88,6 +88,10 @@ func _stroke(line: PackedVector2Array, c: Color, w: float) -> void:
 static func name_of(app: App, id: String) -> String:
 	return I18n.t(str(NAMES.get(id, app.track_entry(id).get("name", id))))
 
+## A race's length in laps, one read as one.
+static func laps(n: int) -> String:
+	return I18n.t("1 lap") if n == 1 else I18n.t("{n} laps", {"n": n})
+
 ## Where it is ("Stavelot, Belgium").
 static func place_of(app: App, id: String) -> String:
 	return I18n.t(str(LobbyScreen.LOCATION.get(str(app.track_entry(id).get("map", "")), "")))

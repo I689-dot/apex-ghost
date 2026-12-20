@@ -54,6 +54,11 @@ func _button(root: Node, ok: Callable) -> Button:
 			return b
 	return null
 
+## Its own text, or its label's (the phone menus' buttons: MobileKit.Tap).
+func _words(b: Button) -> String:
+	var l := b.find_children("*", "Label", true, false)
+	return b.text if b.text != "" or l.is_empty() else (l[0] as Label).text
+
 func _gear() -> Button:
 	return _button(app.ui, func(b: Button) -> bool: return b.text == "⚙" or b.tooltip_text == I18n.t("Settings"))
 
@@ -141,7 +146,7 @@ func _run() -> void:
 	_ok(_modals().size() == 2, "an ad over the dialog that asked for it, once (%d modals)" % _modals().size())
 	await get_tree().create_timer(MobileAds.REWARDED_S + 0.6).timeout
 	for i in 2:
-		var claim := _button(app.overlay_layer, func(b: Button) -> bool: return b.text.to_upper() == I18n.t("Claim reward").to_upper())
+		var claim := _button(app.overlay_layer, func(b: Button) -> bool: return _words(b).to_upper() == I18n.t("Claim reward").to_upper())
 		if claim != null:
 			claim.pressed.emit()
 		await _frames()

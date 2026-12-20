@@ -26,15 +26,7 @@ static func home(app: App, credits: int = 0, from: Vector2 = Vector2.ZERO) -> vo
 	app.leave()
 	if credits <= 0 or app.screen != "menu":
 		return
-	MobileKit.fly(app, "credit", from, 14)
-	for w: Node in app.get_tree().get_nodes_in_group("wallet_credit"):
-		if app.ui.is_ancestor_of(w):
-			var l: Label = w.find_children("*", "Label", true, false)[0]
-			var now := Progression.credits()
-			l.text = StoreScreen.fmt(now - credits)
-			var t := w.create_tween()
-			t.tween_interval(0.7)
-			t.tween_callback(func() -> void: MobileKit.count(l, now - credits, now, 0.9))
+	MobileKit.earn(app, "credit", from, Progression.credits() - credits)
 
 ## Your place in words: the wall's and the verdict.
 static func _verdict(m: Dictionary, pos: int) -> Array:
@@ -76,10 +68,7 @@ static func show(app: App, m: Dictionary, me: String, boss: String, next: Callab
 	if car.is_empty():
 		car = CarStudio.my_car()
 	var words := _verdict(m, pos)
-	var stage := MobileStage.show_car(app, "results", words[0], car)
-	if not good:
-		stage.dim(0.45)
-		stage.lights(0.62, Color("8d8f96"))
+	_stage(app, words[0], car, good)
 	var ink := MobileStage.ink_on_wall(CarStudio.livery_of(str(car.get("id", "")))) if good else Color.WHITE
 
 	# the left: the circuit, the verdict, the rival, the drivers round you
@@ -147,8 +136,8 @@ static func show(app: App, m: Dictionary, me: String, boss: String, next: Callab
 		# back takes the same step as Next (without it, back ran the page before the race's back action: the rewards were
 		# skipped and the room's connection was left open: the audit, A-APP-2)
 		app.back_to = on
-		for a: Array in _again(app, pos, race, career, ev, champ_next, car) if not won.is_empty() else []:
-			var b := MobileKit.btn(a[0], a[1], func() -> void: leave.call(a[2]), {"icon": a[3], "h": 4.8, "size": 1.5})
+		for a: Array in _again(app, pos, race, career, ev, champ_next, car, _stage.bind(app, words[0], car, good)) if not won.is_empty() else []:
+			var b := MobileKit.btn(a[0], a[1], (func() -> void: leave.call(a[2])) if a.size() < 5 else a[2], {"icon": a[3], "h": 4.8, "size": 1.5})
 			b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			acts.add_child(b)
 		acts.add_child(MobileKit.go_button(I18n.t("Next"), on, 19.0))
@@ -161,18 +150,24 @@ static func show(app: App, m: Dictionary, me: String, boss: String, next: Callab
 		p.move_child(paper, 0)
 	app.set_ui(p)
 
-## The buttons beside Next: [words, kind, what it does, icon]. A cup's race again or the career's next one, a quick
+## The studio behind the results: the car it was raced in, your place, the room dark and the floor grey off the podium.
+static func _stage(app: App, word: String, car: Dictionary, good: bool) -> void:
+	var stage := MobileStage.show_car(app, "results", word, car)
+	if not good:
+		stage.dim(0.45)
+		stage.lights(0.62, Color("8d8f96"))
+
+## The buttons beside Next: [words, kind, what it does, icon, (true: it does not end the page)]. A cup's race again or the career's next one, a quick
 ## race's or the week's event again; the parts shop after a career race off the podium.
-static func _again(app: App, pos: int, race: bool, career: bool, ev: Dictionary, champ: bool, car: Dictionary) -> Array:
+static func _again(app: App, pos: int, race: bool, career: bool, ev: Dictionary, champ: bool, car: Dictionary, back: Callable) -> Array:
 	if not race or champ:
 		return []
 	var podium := pos > 0 and pos <= 3
 	var out: Array = []
 	var id := str(car.get("id", ""))
 	if career and not podium and Garage.owns(id):
-		out.append([I18n.t("Upgrade"), "dark", func() -> void:
-			app.leave()
-			MobileCars.upgrades(app, id, func() -> void: app.show_menu()), "wrench"])
+		# (a page over this one, which waits for it: MobileCars.upgrades; `back` sets its studio as it was)
+		out.append([I18n.t("Upgrade"), "dark", func() -> void: MobileCars.upgrades(app, id, back), "wrench", true])
 	if career and podium:
 		var nx := Progression.next_race()
 		out.append([I18n.t("Next race"), "white", func() -> void: MobileModes.start_cup_race(app, nx[0], nx[1]), "flag-checkered"])
@@ -371,10 +366,8 @@ static func standings(app: App, m: Dictionary, gain: Variant, champ: Dictionary 
 	MobileKit.inset(p, holder, MobileKit.PAD, MobileKit.TOP, MobileKit.PAD, 1.6 if not last else 7.6)
 	var _self := {}
 	_self.pick = func(k: String) -> void:
-		for c in bar.get_children() + holder.get_children():
-			c.queue_free()
 		if tabs.size() > 1:
-			bar.add_child(MobileKit.tabs(tabs, k, _self.pick))
+			MobileKit.swap(bar, MobileKit.tabs(tabs, k, _self.pick), false)
 		var body: Control
 		match k:
 			"career": body = _career(gain)
@@ -382,7 +375,10 @@ static func standings(app: App, m: Dictionary, gain: Variant, champ: Dictionary 
 			"champ": body = _championship(app, champ)
 			_: body = _table(app, m, race)
 		UIKit.full(body)
-		holder.add_child(MobileKit.enter(body, "b"))
+		if holder.is_inside_tree():
+			MobileKit.swap(holder, body)
+		else:
+			holder.add_child(MobileKit.enter(body, "b"))
 	_self.pick.call(tabs[0][0])
 	if last:
 		_bottom(app, p, m, champ)

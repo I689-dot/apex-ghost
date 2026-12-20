@@ -82,6 +82,15 @@ static func drive(id: String) -> void:
 	Settings.data.lastCar = id
 	Settings.save()
 
+## Changes a car's own paint ({livery key: value}), the car you drive or another.
+static func paint(id: String, change: Dictionary) -> void:
+	var l := livery_of(id)
+	if id != driven():
+		l = l.duplicate()
+		Settings.data.liveries[id] = l
+	l.merge(change, true)
+	Settings.save()
+
 static func _g() -> Dictionary:
 	var d := Progression.data()
 	if not d.has("garage"):

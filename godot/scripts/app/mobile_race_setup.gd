@@ -79,18 +79,14 @@ class Page:
 		refresh()
 
 
-	## Draws a part again when what it shows has changed.
-	func _part(k: String, from: Array, make: Callable, side: String = "") -> void:
+	## Draws a part again when what it shows has changed (`side`: it slides in, another circuit's).
+	func _part(k: String, from: Array, make: Callable, side: bool = false) -> void:
 		var key := str(from)
 		if _drawn.get(k, "") == key:
 			return
-		var first := not _drawn.has(k)
+		var slide := _drawn.has(k) and side
 		_drawn[k] = key
-		var h: MarginContainer = _holders[k]
-		for old in h.get_children():
-			old.queue_free()
-		var c: Control = make.call()
-		h.add_child(c if first or side == "" else MobileKit.enter(c, side))
+		MobileKit.swap(_holders[k], make.call() as Control, slide)
 
 	func refresh() -> void:
 		var room := _app.room
@@ -102,7 +98,7 @@ class Page:
 		var bots := MobileRaceSetup._bots(room).size()
 		_app.bg.visible = true
 		MobileStage.show_photo(_app, MobileKit.circuit(track), MobileRaceSetup.PHOTO_SHADES, Vector2(0.5, 0.6))
-		_part("info", [track, room.raceLaps], func() -> Control: return MobileRaceSetup._info(_app, track, int(room.raceLaps)), "l" if _lit != track else "")
+		_part("info", [track, room.raceLaps], func() -> Control: return MobileRaceSetup._info(_app, track, int(room.raceLaps)), _lit != track)
 		var car := CarStudio.my_car()
 		_part("mine", [car.get("id", ""), Settings.data.carSetup.tyre, MobileKit.rating(str(car.get("id", "")))], func() -> Control: return MobileRaceSetup._mine(_app, car))
 		_part("rules", [c.weather, c.time, room.raceLaps, room.sessionMinutes, bots, Settings.data.ai.difficulty], func() -> Control:

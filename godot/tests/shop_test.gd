@@ -234,7 +234,7 @@ func _upgrade_button() -> void:
 	MobileCars.upgrades(app, id, func() -> void: pass)
 	for i in 3:
 		await get_tree().process_frame
-	var up := _buy_button(app.overlay_layer, StoreScreen.fmt(cost))
+	var up := _buy_button(app.ui, StoreScreen.fmt(cost))
 	_ok(up != null, "the upgrade window shows the price %s" % StoreScreen.fmt(cost))
 	if up == null:
 		return
@@ -304,7 +304,7 @@ func _double_presses() -> void:
 		_credits(START)
 		MobileCars.upgrades(app, id, func() -> void: pass)
 		await _wait(0.1)
-		var first := _buy_button(app.overlay_layer, price.call())
+		var first := _buy_button(app.ui, price.call())
 		if how == "tap":
 			_tap(first)
 		else:
@@ -314,7 +314,7 @@ func _double_presses() -> void:
 		var one := Garage.stage(id, "engine")
 		# (the window drawn again: the second press is on the new button; for the keys wherever the focus is)
 		if how == "tap":
-			_tap(_buy_button(app.overlay_layer, price.call()))
+			_tap(_buy_button(app.ui, price.call()))
 		else:
 			_key(KEY_ENTER)
 		await get_tree().process_frame
@@ -322,7 +322,7 @@ func _double_presses() -> void:
 		# (from the first press: the one refused in between does not count)
 		await _wait(ON_PURPOSE_S - DOUBLE_S)
 		if how == "tap":
-			_tap(_buy_button(app.overlay_layer, price.call()))
+			_tap(_buy_button(app.ui, price.call()))
 		else:
 			_key(KEY_ENTER)
 		await get_tree().process_frame
@@ -338,7 +338,7 @@ func _double_presses() -> void:
 	await _wait(ON_PURPOSE_S)
 	_tap(_named(app.ui, I18n.t("Upgrade")))
 	await _wait(DOUBLE_S)
-	_tap(_buy_button(app.overlay_layer, price.call()))
+	_tap(_buy_button(app.ui, price.call()))
 	await get_tree().process_frame
 	_ok(Garage.stage(id, "engine") == 0 and Progression.credits() == START, "a double tap that opens the window buys nothing in it (%d credits)" % (START - Progression.credits()))
 	# an ad's Claim, pressed twice: the second lands on the window under the ad (the day's ads are used up above)
@@ -346,11 +346,11 @@ func _double_presses() -> void:
 	Garage._g().adStages = 0
 	MobileCars.upgrades(app, id, func() -> void: pass)
 	await _wait(ON_PURPOSE_S)
-	_tap(_named(app.overlay_layer, I18n.t("Watch ad")))
+	_tap(_named(app.ui, I18n.t("Watch ad")))
 	await _wait(MobileAds.REWARDED_S + 0.6)
 	_tap(_named(app.overlay_layer, I18n.t("Claim reward")))
 	await _wait(DOUBLE_S)
-	_tap(_buy_button(app.overlay_layer, price.call()))
+	_tap(_buy_button(app.ui, price.call()))
 	await get_tree().process_frame
 	_ok(Garage.stage(id, "engine") == 1 and Progression.credits() == START, "a double tap on an ad's Claim: its stage, no second one for credits (%d stages, %d credits)" % [Garage.stage(id, "engine"), START - Progression.credits()])
 	# a car: bought once, its reveal over it

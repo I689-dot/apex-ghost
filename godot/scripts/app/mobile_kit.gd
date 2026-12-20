@@ -11,6 +11,8 @@ extends RefCounted
 const INK := Color("111216")
 const PANEL := Color(0.067, 0.071, 0.086, 0.86)
 const PANEL2 := Color("1d1f25")
+## A dark button: lighter than the panels and windows it stands on.
+const DARK := Color("2b2e37")
 const SOFT := Color("b9bec8")
 const GO := Color("ffd21f")
 const BUY := Color("2fd66b")
@@ -30,6 +32,8 @@ static var screen := Vector2(88.0, 39.0)
 static var _fonts := {}
 static var _wake_until := 0
 static var _tick_at := 0
+## Where the last button pressed is: what it won flies from there (earn).
+static var press_at := Vector2.ZERO
 
 # ---------------------------------------------------------------- measure ---
 
@@ -302,6 +306,23 @@ static func shade(stops: Array, dir: String = "up", c: Color = INK) -> TextureRe
 	UIKit.full(i)
 	return i
 
+## A light behind something: `inner` at a point of the box (shares of it; a card's middle), `outer` from `reach` on.
+static func glow(inner: Color, outer: Color, at: Vector2 = Vector2(0.5, 0.42), reach: float = 0.56) -> TextureRect:
+	var key := "glow%s%s%s%s" % [inner, outer, at, reach]
+	if not _shades.has(key):
+		var g := Gradient.new()
+		g.set_color(0, inner)
+		g.set_color(1, outer)
+		var t := GradientTexture2D.new()
+		t.gradient = g
+		t.fill = GradientTexture2D.FILL_RADIAL
+		t.fill_from = at
+		t.fill_to = at + Vector2(0.0, reach)
+		_shades[key] = t
+	var i := _tex(_shades[key], TextureRect.STRETCH_SCALE)
+	UIKit.full(i)
+	return i
+
 # ------------------------------------------------------------------- press ---
 
 ## Whatever can be pressed. It answers on the way down: it squashes and flashes, a light tick under the finger; let go,
@@ -359,6 +380,7 @@ const SPRING_S := 0.28
 static func _press_down(b: BaseButton, look: StyleBox) -> void:
 	wake()
 	tick()
+	press_at = b.get_global_rect().get_center()
 	b.offset_transform_enabled = true
 	b.offset_transform_pivot_ratio = Vector2(0.5, 0.5)
 	# a wide button squashes by the same few pixels as a small one
@@ -439,6 +461,42 @@ static func enter(c: Control, from: String, delay: float = 0.0) -> Control:
 		c.tree_entered.connect(go, CONNECT_ONE_SHOT)
 	return c
 
+## A part of a page drawn again in its place (the panel of another car, another tab's choices): the new one slides in
+## under the finger, quicker than a page; the keys' and the pad's focus stays on the same control, or goes to the first
+## one of the new part.
+static func swap(host: Control, c: Control, slide: bool = true) -> void:
+	var f := host.get_viewport().gui_get_focus_owner() if host.is_inside_tree() else null
+	var hidden := f != null and not f.has_focus(true)
+	var path := PackedInt32Array()
+	var focused := f != null and host.is_ancestor_of(f)
+	if focused:
+		var n: Node = f
+		while n.get_parent() != host:
+			path.insert(0, n.get_index())
+			n = n.get_parent()
+	for o: Control in host.get_children():
+		o.visible = false
+		o.queue_free()
+	host.add_child(c)
+	if focused:
+		var to: Node = c
+		for i in path:
+			to = to.get_child(i) if to != null and i < to.get_child_count() else null
+		if to is Control and (to as Control).focus_mode != Control.FOCUS_NONE and not (to is BaseButton and (to as BaseButton).disabled):
+			(to as Control).grab_focus(hidden)
+		else:
+			UIW.focus_first(c)
+	if not slide or not c.is_inside_tree():
+		return
+	wake()
+	c.modulate.a = 0.0
+	c.offset_transform_enabled = true
+	c.offset_transform_visual_only = true
+	c.offset_transform_position = Vector2(r(1.6), 0.0)
+	var t := c.create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	t.tween_property(c, "modulate:a", 1.0, 0.14)
+	t.tween_property(c, "offset_transform_position", Vector2.ZERO, 0.22)
+
 ## The page being left: it stays a moment under the new one, fading back, its buttons dead.
 static func leave(page: Control, holder: Control) -> void:
 	page.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED
@@ -456,6 +514,12 @@ static func leave(page: Control, holder: Control) -> void:
 static func count(l: Label, from: int, to: int, s: float = 0.7) -> void:
 	wake(int(s * 1000.0) + 200)
 	l.create_tween().tween_method(func(n: float) -> void: l.text = StoreScreen.fmt(roundi(n)), float(from), float(to), s).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+
+## The top bar's credits count from what they were to what they are (something was bought without leaving the page).
+static func recount(app: App, from: int) -> void:
+	for w: Node in app.get_tree().get_nodes_in_group("wallet_credit"):
+		if not w.is_queued_for_deletion() and app.ui.is_ancestor_of(w):
+			count(w.find_children("*", "Label", true, false)[0] as Label, from, Progression.credits())
 
 ## What was just won flies from where it was claimed to the wallet (top_bar's credits or coins).
 static func fly(app: App, kind: String, from: Vector2, n: int = 12) -> void:
@@ -485,7 +549,7 @@ static func fly(app: App, kind: String, from: Vector2, n: int = 12) -> void:
 ## A plain button: "white", "dark", "go" (yellow), "buy" (green). A green one spends: a double tap's second press does
 ## not (UIW.spend); the others rest the prices of what they open (UIW.rest_spending).
 static func btn(t: String, kind: String, cb: Callable, opts: Dictionary = {}) -> Tap:
-	var bg: Color = {"white": Color.WHITE, "dark": PANEL2, "go": GO, "buy": BUY}[kind]
+	var bg: Color = {"white": Color.WHITE, "dark": DARK, "go": GO, "buy": BUY}[kind]
 	var fg := Color.WHITE if kind == "dark" else INK
 	var parts: Array = []
 	if opts.has("icon"):
@@ -499,10 +563,12 @@ static func btn(t: String, kind: String, cb: Callable, opts: Dictionary = {}) ->
 	h.alignment = BoxContainer.ALIGNMENT_CENTER
 	var b := Tap.new(box(bg, 0.7, Vector2(1.5, 0.0)), h, v(float(opts.get("w", 0.0)), float(opts.get("h", 4.4))))
 	b.add_theme_stylebox_override("disabled", box(OFF, 0.7))
+	# (its own height beside something taller, not stretched to it)
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	b.tooltip_text = str(opts.get("tip", ""))
 	if kind == "buy":
 		b.pressed.connect(UIW.spend(cb))
-	else:
+	elif cb.is_valid():
 		b.pressed.connect(cb)
 		b.pressed.connect(UIW.rest_spending)
 	return b
@@ -585,8 +651,8 @@ static func bar(share: float, c: Color = Color.WHITE, h: float = 0.5) -> Control
 		f.create_tween().tween_property(f, "anchor_right", to, 0.6).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT), CONNECT_ONE_SHOT)
 	return back
 
-## Slanted pips: `n` lit of `of`.
-static func pips(n: int, of: int, w: float = 0.0, h: float = 0.7, lit: Color = GO) -> HBoxContainer:
+## Slanted pips: `n` lit of `of`, the others in `rest`.
+static func pips(n: int, of: int, w: float = 0.0, h: float = 0.7, lit: Color = GO, rest: Color = Color(1, 1, 1, 0.2)) -> HBoxContainer:
 	var b := hbox(0.4)
 	for i in of:
 		var p := Panel.new()
@@ -595,7 +661,7 @@ static func pips(n: int, of: int, w: float = 0.0, h: float = 0.7, lit: Color = G
 		if w <= 0.0:
 			p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		var s := box(lit if i < n else Color(1, 1, 1, 0.2), 0.2)
+		var s := box(lit if i < n else rest, 0.2)
 		s.skew = Vector2(0.25, 0.0)
 		p.add_theme_stylebox_override("panel", s)
 		b.add_child(p)
@@ -647,8 +713,8 @@ static func rail(items: Array, current: Variant, pick: Callable, w: float = 15.0
 	return panel(c, Vector2(0.5, 0.5), PANEL, 1.0)
 
 ## A card that can be pressed: rounded, its picture cropped to it, a shade, the content over it. opts: photo (a file of
-## ui/menu), focus (Vector2), part (the share of the height the photo takes), shade (stops, see shade()), dir, color,
-## edge (a lit border's colour), pad (Vector2), radius.
+## ui/menu), focus (Vector2), part (the share of the height the photo takes), shade (stops, see shade()), dir,
+## shade_color, color, glow ([a colour lit behind its middle, the one at its edges]), edge (a lit border's colour), pad (Vector2), radius.
 static func card(content: Control, cb: Callable, opts: Dictionary = {}) -> Tap:
 	var radius := float(opts.get("radius", 1.2))
 	var b := Tap.new(box(Color(1, 1, 1, 0), radius), null, v(float(opts.get("w", 0.0)), float(opts.get("h", 0.0))))
@@ -672,10 +738,13 @@ static func card_face(content: Control, opts: Dictionary = {}) -> Control:
 	var clip := Panel.new()
 	clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	clip.add_theme_stylebox_override("panel", box(opts.get("color", PANEL2), radius))
+	if opts.has("glow"):
+		clip.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
+		clip.add_child(glow(opts.glow[0], opts.glow[1]))
 	if opts.has("photo"):
 		clip.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
 		clip.add_child(Cover.new(load_menu(opts.photo), opts.get("focus", Vector2(0.5, 0.5)), float(opts.get("part", 1.0))))
-		clip.add_child(shade(opts.get("shade", [[0.0, 0.95], [0.2, 0.86], [0.55, 0.0]]), str(opts.get("dir", "up"))))
+		clip.add_child(shade(opts.get("shade", [[0.0, 0.95], [0.2, 0.86], [0.55, 0.0]]), str(opts.get("dir", "up")), opts.get("shade_color", INK)))
 	root.add_child(clip)
 	if opts.has("edge"):
 		var e := Panel.new()
@@ -697,6 +766,7 @@ static func strip(children: Array, gap_: float = 0.9) -> ScrollContainer:
 	s.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var h := hbox(gap_)
 	h.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	h.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for c: Control in children:
 		h.add_child(c)
 	s.add_child(h)
@@ -719,10 +789,70 @@ static func list(children: Array, gap_: float = 0.6) -> ScrollContainer:
 
 ## Brings a child of a strip to its middle, once laid out.
 static func centre_on(s: ScrollContainer, c: Control) -> void:
-	var go := func() -> void:
-		if is_instance_valid(s) and is_instance_valid(c):
-			s.scroll_horizontal = roundi(c.position.x + c.size.x * 0.5 - s.size.x * 0.5)
+	# (by their ids: the strip may be drawn again, and gone, before the frame ends)
+	var strip_id := s.get_instance_id()
+	var child_id := c.get_instance_id()
+	var go := func() -> void: _centre(strip_id, child_id)
 	s.tree_entered.connect(func() -> void: s.get_tree().process_frame.connect(go, CONNECT_ONE_SHOT), CONNECT_ONE_SHOT)
+
+static func _centre(strip_id: int, child_id: int) -> void:
+	var s := instance_from_id(strip_id) as ScrollContainer
+	var c := instance_from_id(child_id) as Control
+	if s != null and c != null:
+		s.scroll_horizontal = roundi(c.position.x + c.size.x * 0.5 - s.size.x * 0.5)
+
+## A line to type in. A phone's keyboard takes half the screen: while it is up, what the line is on moves up until the
+## line shows above it.
+class Edit:
+	extends LineEdit
+	const GLIDE := 12.0
+	## how far the page or the window is moved up, kept on it: two lines of a form share it
+	const META := "typing_up"
+	var _root: Control = null
+
+	func _init(hint: String, most: int, size: float = 1.6) -> void:
+		placeholder_text = hint
+		max_length = most
+		custom_minimum_size = MobileKit.v(0.0, 4.4)
+		add_theme_font_override("font", MobileKit.font(700))
+		add_theme_font_size_override("font_size", roundi(MobileKit.r(size)))
+		add_theme_color_override("font_color", Color.WHITE)
+		add_theme_color_override("font_placeholder_color", Color(1, 1, 1, 0.45))
+		add_theme_stylebox_override("normal", MobileKit.box(Color(1, 1, 1, 0.1), 0.7, Vector2(1.2, 0.0)))
+		add_theme_stylebox_override("focus", MobileKit.box(Color(1, 1, 1, 0.0), 0.7, Vector2(1.2, 0.0), 0.2, MobileKit.GO))
+		set_process(false)
+		focus_entered.connect(set_process.bind(true))
+
+	func _ready() -> void:
+		_root = self
+		while _root.get_parent() is Control:
+			_root = _root.get_parent() as Control
+
+	func _exit_tree() -> void:
+		if has_focus():
+			_move(0.0)
+
+	func _process(dt: float) -> void:
+		var at := float(_root.get_meta(META, 0.0))
+		var to := 0.0
+		var keys := DisplayServer.virtual_keyboard_get_height() if has_focus() and DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD) else 0
+		if keys > 0:
+			var view := get_viewport_rect().size.y
+			var free := view * (1.0 - keys / maxf(1.0, DisplayServer.window_get_size().y))
+			to = maxf(0.0, get_global_rect().end.y + at + MobileKit.r(1.2) - free)
+		elif not has_focus() and get_viewport().gui_get_focus_owner() is Edit:
+			set_process(false)
+			return
+		_move(to if absf(to - at) < 0.5 else lerpf(at, to, 1.0 - exp(-dt * GLIDE)))
+		if at != to:
+			MobileKit.wake(200)
+		elif not has_focus():
+			set_process(false)
+
+	func _move(up: float) -> void:
+		_root.set_meta(META, up)
+		_root.offset_top = -up
+		_root.offset_bottom = -up
 
 # ------------------------------------------------------------------ pages ---
 
@@ -734,15 +864,48 @@ static func page(app: App) -> Control:
 	UIKit.full(p)
 	return p
 
-## The wallet: credits and coins; a tap opens the store there.
+## A part of a page that is drawn again by itself (refill): a tab's contents, a list.
+static func slot(p: Control) -> Control:
+	var s := Control.new()
+	s.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UIKit.full(s)
+	p.add_child(s)
+	return s
+
+## Draws a slot again: `fill` pins its new contents on it. The pad's focus stays at the same place in it.
+static func refill(s: Control, fill: Callable) -> void:
+	var old := s.get_children()
+	var path: Array[int] = []
+	var ring_hidden := true
+	var f := s.get_viewport().gui_get_focus_owner() if s.is_inside_tree() else null
+	if f != null and s.is_ancestor_of(f):
+		ring_hidden = not f.has_focus(true)
+		var n: Node = f
+		while n != s:
+			path.push_front(n.get_index())
+			n = n.get_parent()
+	for c: Control in old:
+		c.hide()
+		c.queue_free()
+	fill.call(s)
+	if path.is_empty():
+		return
+	path[0] += old.size()
+	var to: Node = s
+	for i in path:
+		to = to.get_child(mini(i, to.get_child_count() - 1)) if to.get_child_count() > 0 else to
+	if to is Control and (to as Control).focus_mode != Control.FOCUS_NONE:
+		(to as Control).grab_focus(ring_hidden)
+	else:
+		UIW.focus_first(s)
+
+## The wallet: credits and coins; a tap opens the store there (credits: the offers that hold them).
 static func wallet(app: App) -> HBoxContainer:
 	var h := hbox(0.8)
-	for k: Array in [["credit", Progression.credits(), "coins"], ["coin", StoreScreen.coins(), "coins"]]:
-		var mark := text("+", 1.8, INK, 800)
-		mark.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		mark.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		mark.add_theme_constant_override("line_spacing", 0)
-		var plus := panel(mark, Vector2(0.0, 0.0), BUY, 0.45)
+	for k: Array in [["credit", Progression.credits(), "deals"], ["coin", StoreScreen.coins(), "coins"]]:
+		var mark := icon("plus", 1.3, INK)
+		mark.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		var plus := panel(mark, Vector2.ZERO, BUY, 0.45)
 		plus.custom_minimum_size = v(2.1, 2.1)
 		plus.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		plus.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -753,6 +916,26 @@ static func wallet(app: App) -> HBoxContainer:
 		b.pressed.connect(func() -> void: MobileHome.open_store(app, cat))
 		h.add_child(b)
 	return h
+
+static func _balance(kind: String) -> int:
+	return Progression.credits() if kind == "credit" else StoreScreen.coins()
+
+static func _wallet_labels(app: App, kind: String) -> Array:
+	return app.get_tree().get_nodes_in_group("wallet_" + kind).map(func(w: Node) -> Label: return w.find_children("*", "Label", true, false)[0])
+
+## The wallets on screen show the balance of now (an answer of the server's, something spent).
+static func wallet_now(app: App) -> void:
+	for kind: String in ["credit", "coin"]:
+		for l: Label in _wallet_labels(app, kind):
+			l.text = StoreScreen.fmt(_balance(kind))
+
+## Credits ("credit") or coins ("coin") just won: they fly from where they were claimed (press_at) and the wallet counts up from
+## what it held before, once they are there.
+static func earn(app: App, kind: String, from: Vector2, before: int) -> void:
+	fly(app, kind, from)
+	for l: Label in _wallet_labels(app, kind):
+		l.text = StoreScreen.fmt(before)
+		l.create_tween().tween_interval(0.6).finished.connect(func() -> void: count(l, before, _balance(kind)))
 
 ## The top of a page: back with its name, then `right` (the wallet when not given), then home.
 static func top_bar(app: App, p: Control, name: String, back: Callable, right: Array = [], home: bool = true) -> void:
