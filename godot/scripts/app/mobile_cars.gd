@@ -68,7 +68,7 @@ static func _plate(car: Dictionary, over: String, size: float) -> VBoxContainer:
 static func _short(app: App, missing: int) -> void:
 	var m := MobileKit.modal(app, I18n.t("{n} credits short", {"n": StoreScreen.fmt(missing)}), Callable(), 44.0, "short")
 	var body: VBoxContainer = m.body
-	body.add_child(MobileKit.wrap(MobileKit.text(I18n.t("Win races, finish today's goals or swap coins for credits."), 1.5, MobileKit.SOFT)))
+	body.add_child(MobileKit.wrap(MobileKit.text(I18n.t("Win races, finish today's goals or take an offer."), 1.5, MobileKit.SOFT)))
 	var race := MobileKit.btn(I18n.t("Race"), "white", func() -> void:
 		(m.close as Callable).call()
 		MobileModes.show(app))

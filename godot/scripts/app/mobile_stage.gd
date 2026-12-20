@@ -513,6 +513,9 @@ func look(to: String) -> void:
 	_shot = {}
 	_shots = []
 	_to = (VIEWS.get(to, VIEWS.home) as Array).duplicate()
+	# the home's left column keeps its width on a squarer screen: the car stands to its right
+	if to == "home":
+		_to[4] = (_to[4] as Vector2) + Vector2(clampf((2.05 * MobileKit.screen.y / maxf(1.0, MobileKit.screen.x) - 1.0) * 0.38, 0.0, 0.06), 0.0)
 	_swaying = to == "home" or to == "garage" or to == "results" or to == "reveal"
 	# the turn the finger gave it unwinds the short way
 	_cur[0] = float(_to[0]) + wrapf(float(_cur[0]) - float(_to[0]), -PI, PI)

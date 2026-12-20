@@ -223,7 +223,9 @@ static func free_bonus(app: App, rerender: Callable) -> void:
 static func blueprint_text(bp: Array) -> String:
 	var name := str(CarsDb.by_id(str(bp[0])).get("name", ""))
 	if bp[2]:
-		return I18n.t("{n} blueprints: {car} unlocked!", {"n": int(bp[1]), "car": name})
+		return I18n.t("{n} blueprints: {car} unlocked!", {"n": int(bp[1]), "car": name}) if int(bp[1]) != 1 else I18n.t("1 blueprint: {car} unlocked!", {"car": name})
+	if int(bp[1]) == 1:
+		return I18n.t("1 blueprint for the {car}", {"car": name})
 	return I18n.t("{n} blueprints for the {car}", {"n": int(bp[1]), "car": name})
 
 ## Paint: the lobby's Paint page (the livery editor) in a solo room.
