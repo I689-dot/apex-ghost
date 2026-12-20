@@ -93,7 +93,7 @@ class Booth:
 		add_child(MobileKit.enter(_choices, "b", 0.06))
 		MobileKit.pin(self, MobileKit.enter(MobileKit.go_button(I18n.t("Done"), _done, 14.0, 5.2, 2.4), "b", 0.06), "br", MobileKit.PAD + 0.6, 1.9)
 		MobileKit.pin(self, MobileKit.enter(MobileKit.btn(I18n.t("Surprise me"), "dark", _surprise, {"icon": "arrows-clockwise", "size": 1.5, "h": 4.2}), "r", 0.03), "tr", MobileKit.PAD, MobileKit.TOP)
-		MobileKit.pin(self, _lock, "tr", MobileKit.PAD, MobileKit.TOP + 5.0)
+		MobileKit.pin(self, _lock, "tr", MobileKit.PAD, MobileKit.TOP + 4.8)
 		MobileKit.top_bar(app, self, I18n.t("Paint"), app.back_to)
 		MobileStage.show_car(app, cat, "", CarsDb.by_id(id))
 		_fill(false)
@@ -242,16 +242,16 @@ class Booth:
 			return
 		var prize := tried
 		var parts := prize.split(":")
-		var c := MobileKit.col([MobileKit.row([MobileKit.icon("lock-simple", 1.8, MobileKit.GO), MobileKit.text(I18n.t("Locked"), 1.6, Color.WHITE, 800)], 0.7),
-			MobileKit.wrap(MobileKit.text(I18n.t("{how} to keep it. It is on the car to try.", {"how": I18n.t(MobilePaint.PRIZES[prize][2])}), 1.3, MobileKit.SOFT), 18.6),
+		var c := MobileKit.col([MobileKit.row([MobileKit.icon("lock-simple", 1.7, MobileKit.GO), MobileKit.text(I18n.t("Locked, on the car to try"), 1.4, Color.WHITE, 800)], 0.6),
+			MobileKit.wrap(MobileKit.text(I18n.t("{how} to keep it.", {"how": I18n.t(MobilePaint.PRIZES[prize][2])}), 1.3, MobileKit.SOFT), 19.0),
 			MobileKit.btn(I18n.t("Wear it today"), "white", func() -> void:
 				MobileAds.rewarded(app, I18n.t("Wear it today"), func(ok: bool) -> void:
 					if ok:
 						MobilePaint._wear_for_today(prize)
 						if is_inside_tree():
 							_pick(parts[0], parts[1])
-							_fill(false)), {"icon": "video", "h": 4.0, "size": 1.4, "tip": I18n.t("Watch ad")})], 0.8)
-		MobileKit.swap(_lock, MobileKit.panel(c, Vector2(1.3, 1.1)), slide)
+							_fill(false)), {"icon": "video", "h": 3.7, "size": 1.4, "tip": I18n.t("Watch ad")})], 0.6)
+		MobileKit.swap(_lock, MobileKit.panel(c, Vector2(1.2, 0.9)), slide)
 
 	## (every choice of yours is saved as it is made; a locked one only tried on stays here)
 	func _done() -> void:

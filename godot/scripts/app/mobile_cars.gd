@@ -62,8 +62,6 @@ static func _plate(car: Dictionary, over: String, size: float) -> VBoxContainer:
 	var id := str(car.id)
 	var ink := MobileStage.ink_on_wall(Garage.livery_of(id))
 	var tags := MobileKit.row([MobileKit.rarity_tag(id), MobileKit.tag(I18n.t("{n} PR", {"n": MobileKit.rating(id)}), MobileKit.INK, Color.WHITE, "gauge")], 0.6)
-	if Garage.upgrade_pr(id) > 0:
-		tags.add_child(MobileKit.tag(I18n.t("+{n} parts", {"n": Garage.upgrade_pr(id)}), MobileKit.INK, MobileKit.BUY, "wrench"))
 	return MobileKit.col([MobileKit.text(over, 1.5, Color(ink, 0.85), 700), MobileKit.title(model(car), size, ink), MobileKit.pad(tags, 0.0, 0.6, 0.0, 0.0)], 0.1)
 
 ## Not enough credits for a car: how many are missing and the two ways to them.
@@ -87,6 +85,8 @@ static func _short(app: App, missing: int) -> void:
 const ALL := "all"
 const OWNED := "own"
 const SEARCH := "search"
+## The rating every part at its last stage adds (the sum of Garage.PARTS, times its stages).
+const PARTS_PR := 55
 
 class Lot:
 	extends Control
@@ -110,7 +110,7 @@ class Lot:
 		for h: Control in [_name, _side, _tabs, _field, _line]:
 			h.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		MobileKit.pin(self, MobileKit.enter(_name, "l", 0.03), "tl", MobileKit.PAD, MobileKit.TOP)
-		MobileKit.pin(self, MobileKit.enter(MobileKit.sized(MobileKit.panel(_side, Vector2(1.2, 0.9)), 27.0), "r", 0.03), "tr", MobileKit.PAD, MobileKit.TOP)
+		MobileKit.pin(self, MobileKit.enter(MobileKit.sized(MobileKit.panel(_side, Vector2(1.2, 0.8)), 27.0), "r", 0.03), "tr", MobileKit.PAD, MobileKit.TOP)
 		MobileKit.pin(self, MobileKit.enter(_tabs, "b", 0.03), "bl", MobileKit.PAD, 11.0)
 		MobileKit.pin(self, _field, "tl", 19.4, 1.2)
 		# the line-up runs off both edges of the screen
@@ -146,14 +146,24 @@ class Lot:
 		for f: Array in [[I18n.t("Top speed"), "%d" % roundi(s.top), "km/h", "top"], [I18n.t("Power"), "%d" % roundi(s.hpT), "hp/t", "hpT"],
 				[I18n.t("Downforce"), "%.2f" % s.downforce, "m²", "downforce"], [I18n.t("Braking"), "%.1f" % s.brake, "kN·m/t", "brake"]]:
 			c.add_child(_figure(f[0], f[1], f[2], Garage.stat_share(f[3], s[f[3]])))
-		c.add_child(MobileKit.sized(Control.new(), 0.0, 0.6))
+		if Garage.owns(id):
+			# (counted in the rating above)
+			c.add_child(_figure(I18n.t("Career parts"), "+%d" % Garage.upgrade_pr(id), I18n.t("PR"), Garage.upgrade_pr(id) / float(MobileCars.PARTS_PR)))
+		c.add_child(MobileKit.sized(Control.new(), 0.0, 0.4))
 		c.add_child(_mine(car) if Garage.owns(id) else _locked(car))
 		return c
 
 	func _figure(title: String, value: String, unit: String, share: float) -> Control:
 		var num := MobileKit.row([MobileKit.text(value, 1.5, Color.WHITE, 700), MobileKit.text(unit, 1.15, MobileKit.SOFT)], 0.4)
 		num.alignment = BoxContainer.ALIGNMENT_END
-		return MobileKit.sized(MobileKit.row([MobileKit.sized(MobileKit.text(title, 1.3), 7.4), MobileKit.bar(share), MobileKit.sized(num, 8.4)], 0.8), 0.0, 2.15)
+		var line := MobileKit.row([MobileKit.sized(MobileKit.text(title, 1.3), 7.4), MobileKit.bar(share), MobileKit.sized(num, 8.4)], 0.8)
+		# (closer than the letters' own line height: five of them and the buttons end above the line-up)
+		line.set_anchors_preset(Control.PRESET_HCENTER_WIDE)
+		line.grow_vertical = Control.GROW_DIRECTION_BOTH
+		var host := MobileKit.sized(Control.new(), 0.0, 2.0)
+		host.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		host.add_child(line)
+		return host
 
 	## A car of yours: drive it (or home, when you do), its parts and its paint.
 	func _mine(car: Dictionary) -> Control:
@@ -185,17 +195,17 @@ class Lot:
 		var goal: Control
 		if Garage.goal() == id:
 			goal = MobileKit.row([MobileKit.icon("target", 1.6, MobileKit.GO), MobileKit.trim(MobileKit.text(I18n.t("Chests, bonuses and goals fill it"), 1.2))], 0.6)
-			goal.custom_minimum_size.y = MobileKit.r(2.8)
+			goal.custom_minimum_size.y = MobileKit.r(2.5)
 		else:
 			goal = MobileKit.btn(I18n.t("Collect blueprints for this car"), "dark", func() -> void:
 				Garage.set_goal(id)
-				refresh(), {"icon": "target", "h": 2.8, "size": 1.25})
+				refresh(), {"icon": "target", "h": 2.5, "size": 1.25})
 		var price := Garage.price(id)
-		var buy := MobileKit.btn(I18n.t("Buy"), "buy", _buy.bind(price), {"price": StoreScreen.fmt(price), "size": 1.5, "h": 4.2})
+		var buy := MobileKit.btn(I18n.t("Buy"), "buy", _buy.bind(price), {"price": StoreScreen.fmt(price), "size": 1.5, "h": 4.0})
 		buy.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		UIW.default_focus(buy)
 		var on_trial := Garage.trial() == id
-		var test := MobileKit.btn(I18n.t("Race it") if on_trial else I18n.t("Try"), "go" if on_trial else "white", _try.bind(car), {"icon": "flag-checkered" if on_trial else "video", "size": 1.5, "h": 4.2,
+		var test := MobileKit.btn(I18n.t("Race it") if on_trial else I18n.t("Try"), "go" if on_trial else "white", _try.bind(car), {"icon": "flag-checkered" if on_trial else "video", "size": 1.5, "h": 4.0,
 			"tip": I18n.t("On trial: race it now") if on_trial else I18n.t("Try it · one race")})
 		return MobileKit.col([head, MobileKit.bar(have / float(need), MobileKit.BLUEPRINT, 0.6), goal, MobileKit.row([buy, test], 0.7)], 0.45)
 
@@ -227,7 +237,7 @@ class Lot:
 		for k: String in Garage.RARITY:
 			items.append([k, I18n.t(Garage.RARITY_NAME[k])])
 		items.append([SEARCH, "", "magnifying-glass"])
-		MobileKit.swap(_tabs, MobileKit.tabs(items, tab, _filter), false)
+		MobileKit.swap(_tabs, MobileKit.tabs(items, tab, _filter, 1.2), false)
 		MobileKit.swap(_field, _search() if tab == SEARCH else Control.new(), is_inside_tree())
 
 	func _filter(key: String) -> void:

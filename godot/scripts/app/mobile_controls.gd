@@ -12,8 +12,7 @@ static func needed() -> bool:
 static func show(app: App, then: Callable, skip: Callable = Callable()) -> void:
 	app.screen = "m_controls"
 	var p := MobileKit.page(app)
-	MobileStage.show_flat(app, "")
-	var ink := MobileStage.ink_on_wall(CarStudio.my_livery())
+	var ink := MobileStage.ink_on_wall(MobileStage.show_flat(app, "").livery)
 	MobileKit.pin(p, MobileKit.enter(MobileKit.col([MobileKit.title(I18n.t("Choose your controls"), 3.0, ink),
 		MobileKit.text(I18n.t("You can change this later in Settings › Controls."), 1.4, Color(ink, 0.85))], 0.2), "l"), "tl", MobileKit.PAD, 1.4)
 	var cards := MarginContainer.new()
@@ -49,7 +48,7 @@ static func _cards(rerender: Callable) -> Control:
 		pic.on = on
 		pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		pic.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		pic.custom_minimum_size = MobileKit.v(0.0, 7.0)
+		pic.custom_minimum_size = MobileKit.v(0.0, 5.0)
 		c.add_child(pic)
 		if on and mode == "tilt":
 			var lean := Lean.new()
@@ -62,13 +61,15 @@ static func _cards(rerender: Callable) -> Control:
 			inv.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			var hint := MobileKit.wrap(MobileKit.text(I18n.t("Lean the phone left: the dot should go left."), 1.2, MobileKit.SOFT))
 			hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			c.add_child(MobileKit.pad(MobileKit.row([hint, inv], 0.8), 0.0, 0.2, 0.0, 0.6))
+			c.add_child(MobileKit.pad(MobileKit.row([hint, inv], 0.8), 0.0, 0.2, 0.0, 0.4))
 		var head := MobileKit.hbox(0.8)
 		head.add_child(MobileKit.trim(MobileKit.title(m[1], 2.2, Color.WHITE, 800)))
 		if on:
 			head.add_child(MobileKit.icon("check", 2.2, MobileKit.GO))
 		c.add_child(head)
-		c.add_child(MobileKit.text(m[2], 1.35, MobileKit.SOFT))
+		# (the tilt card chosen says how to check it instead)
+		if not (on and mode == "tilt"):
+			c.add_child(MobileKit.text(m[2], 1.35, MobileKit.SOFT))
 		var b := MobileKit.Tap.new(MobileKit.box(MobileKit.PANEL, 1.2, Vector2(1.6, 1.3), 0.3, MobileKit.GO if on else Color(1, 1, 1, 0)), c)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -88,7 +89,8 @@ class Picture:
 
 	func _draw() -> void:
 		var c := MobileKit.GO if on else Color.WHITE
-		var r := MobileKit.rem
+		# (smaller on a low card, the tilt card with its bar, or on a narrow one)
+		var r := minf(MobileKit.rem * 1.5, minf(size.y / 9.0, size.x / 18.0))
 		var mid := size * 0.5
 		match mode:
 			"buttons":
