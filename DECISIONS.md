@@ -2221,8 +2221,10 @@ the checks: `docs/prompts/new-mobile-menu.md`. The PC's menus are unchanged.
   moves between views. Before, each page made its own preview and loaded the car again. The wall takes the paint's colour,
   so the menu is the player's own car. It is closed while a race loads or runs.
 - **The floor's reflection is a second, upside-down car**, not a reflection probe or a second viewport: the phone's
-  renderer (Compatibility) has no screen-space reflections. It doubles the car's triangles. Its frame rate on the Pixel
-  is still to be measured; if it is short, the mirrored car takes the far model first.
+  renderer (Compatibility) has no screen-space reflections. It doubles the car's triangles. On the Pixel 10a the
+  home still draws at 60 fps while the car is turned (worst frame 16.9 ms), the car at 80 % of the screen's pixels.
+- **The car is drawn at the screen's pixels**, not at the menus' canvas (1075x478 on the Pixel): a SubViewportContainer
+  that stretches takes the canvas's size, and the car was a blur of 860x383. Only the real phone showed it.
 - **A press answers in the same frame** (`MobileKit.Tap`, `MobileKit.feel` for every other button): it squashes, flashes
   and ticks (haptics), then the page changes with the old one fading under the new. `offset_transform_*` moves a
   control without its container laying everything out again. The page that leaves takes no more presses.
