@@ -273,7 +273,8 @@ static func cup_complete(app: App, ev: Dictionary, then: Callable = Callable()) 
 			then.call()
 	var col := MobileKit.vbox(0.2)
 	col.alignment = BoxContainer.ALIGNMENT_CENTER
-	var cup := MobileCareer.trophy_rect(str(ev.cup), 11.0, 11.5)
+	# (its foot clear of the words under it: they touched at 11.5 rem on a Pixel)
+	var cup := MobileKit.pad(MobileCareer.trophy_rect(str(ev.cup), 9.5, 9.5), 0.0, 0.0, 0.0, 1.4)
 	var head := I18n.t("Every star!") if full else I18n.t("Cup complete")
 	for c: Control in [MobileKit.enter(cup, "in"), MobileKit.enter(MobileKit.text(head, 1.8, Color.WHITE, 800), "b", 0.1), MobileKit.enter(MobileKit.title(I18n.t(Progression.cup(str(ev.cup))[2]), 4.0), "b", 0.14),
 			MobileKit.enter(MobileKit.stars(3 if full else 1, 3.0), "in", 0.24)]:
