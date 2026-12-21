@@ -68,7 +68,11 @@ static func _plate(car: Dictionary, over: String, size: float) -> VBoxContainer:
 static func _short(app: App, missing: int) -> void:
 	var m := MobileKit.modal(app, I18n.t("{n} credits short", {"n": StoreScreen.fmt(missing)}), Callable(), 44.0, "short")
 	var body: VBoxContainer = m.body
-	body.add_child(MobileKit.wrap(MobileKit.text(I18n.t("Win races, finish today's goals or take an offer."), 1.5, MobileKit.SOFT)))
+	# the empty turntable, its words along its dark floor
+	var words := MobileKit.wrap(MobileKit.text(I18n.t("Win races, finish today's goals or take an offer."), 1.5, Color.WHITE, 700))
+	words.size_flags_vertical = Control.SIZE_SHRINK_END | Control.SIZE_EXPAND
+	body.add_child(MobileKit.card_face(MobileKit.col([words]), {"photo": "credits_short", "focus": Vector2(0.5, 0.62), "h": 13.0, "radius": 1.0,
+		"shade": [[0.0, 0.9], [0.24, 0.6], [0.5, 0.0]], "pad": Vector2(1.4, 1.0)}))
 	var race := MobileKit.btn(I18n.t("Race"), "white", func() -> void:
 		(m.close as Callable).call()
 		MobileModes.show(app))
@@ -290,7 +294,11 @@ class Lot:
 			_cards[of] = card
 			row.append(card)
 		if _cards.is_empty():
-			var none := MobileKit.panel(MobileKit.text(I18n.t("No car by that name"), 1.4, MobileKit.SOFT, 700), Vector2(1.6, 1.0))
+			# an empty garage, its words on the dark left half (a card's height, the photo's shape)
+			var words := MobileKit.wrap(MobileKit.title(I18n.t("No car by that name"), 1.8), 11.5)
+			words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			var none := MobileKit.card_face(MobileKit.row([words]), {"photo": "garage_empty", "w": 21.5, "h": 9.2, "radius": 1.0,
+				"shade": [[0.0, 0.8], [0.4, 0.45], [0.6, 0.0]], "dir": "right", "pad": Vector2(1.4, 0.8)})
 			none.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			row.append(none)
 		row.append(MobileKit.sized(Control.new(), MobileKit.PAD - 0.9))
@@ -350,6 +358,8 @@ const PART_LOOK := {
 	"weight": ["scales", "Carbon panels, a lighter battery"],
 	"tyres": ["tire", "A softer compound"],
 }
+## The height of a part's photo at the head of its panel (rem; 21:9 at the panel's 27 would be 11.6).
+const PHOTO_H := 9.2
 ## The moment a part goes on (s): the lit grid runs along the car, then its new stage is on the wall.
 const FIT_SCAN_S := 0.85
 const FIT_SHOW_S := 1.9
@@ -378,7 +388,8 @@ class Workshop:
 		for h: Control in [_rail, _side, _badge]:
 			h.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		MobileKit.pin(self, MobileKit.enter(_rail, "l", 0.03), "tl", MobileKit.PAD, MobileKit.TOP)
-		MobileKit.pin(self, MobileKit.enter(MobileKit.sized(MobileKit.panel(_side, Vector2(1.4, 1.2)), 27.0), "r", 0.03), "tr", MobileKit.PAD, MobileKit.TOP)
+		# (no padding: the part's photo runs to its edges; _panel pads the rest)
+		MobileKit.pin(self, MobileKit.enter(MobileKit.sized(MobileKit.panel(_side, Vector2.ZERO), 27.0), "r", 0.03), "tr", MobileKit.PAD, MobileKit.TOP)
 		_note = MobileKit.tag(I18n.t("Upgrades count in the career only. Online, every car is equal."))
 		MobileKit.pin(self, MobileKit.enter(_note, "b", 0.06), "bl", MobileKit.PAD, 1.6)
 		var mid := CenterContainer.new()
@@ -412,23 +423,28 @@ class Workshop:
 		var n := Garage.stage(id, part[0])
 		var pr := MobileKit.rating(id)
 		var name_ := I18n.t(part[1])
-		var c := MobileKit.col([MobileKit.title(name_, 2.6),
-			MobileKit.text(I18n.t(MobileCars.PART_LOOK[part[0]][1]), 1.3, MobileKit.SOFT),
-			MobileKit.text(I18n.t("Each stage: {e} · +{pr} PR", {"e": I18n.t(part[3]), "pr": int(part[2])}), 1.25, Color.WHITE, 700),
-			MobileKit.pad(MobileKit.pips(n, Garage.MAX_STAGE), 0.0, 0.5, 0.0, 0.2)], 0.4)
-		var rating := MobileKit.row([MobileKit.title(str(pr), 2.9)], 1.2)
+		# the part's photo at the head, its name and what it is for on the photo's dark left, the part on its right
+		var words := MobileKit.col([MobileKit.title(name_, 2.6), MobileKit.text(I18n.t(MobileCars.PART_LOOK[part[0]][1]), 1.3, Color(1, 1, 1, 0.85))], 0.4)
+		var head := MobileKit.card_face(words, {"photo": "part_" + str(part[0]), "focus": Vector2(0.5, 0.47), "h": MobileCars.PHOTO_H, "radius": 1.0,
+			"shade": [[0.0, 0.9], [0.42, 0.72], [0.7, 0.0]], "dir": "right", "pad": Vector2(1.4, 1.2)})
+		var c := MobileKit.col([MobileKit.text(I18n.t("Each stage: {e} · +{pr} PR", {"e": I18n.t(part[3]), "pr": int(part[2])}), 1.25, Color.WHITE, 700),
+			MobileKit.pad(MobileKit.pips(n, Garage.MAX_STAGE), 0.0, 0.3, 0.0, 0.1)], 0.4)
+		# the rating's name beside its numbers, on two lines if it must (a line saved for the photo)
+		var what := MobileKit.wrap(MobileKit.text(I18n.t("Rating with parts"), 1.2, MobileKit.SOFT))
+		what.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var rating := MobileKit.row([what, MobileKit.title(str(pr), 2.9)], 1.0)
 		if n < Garage.MAX_STAGE:
 			rating.add_child(MobileKit.icon("arrow-right", 2.0, MobileKit.SOFT))
 			rating.add_child(MobileKit.title(str(pr + int(part[2])), 2.9, MobileKit.BUY))
-		c.add_child(MobileKit.col([MobileKit.text(I18n.t("Rating with parts"), 1.2, MobileKit.SOFT), rating], 0.0))
-		c.add_child(MobileKit.sized(Control.new(), 0.0, 0.2))
+		c.add_child(rating)
+		var all := MobileKit.col([head, MobileKit.pad(c, 1.4, 0.0, 1.4, 1.2)], 0.5)
 		if not Garage.owns(id):
 			# (a car driven on trial)
 			c.add_child(MobileKit.btn(I18n.t("Unlock the car first"), "white", func() -> void: MobileCars.show(app, id), {"icon": "lock-simple"}))
-			return c
+			return all
 		if n >= Garage.MAX_STAGE:
 			c.add_child(MobileKit.btn(I18n.t("Fully upgraded"), "dark", func() -> void: pass, {"icon": "check"}).off(true))
-			return c
+			return all
 		c.add_child(UIW.default_focus(MobileKit.btn(I18n.t("Upgrade"), "buy", _buy, {"price": StoreScreen.fmt(Garage.stage_cost(id, part[0]))})))
 		var left := Garage.ad_stages_left()
 		var ad := MobileKit.Tap.new(MobileKit.box(MobileKit.PANEL2, 0.7, Vector2(1.5, 0.0)), MobileKit.row([MobileKit.icon("video", 1.9), MobileKit.text(I18n.t("Watch ad"), 1.5, Color.WHITE, 800),
@@ -440,7 +456,7 @@ class Workshop:
 				_fitted(was)))
 		ad.pressed.connect(UIW.rest_spending)
 		c.add_child(ad)
-		return c
+		return all
 
 	func _buy() -> void:
 		var credits := Progression.credits()
