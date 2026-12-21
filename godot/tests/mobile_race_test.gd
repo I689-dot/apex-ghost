@@ -210,7 +210,8 @@ func _run() -> void:
 	_ok(app.screen == "m_upgrades", "the parts, a page over the results")
 	app.go_back()
 	await _wait(0.4)
-	_ok(app.screen == "m_results" and _page() == lost and MobileStage.of(app).written() == "7TH" and is_equal_approx(MobileStage.of(app)._dark.modulate.a, 0.45), "and back on them, the room as dark as it was")
+	_ok(app.screen == "m_results" and _page() == lost and MobileStage.of(app).written() == "7TH" and MobileStage.of(app)._photo_file == MobileStage.BACKDROP + "results_defeat"
+		and is_equal_approx(MobileStage.of(app)._light_to, MobileResults.LIGHTS_OFF), "and back on them, the room as dark as it was (the defeat's backdrop, the lights down)")
 	_press("Race again")
 	await _set_up(7)
 	_ok(app.screen == "lobby" and str((Progression.data().event as Dictionary).get("cup", "")) == "rookie_cup" and int(Progression.data().event.race) == 1, "again: the same race of the cup")
