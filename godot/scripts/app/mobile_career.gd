@@ -71,13 +71,12 @@ static func _cup_row(c: Array, lit: bool, pick: Callable) -> Control:
 	var id: String = c[0]
 	var open := Progression.cup_open(id)
 	var fg := MobileKit.INK if lit else Color.WHITE
-	var letter := MobileKit.title(str(c[1]), 3.1, Color(fg, 1.0 if open else 0.45))
-	letter.custom_minimum_size.x = MobileKit.r(3.0)
+	var cup := trophy_rect(id, 3.2, 4.6, open)
 	var sub := I18n.t("{n} of {m} stars", {"n": Progression.cup_trophies(id), "m": 3 * (c[3] as Array).size()}) if open else I18n.t("Opens at {n} stars", {"n": int(c[4])})
 	var words := MobileKit.col([MobileKit.trim(MobileKit.text(I18n.t(c[2]), 1.35, fg, 700)), MobileKit.trim(MobileKit.text(sub, 1.2, Color(fg, 0.75), 500))], 0.0)
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var parts: Array = [letter, words]
+	var parts: Array = [cup, words]
 	if not open:
 		parts.append(MobileKit.icon("lock-simple", 1.6, fg))
 	elif Progression.cup_full(id):
@@ -90,6 +89,45 @@ static func _cup_row(c: Array, lit: bool, pick: Callable) -> Control:
 	b.pressed.connect(func() -> void: pick.call(id))
 	b.pressed.connect(UIW.rest_spending)
 	return b
+
+# -------------------------------------------------------------- trophies ---
+
+## How a closed cup's trophy is dimmed.
+const TROPHY_DIM := Color(0.56, 0.57, 0.63, 0.85)
+## What the cut-outs left beside a trophy (shares of the picture), cleared: a strip of the ground under the D trophy's
+## foot, a fleck of its base left of the Masters'.
+const TROPHY_SPECKS := {"d_trophy": Rect2(0.0, 0.955, 1.0, 0.045), "a_masters": Rect2(0.0, 0.87, 0.165, 0.055)}
+static var _trophies := {}
+
+## A cup's trophy (ui/menu/trophy_<cup id>, cut out), with mipmaps: imported without them, it is drawn much smaller than
+## it is (a cup's row: 640 pixels into 85) and was grainy. Made once.
+static func trophy(cup_id: String) -> Texture2D:
+	if not _trophies.has(cup_id):
+		var t := MobileKit.load_menu("trophy_" + cup_id)
+		if t != null:
+			var img := t.get_image()
+			if TROPHY_SPECKS.has(cup_id):
+				var cut: Rect2 = TROPHY_SPECKS[cup_id]
+				var size := Vector2(img.get_size())
+				img.fill_rect(Rect2i(Vector2i((cut.position * size).floor()), Vector2i((cut.size * size).ceil())), Color(0, 0, 0, 0))
+			img.generate_mipmaps()
+			t = ImageTexture.create_from_image(img)
+		_trophies[cup_id] = t
+	return _trophies[cup_id]
+
+## A cup's trophy in a box (rem), whole, standing on its foot; dimmed while the cup is closed.
+static func trophy_rect(cup_id: String, w: float, h: float, open: bool = true) -> TextureRect:
+	var t := TextureRect.new()
+	t.texture = trophy(cup_id)
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	t.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	t.custom_minimum_size = MobileKit.v(w, h)
+	t.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	if not open:
+		t.modulate = TROPHY_DIM
+	return t
 
 # ----------------------------------------------------------------- races ---
 
@@ -175,7 +213,7 @@ static func prizes_window(app: App, id: String) -> void:
 	right.add_child(MobileKit.text(I18n.t("What the cup gives"), 1.4, MobileKit.SOFT, 700))
 	for it: Array in prizes_of(id):
 		right.add_child(_line(MobileKit.icon(it[0], 2.4), it[2], it[1], it[3]))
-	var cols := MobileKit.row([left, right], 2.0)
+	var cols := MobileKit.row([trophy_rect(id, 9.0, 15.0, Progression.cup_open(id)), left, right], 2.0)
 	for c: Control in [left, right]:
 		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		c.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
