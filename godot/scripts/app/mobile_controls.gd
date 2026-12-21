@@ -1,9 +1,14 @@
 class_name MobileControls
 extends RefCounted
 ## Choose your controls, the first time the phone layout opens: the three ways the phone steers (TouchPrefs "steer":
-## arrow buttons, a slider, tilting the phone) as pictures, the tilt card with a live bar of how the phone leans and an
-## Invert switch, so the direction is right before the first race (the user, 2026-11-23: tilt steering went the wrong
-## way). Saved as TouchPrefs "chosen"; Settings › Controls changes it later.
+## arrow buttons, a slider, tilting the phone) as photos of hands on a phone, over a dark cockpit, the tilt card with a
+## live bar of how the phone leans and an Invert switch, so the direction is right before the first race (the user,
+## 2026-11-23: tilt steering went the wrong way). Saved as TouchPrefs "chosen"; Settings › Controls changes it later.
+
+## The cockpit behind the page: darker at the top left, where the title is, and along the bottom, under the buttons.
+const SHADES := [[[[0.0, 0.85], [0.3, 0.45], [0.62, 0.15], [1.0, 0.55]], "up"], [[[0.0, 0.5], [0.5, 0.15], [1.0, 0.0]], "right"]]
+## Each way to steer: its photo (ui/menu), where the phone is in it (kept in view when the card is low).
+const PHOTO := {"buttons": ["controls_arrows", Vector2(0.5, 0.38)], "slider": ["controls_slider", Vector2(0.5, 0.42)], "tilt": ["controls_tilt", Vector2(0.52, 0.47)]}
 
 static func needed() -> bool:
 	return UIKit.touch() and not bool(TouchPrefs.get_pref("chosen"))
@@ -12,9 +17,9 @@ static func needed() -> bool:
 static func show(app: App, then: Callable, skip: Callable = Callable()) -> void:
 	app.screen = "m_controls"
 	var p := MobileKit.page(app)
-	var ink := MobileStage.ink_on_wall(MobileStage.show_flat(app, "").livery)
-	MobileKit.pin(p, MobileKit.enter(MobileKit.col([MobileKit.title(I18n.t("Choose your controls"), 3.0, ink),
-		MobileKit.text(I18n.t("You can change this later in Settings › Controls."), 1.4, Color(ink, 0.85))], 0.2), "l"), "tl", MobileKit.PAD, 1.4)
+	MobileStage.show_photo(app, "controls_bg", SHADES, Vector2(0.5, 0.5))
+	MobileKit.pin(p, MobileKit.enter(MobileKit.col([MobileKit.title(I18n.t("Choose your controls"), 3.0),
+		MobileKit.text(I18n.t("You can change this later in Settings › Controls."), 1.4, Color(1, 1, 1, 0.85))], 0.2), "l"), "tl", MobileKit.PAD, 1.4)
 	var cards := MarginContainer.new()
 	cards.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	MobileKit.inset(p, MobileKit.enter(cards, "in", 0.04), MobileKit.PAD, 9.0, MobileKit.PAD, 9.2)
@@ -43,12 +48,11 @@ static func _cards(rerender: Callable) -> Control:
 		var mode: String = m[0]
 		var on := cur == mode
 		var c := MobileKit.vbox(0.2)
-		var pic := Picture.new()
-		pic.mode = mode
-		pic.on = on
-		pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		# (a light shade at its foot, where the card's name follows; the ones not chosen a little dimmer)
+		var pic := MobileKit.card_face(null, {"photo": PHOTO[mode][0], "focus": PHOTO[mode][1], "shade": [[0.0, 0.45], [0.3, 0.0]], "radius": 0.8, "h": 5.0})
 		pic.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		pic.custom_minimum_size = MobileKit.v(0.0, 5.0)
+		if not on:
+			pic.modulate = Color(0.78, 0.78, 0.8)
 		c.add_child(pic)
 		if on and mode == "tilt":
 			var lean := Lean.new()
@@ -80,32 +84,6 @@ static func _cards(rerender: Callable) -> Control:
 				rerender.call())
 		row.add_child(b)
 	return row
-
-## A control type's picture: two arrow pads, a slider with its thumb, or a phone leaning.
-class Picture:
-	extends Control
-	var mode := ""
-	var on := false
-
-	func _draw() -> void:
-		var c := MobileKit.GO if on else Color.WHITE
-		# (smaller on a low card, the tilt card with its bar, or on a narrow one)
-		var r := minf(MobileKit.rem * 1.5, minf(size.y / 9.0, size.x / 18.0))
-		var mid := size * 0.5
-		match mode:
-			"buttons":
-				for side: float in [-1.0, 1.0]:
-					var x := mid.x + side * 4.3 * r
-					draw_style_box(MobileKit.box(Color(c, 0.16), 0.8, Vector2.ZERO, 0.2, c), Rect2(Vector2(x - 3.6 * r, mid.y - 3.0 * r), Vector2(7.2, 6.0) * r))
-					draw_colored_polygon(PackedVector2Array([Vector2(x - side * 1.0 * r, mid.y - 1.6 * r), Vector2(x + side * 1.4 * r, mid.y), Vector2(x - side * 1.0 * r, mid.y + 1.6 * r)]), c)
-			"slider":
-				draw_style_box(MobileKit.box(Color(c, 0.3), 0.5), Rect2(mid - Vector2(8.5, 0.5) * r, Vector2(17.0, 1.0) * r))
-				draw_circle(mid + Vector2(2.6 * r, 0.0), 2.1 * r, c, true, -1.0, true)
-			"tilt":
-				draw_set_transform(mid, -0.28)
-				draw_style_box(MobileKit.box(Color(c, 0.16), 1.0, Vector2.ZERO, 0.25, c), Rect2(Vector2(-6.6, -3.2) * r, Vector2(13.2, 6.4) * r))
-				draw_arc(Vector2.ZERO, 1.9 * r, 0.0, TAU, 48, c, 0.3 * r, true)
-				draw_line(Vector2(-1.8, 0.0) * r, Vector2(1.8, 0.0) * r, c, 0.3 * r, true)
 
 ## How the phone leans now, as the race's tilt steering will read it (the same sign and invert as TouchControls).
 class Lean:
