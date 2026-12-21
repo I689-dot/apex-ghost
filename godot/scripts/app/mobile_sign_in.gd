@@ -9,10 +9,14 @@ extends RefCounted
 const SHADES := [[[[0.0, 0.8], [0.42, 0.1], [1.0, 0.0]], "up"], [[[0.0, 0.82], [0.42, 0.35], [0.7, 0.0]], "right"]]
 const FOCUS := Vector2(0.5, 0.62)
 const W := 34.0
+## Below this width to height a screen is a squarer one (splash_43).
+const SQUARER := 1.6
+## The waiting screen's photo (21:9): the car kept in view.
+const WAIT_FOCUS := Vector2(0.6, 0.6)
 
 static func build(app: App, on_done: Callable, on_offline: Callable) -> Control:
 	var p := MobileKit.page(app)
-	MobileStage.show_photo(app, "splash", SHADES, FOCUS)
+	MobileStage.show_photo(app, splash(), SHADES, FOCUS)
 	MobileKit.pin(p, MobileKit.enter(logo(), "l"), "tl", 3.4, 2.4)
 	var err := MobileKit.wrap(MobileKit.text("", 1.4, Color("ffb3ae"), 700), W)
 	var offline := _offline(on_offline)
@@ -72,6 +76,10 @@ static func build(app: App, on_done: Callable, on_offline: Callable) -> Control:
 			_self.corner.call()
 	probe.call()
 	return p
+
+## The splash photo: a squarer screen (a tablet, 4:3) has its own, framed for it.
+static func splash() -> String:
+	return "splash_43" if MobileKit.screen.x / MobileKit.screen.y < SQUARER else "splash"
 
 ## The game's name, as the prototype wrote it.
 static func logo(size: float = 7.4) -> Control:
@@ -174,10 +182,10 @@ static func _offline(on_offline: Callable) -> Control:
 	p.custom_minimum_size.x = MobileKit.r(30.0)
 	return p
 
-## The splash with a word of what is going on, while a request runs (signing back in, a room opening).
+## A photo of the race with a word of what is going on, while a request runs (signing back in, a room opening).
 static func waiting(app: App, words: String) -> void:
 	var p := MobileKit.page(app)
-	MobileStage.show_photo(app, "splash", SHADES, FOCUS)
+	MobileStage.show_photo(app, "signin_wait", SHADES, WAIT_FOCUS)
 	MobileKit.pin(p, logo(), "tl", 3.4, 2.4)
 	var bar := MobileKit.pips(0, 8, 2.4, 0.8)
 	MobileKit.pin(p, MobileKit.enter(MobileKit.col([MobileKit.title(words, 2.4), bar], 0.8), "b"), "bl", 3.4, 3.0)

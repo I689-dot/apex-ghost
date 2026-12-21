@@ -8,7 +8,8 @@ extends RefCounted
 const REFRESH_S := 15.0
 ## The dot beside where a friend is: away, in the game, racing.
 const AWAY := Color("6c727d")
-const HELMETS := ["rookie_cup", "d_trophy", "c_series", "b_grand_prix", "a_masters", "pro_endurance"]
+## The helmets a friend can wear (ui/menu helmet_1 ... helmet_8).
+const HELMETS := 8
 
 static func show(app: App) -> void:
 	app.screen = "m_friends"
@@ -42,10 +43,18 @@ static func show(app: App) -> void:
 static func _offline(app: App, p: Control) -> void:
 	var c := MobileKit.col([MobileKit.title(I18n.t("You are playing offline"), 2.6), MobileKit.wrap(MobileKit.text(I18n.t("Friends, invitations and online rooms need the game server."), 1.5, MobileKit.SOFT), 38.0)], 0.9)
 	c.add_child(UIW.default_focus(MobileKit.btn(I18n.t("Connect again"), "go", func() -> void: app.offline = false; app.show_start())))
+	MobileKit.inset(p, MobileKit.enter(offline_card(MobileKit.panel(c, Vector2(2.2, 2.0))), "in"), MobileKit.PAD, 6.4, MobileKit.PAD, 1.4)
+
+## The pit wall in the rain, empty, `c` over its middle: what needs the server while playing offline (the friends, the
+## driver's ranking).
+static func offline_card(c: Control) -> Control:
 	var mid := CenterContainer.new()
 	mid.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	mid.add_child(MobileKit.enter(MobileKit.panel(c, Vector2(2.2, 2.0)), "in"))
-	MobileKit.inset(p, mid, 0.0, 6.0, 0.0, 0.0)
+	mid.add_child(c)
+	var f := MobileKit.card_face(mid, {"photo": "offline", "focus": Vector2(0.5, 0.45), "shade": [[0.0, 0.5], [0.5, 0.2], [1.0, 0.35]], "pad": Vector2(1.4, 1.4)})
+	f.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	f.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	return f
 
 static func _note(t: String) -> Control:
 	return MobileKit.panel(MobileKit.wrap(MobileKit.text(t, 1.45, MobileKit.SOFT)), Vector2(1.4, 1.2))
@@ -66,11 +75,11 @@ static func fill(app: App, list: ScrollContainer, got: Dictionary, refresh: Call
 	# race invitations first (the user, 2026-11-24: "allow users to send invitations to races to other friends")
 	for inv: Dictionary in got.invites:
 		var room := str(inv.room)
-		col.add_child(_row(_helmet(str(inv.nick)), str(inv.nick), I18n.t("invites you to race"), MobileKit.GO, [MobileKit.btn(I18n.t("Join"), "go", func() -> void: go(app, room), _size())], true))
+		col.add_child(_row(_helmet(str(inv.get("from_id", inv.nick))), str(inv.nick), I18n.t("invites you to race"), MobileKit.GO, [MobileKit.btn(I18n.t("Join"), "go", func() -> void: go(app, room), _size())], true))
 	var all := (got.friends as Array).duplicate()
 	all.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return _rank(a) < _rank(b) or (_rank(a) == _rank(b) and str(a.nick).naturalnocasecmp_to(str(b.nick)) < 0))
 	if all.is_empty():
-		col.add_child(_note(I18n.t("No friends yet. Add them by their driver name, or copy your player ID and send it to them.")))
+		col.add_child(_none(list))
 	for fr: Dictionary in all:
 		col.add_child(_friend(app, fr, refresh))
 	if at >= 0:
@@ -89,9 +98,20 @@ static func _rank(f: Dictionary) -> int:
 static func _size() -> Dictionary:
 	return {"h": 3.8, "size": 1.45, "w": 8.6}
 
-## A driver's helmet, always the same one for a name.
-static func _helmet(nick: String) -> Control:
-	return MobileKit.icon("helmet_" + str(HELMETS[absi(hash(nick)) % HELMETS.size()]), 4.2)
+## A driver's helmet, always the same one for their id: from its MD5 (stable across runs, never the engine's object
+## ids; String.hash() mod 8 is only the sum of the letters: most names fell on the same two helmets).
+static func _helmet(id: String) -> Control:
+	var h := MobileKit.picture("helmet_%d" % (1 + id.md5_buffer()[0] % HELMETS), 4.2, 4.2)
+	h.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	return h
+
+## No friends yet: two helmets on a bench, the words over the sky; as tall as the list.
+static func _none(list: ScrollContainer) -> Control:
+	var l := MobileKit.wrap(MobileKit.text(I18n.t("Add them by their driver name, or copy your player ID and send it to them."), 1.45, Color.WHITE, 700))
+	var c := MobileKit.col([MobileKit.title(I18n.t("No friends yet"), 2.6), l], 0.4)
+	var f := MobileKit.card_face(c, {"photo": "friends_none", "focus": Vector2(0.5, 0.6), "dir": "up", "shade": [[0.0, 0.0], [0.55, 0.0], [0.8, 0.55], [1.0, 0.8]], "pad": Vector2(1.6, 1.4)})
+	f.custom_minimum_size.y = maxf(list.size.y, MobileKit.r(MobileKit.screen.y - 7.8))
+	return f
 
 static func _row(pic: Control, name: String, words: String, dot: Color, actions: Array, lit: bool = false) -> Control:
 	var fg := MobileKit.INK if lit else Color.WHITE
@@ -125,10 +145,10 @@ static func _friend(app: App, f: Dictionary, refresh: Callable) -> Control:
 	if f.status == "incoming":
 		act.call(I18n.t("Accept"), "go", Account.accept_friend.bind(id), _size())
 		act.call("", "dark", Account.remove_friend.bind(id), close.merged({"tip": I18n.t("Decline")}))
-		return _row(_helmet(nick), nick, I18n.t("wants to be your friend"), MobileKit.HOT, actions, true)
+		return _row(_helmet(id), nick, I18n.t("wants to be your friend"), MobileKit.HOT, actions, true)
 	if f.status == "outgoing":
 		act.call(I18n.t("Cancel"), "dark", Account.remove_friend.bind(id), _size())
-		return _row(_helmet(nick), nick, I18n.t("Request sent"), AWAY, actions)
+		return _row(_helmet(id), nick, I18n.t("Request sent"), AWAY, actions)
 	var room: Variant = p.get("room") if p != null else null
 	if room != null and p.state == "lobby":
 		actions.append(MobileKit.btn(I18n.t("Join"), "white", func() -> void: go(app, str(room)), _size()))
@@ -137,7 +157,7 @@ static func _friend(app: App, f: Dictionary, refresh: Callable) -> Control:
 	elif p != null and p.state == "menu":
 		actions.append(MobileKit.btn(I18n.t("Invite"), "white", func() -> void: create(app, id, nick), _size()))
 	actions.append(MobileKit.square("x", I18n.t("Remove friend"), func() -> void: _remove(app, id, nick, refresh), false, Color(1, 1, 1, 0.0), MobileKit.SOFT))
-	var out := _row(_helmet(nick), nick, SocialUI.where(p, app) if p != null else I18n.t("Offline") + ago(f.get("lastSeen")),
+	var out := _row(_helmet(id), nick, SocialUI.where(p, app) if p != null else I18n.t("Offline") + ago(f.get("lastSeen")),
 		AWAY if p == null else (MobileKit.GO if p.state == "racing" else MobileKit.BUY), actions)
 	if p == null:
 		out.modulate.a = 0.8
@@ -191,10 +211,12 @@ static func create(app: App, id: String = "", nick: String = "") -> void:
 	else:
 		app.toast_error(I18n.t(str(r.error)))
 
+## Two cars side by side at night behind it.
 static func _room(app: App) -> Control:
-	return MobileKit.panel(MobileKit.col([MobileKit.title(I18n.t("Race with friends"), 2.0),
-		MobileKit.wrap(MobileKit.text(I18n.t("Open a private room and invite your friends to it, or share its code."), 1.35, MobileKit.SOFT)),
-		MobileKit.gap(), UIW.default_focus(MobileKit.btn(I18n.t("Create room"), "go", func() -> void: create(app)))], 0.6), Vector2(1.4, 1.3))
+	return MobileKit.card_face(MobileKit.col([MobileKit.title(I18n.t("Race with friends"), 2.0),
+		MobileKit.wrap(MobileKit.text(I18n.t("Open a private room and invite your friends to it, or share its code."), 1.35, Color("dfe2e8"))),
+		MobileKit.gap(), UIW.default_focus(MobileKit.btn(I18n.t("Create room"), "go", func() -> void: create(app)))], 0.6),
+		{"photo": "friends_race", "focus": Vector2(0.5, 0.55), "shade": [[0.0, 0.5], [0.22, 0.0], [0.45, 0.0], [0.64, 0.75], [1.0, 0.94]], "pad": Vector2(1.4, 1.3)})
 
 ## Your player ID (your driver name: it is unique, friends add each other by it), and adding a friend.
 static func _id(app: App, refresh: Callable) -> Control:

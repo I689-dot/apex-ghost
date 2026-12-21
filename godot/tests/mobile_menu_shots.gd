@@ -271,6 +271,13 @@ func _shop_screens() -> Array:
 	var out: Array = []
 	for c: String in ["foryou", "cars", "coins", "cosmetics", "vip", "free", "codes"]:
 		out.append(["shop_" + c, func() -> void: MobileStore.show(app, c), 5.0 if c == "cars" or c == "cosmetics" else 1.5])
+	# a page drawn as when every car is owned, the garage as it was once it is drawn
+	var every_car := func(draw: Callable) -> void:
+		var g: Dictionary = Progression.data().garage
+		var had: Array = g.owned
+		g.owned = CarsDb.selectable().map(func(c: Dictionary) -> String: return str(c.id))
+		draw.call()
+		g.owned = had
 	var scrolled := func(c: String, to: int) -> void:
 		MobileStore.show(app, c)
 		await get_tree().create_timer(3.0).timeout
@@ -299,6 +306,8 @@ func _shop_screens() -> Array:
 			g[2].claimed = true
 			MobileDaily.show(app, "daily"), 2.0],
 		["daily_weekly", func() -> void: Progression.data().weekly[0].progress = 12; Progression.data().weekly[2].progress = 11; MobileDaily.show(app, "weekly"), 2.0],
+		["shop_cars_all", every_car.bind(func() -> void: MobileStore.show(app, "cars")), 1.5],
+		["daily_all_owned", every_car.bind(func() -> void: MobileDaily.show(app, "daily")), 2.0],
 		["news", func() -> void: MobileNews.show(app, func() -> void: pass), 1.0],
 		["free_bonus", func() -> void: app.show_menu(); MobileHome.free_bonus(app, func() -> void: pass), 2.0],
 		["ad", func() -> void: MobileAds.rewarded(app, "5,000 credits and 150 pass XP", func(_ok: bool) -> void: pass), 2.0],

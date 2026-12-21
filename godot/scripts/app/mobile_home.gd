@@ -194,12 +194,19 @@ static func free_bonus(app: App, rerender: Callable) -> void:
 		return
 	var m := MobileKit.modal(app, I18n.t("Free bonus"))
 	var b: VBoxContainer = m.body
-	b.add_child(MobileKit.text(I18n.t("Watch a video to claim all the rewards."), 1.5, MobileKit.SOFT))
+	# the header: the rewards bursting out of a lit screen, a play sign on it, what to do under it
+	var play := MobileKit.icon("play", 3.6, MobileKit.INK)
+	var mid := CenterContainer.new()
+	mid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mid.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	mid.add_child(play)
+	var say := MobileKit.text(I18n.t("Watch a video to claim all the rewards."), 1.4, Color.WHITE, 700)
+	b.add_child(MobileKit.card_face(MobileKit.col([mid, say], 0.0), {"photo": "free_bonus", "focus": Vector2(0.47, 0.42), "shade": [[0.0, 0.92], [0.2, 0.7], [0.42, 0.0]], "h": 11.0, "pad": Vector2(1.2, 0.8)}))
 	var row := MobileKit.hbox(0.8)
 	for r: Array in [["credit", "5,000", I18n.t("credits")], ["star", "150", I18n.t("pass XP")], ["blueprint", "×2", I18n.t("blueprints")]]:
 		if r[0] == "blueprint" and Garage.goal() == "":
 			continue
-		var ic := MobileKit.icon(r[0], 4.8, MobileKit.GO)
+		var ic := MobileKit.icon(r[0], 4.0, MobileKit.GO)
 		ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		var n := MobileKit.title(r[1], 2.6)
 		var what := MobileKit.text(r[2], 1.3, MobileKit.SOFT)
