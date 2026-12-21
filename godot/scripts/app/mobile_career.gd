@@ -94,9 +94,6 @@ static func _cup_row(c: Array, lit: bool, pick: Callable) -> Control:
 
 ## How a closed cup's trophy is dimmed.
 const TROPHY_DIM := Color(0.56, 0.57, 0.63, 0.85)
-## What the cut-outs left beside a trophy (shares of the picture), cleared: a strip of the ground under the D trophy's
-## foot, a fleck of its base left of the Masters'.
-const TROPHY_SPECKS := {"d_trophy": Rect2(0.0, 0.955, 1.0, 0.045), "a_masters": Rect2(0.0, 0.87, 0.165, 0.055)}
 static var _trophies := {}
 
 ## A cup's trophy (ui/menu/trophy_<cup id>, cut out), with mipmaps: imported without them, it is drawn much smaller than
@@ -106,10 +103,6 @@ static func trophy(cup_id: String) -> Texture2D:
 		var t := MobileKit.load_menu("trophy_" + cup_id)
 		if t != null:
 			var img := t.get_image()
-			if TROPHY_SPECKS.has(cup_id):
-				var cut: Rect2 = TROPHY_SPECKS[cup_id]
-				var size := Vector2(img.get_size())
-				img.fill_rect(Rect2i(Vector2i((cut.position * size).floor()), Vector2i((cut.size * size).ceil())), Color(0, 0, 0, 0))
 			img.generate_mipmaps()
 			t = ImageTexture.create_from_image(img)
 		_trophies[cup_id] = t
