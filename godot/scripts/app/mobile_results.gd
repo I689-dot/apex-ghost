@@ -59,7 +59,6 @@ static func show(app: App, m: Dictionary, me: String, boss: String, next: Callab
 		if boss != "" and str(rows[i].nick) == boss:
 			boss_row = rows[i]
 	var pos := int(mine.get("position", 0)) if not mine.is_empty() and ResultsScreen.classified(mine, race) else 0
-	var good := pos > 0 and (pos <= 3 or not race)
 	var ev: Dictionary = won.get("ev", {})
 	var p := MobileKit.page(app)
 	app.bg.visible = true
@@ -68,8 +67,10 @@ static func show(app: App, m: Dictionary, me: String, boss: String, next: Callab
 	if car.is_empty():
 		car = CarStudio.my_car()
 	var words := _verdict(m, pos)
-	_stage(app, words[0], car, good)
-	var ink := MobileStage.ink_on_wall(CarStudio.livery_of(str(car.get("id", "")))) if good else Color.WHITE
+	var back := backdrop_of(pos)
+	_stage(app, words[0], car, back)
+	# (over the backdrop's shade)
+	var ink := Color.WHITE
 
 	# the left: the circuit, the verdict, the rival, the drivers round you
 	var left := MobileKit.vbox(0.4)
@@ -136,7 +137,7 @@ static func show(app: App, m: Dictionary, me: String, boss: String, next: Callab
 		# back takes the same step as Next (without it, back ran the page before the race's back action: the rewards were
 		# skipped and the room's connection was left open: the audit, A-APP-2)
 		app.back_to = on
-		for a: Array in _again(app, pos, race, career, ev, champ_next, car, _stage.bind(app, words[0], car, good)) if not won.is_empty() else []:
+		for a: Array in _again(app, pos, race, career, ev, champ_next, car, _stage.bind(app, words[0], car, back)) if not won.is_empty() else []:
 			var b := MobileKit.btn(a[0], a[1], (func() -> void: leave.call(a[2])) if a.size() < 5 else a[2], {"icon": a[3], "h": 4.8, "size": 1.5})
 			b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			acts.add_child(b)
@@ -150,12 +151,21 @@ static func show(app: App, m: Dictionary, me: String, boss: String, next: Callab
 		p.move_child(paper, 0)
 	app.set_ui(p)
 
-## The studio behind the results: the car it was raced in, your place, the room dark and the floor grey off the podium.
-static func _stage(app: App, word: String, car: Dictionary, good: bool) -> void:
-	var stage := MobileStage.show_car(app, "results", word, car)
-	if not good:
-		stage.dim(0.45)
-		stage.lights(0.62, Color("8d8f96"))
+## The photo behind the results for a place (0: not finished): the win's (confetti, a crowd), the podium's (a sunset),
+## the rest's (an empty pit lane in the rain). None has a car: the car raced stands in it.
+static func backdrop_of(pos: int) -> String:
+	return "results_win" if pos == 1 else ("results_podium" if pos > 0 and pos <= 3 else "results_defeat")
+
+## The backdrops' shades: the verdict and the drivers at the left, the stars along the foot.
+const SHADES := [[[[0.0, 0.62], [0.24, 0.42], [0.46, 0.0]], "right"], [[[0.0, 0.5], [0.2, 0.0]], "up"]]
+## The studio's lights before the backdrop off the podium: the car in the photo's grey day.
+const LIGHTS_OFF := 0.72
+
+## The studio behind the results: the car it was raced in before the backdrop of its place, your place across it.
+static func _stage(app: App, word: String, car: Dictionary, back: String) -> void:
+	var stage := MobileStage.show_car(app, "results", word, car, back, SHADES)
+	if back == "results_defeat":
+		stage.lights(LIGHTS_OFF)
 
 ## The buttons beside Next: [words, kind, what it does, icon, (true: it does not end the page)]. A cup's race again or the career's next one, a quick
 ## race's or the week's event again; the parts shop after a career race off the podium.

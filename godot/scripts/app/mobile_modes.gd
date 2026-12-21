@@ -37,6 +37,9 @@ static func locked(cat: String) -> String:
 # ----------------------------------------------------------------- tiles ---
 
 const TILE_SHADE := [[0.0, 0.92], [0.16, 0.8], [0.46, 0.0]]
+## Where an upright photo of the events and online (9:16, its subject in the upper half, empty ground under it for the
+## words) is cropped round on a tile wider than it: its subject stays in the tile's top part.
+const TALL_FOCUS := Vector2(0.5, 0.44)
 ## The photo of the row's first tile is this much wider than the others.
 const WIDE := 1.55
 
@@ -354,9 +357,9 @@ static func _events(app: App) -> void:
 			"focus": Vector2(float(MobileKit.FOCUS.get(id.trim_prefix("c_"), 0.5)), 0.5), "tag": [Progression.fmt_left(w.left_s), "timer", MobileKit.INK],
 			"sub": MobileCircuit.laps(int(w.laps)) + ", " + I18n.t("{b} rivals", {"b": int(w.bots)}),
 			"extra": MobileKit.pad(MobileKit.row([MobileKit.icon("coins", 1.7, MobileKit.GO), MobileKit.text(I18n.t("Double credits"), 1.5, MobileKit.GO, 800)], 0.5), 0.0, 0.6, 0.0, 0.0)})),
-		_tile(app, I18n.t("Championship"), func() -> void: MobileChampionship.show(app), {"width": narrow, "photo": "splash", "focus": Vector2(0.56, 0.5),
+		_tile(app, I18n.t("Championship"), func() -> void: MobileChampionship.show(app), {"width": narrow, "photo": "event_championship", "focus": TALL_FOCUS,
 			"sub": I18n.t("Round {n} of {m}", {"n": champ.done + 1, "m": champ.rounds.size()}) if champ != null else I18n.t("A season on every circuit, points for the top ten")}),
-		_tile(app, I18n.t("Time trial"), func() -> void: time_trial(app), {"width": narrow, "photo": "c_suzuka", "focus": Vector2(0.53, 0.5), "sub": I18n.t("Alone on track, 10 minutes: clean laps in a row count")})])
+		_tile(app, I18n.t("Time trial"), func() -> void: time_trial(app), {"width": narrow, "photo": "event_time_trial", "focus": TALL_FOCUS, "sub": I18n.t("Alone on track, 10 minutes: clean laps in a row count")})])
 
 static func time_trial(app: App) -> void:
 	await wait_page(app, I18n.t("Getting the grid ready"))
@@ -379,11 +382,11 @@ static func _online(app: App) -> void:
 	var signed: bool = Account.account() != null or Account.accounts_enabled() == false
 	var lock := "" if signed else I18n.t("Online needs an account")
 	_tiles_page(app, "m_online", I18n.t("ONLINE"), I18n.t("Online"), func() -> void: show(app), [
-		UIW.default_focus(_tile(app, I18n.t("Create room"), func() -> void: _create_room(app), {"photo": "modo_online", "big": true, "width": wide, "focus": Vector2(0.5, 0.6), "lock": lock,
+		UIW.default_focus(_tile(app, I18n.t("Create room"), func() -> void: _create_room(app), {"photo": "online_create", "big": true, "width": wide, "focus": TALL_FOCUS, "lock": lock,
 			"sub": I18n.t("Your own lobby: invite friends with its code")})),
-		_tile(app, I18n.t("Join room"), func() -> void: _join_dialog(app), {"width": narrow, "photo": "c_nurburgring_24h", "focus": Vector2(0.56, 0.5), "sub": I18n.t("With the code a friend gives you"), "lock": lock}),
-		_tile(app, I18n.t("Host on this phone"), func() -> void: _host(app), {"width": narrow, "photo": "c_shanghai", "focus": Vector2(0.47, 0.5), "sub": I18n.t("Friends nearby join your phone's race")}),
-		_tile(app, I18n.t("Friends"), func() -> void: app.show_classic_menu("friends"), {"width": narrow, "photo": "c_silverstone", "focus": Vector2(0.53, 0.5), "sub": I18n.t("Their invitations, and where they race"), "lock": lock})])
+		_tile(app, I18n.t("Join room"), func() -> void: _join_dialog(app), {"width": narrow, "photo": "online_join", "focus": TALL_FOCUS, "sub": I18n.t("With the code a friend gives you"), "lock": lock}),
+		_tile(app, I18n.t("Host on this phone"), func() -> void: _host(app), {"width": narrow, "photo": "online_host", "focus": TALL_FOCUS, "sub": I18n.t("Friends nearby join your phone's race")}),
+		_tile(app, I18n.t("Friends"), func() -> void: app.show_classic_menu("friends"), {"width": narrow, "photo": "online_friends", "focus": TALL_FOCUS, "sub": I18n.t("Their invitations, and where they race"), "lock": lock})])
 
 static func _create_room(app: App) -> void:
 	await wait_page(app, I18n.t("Opening a room"), true)

@@ -33,6 +33,10 @@ const FOV := 28.0
 ## The phones' 3D resolution (of the screen's real pixels, not of the menus' canvas: on a Pixel 10a that is 1075x478,
 ## and the car drawn at it was a blur of 860x383 on a 2424x1080 screen).
 const RENDER_SCALE_PHONE := 0.8
+## A backdrop's file is kept under this mark (show_photo's photo of the same file is another thing: it has no car).
+const BACKDROP := "back:"
+## The share of the backdrop's photo, from its middle and its foot, whose colour the floor takes (where the car stands).
+const GROUND := Rect2(0.3, 0.78, 0.4, 0.2)
 ## How fast the camera, the light and the floor's tint settle (1/s).
 const GLIDE := 5.2
 ## A finger across the whole screen turns the car this far (rad).
@@ -53,6 +57,8 @@ var _word := Label.new()
 var _photo: Control = null
 var _photo_file := ""
 var _photo_shade: Control = null
+# the ground's colour of the backdrop's photo (its floor is drawn in it); clear: no backdrop
+var _ground := Color(0, 0, 0, 0)
 var _dark := ColorRect.new()
 var _box := TextureRect.new()
 var _vp := SubViewport.new()
@@ -118,20 +124,25 @@ static func close(app: App) -> void:
 		s.name = "stage_old"
 		s.queue_free()
 
-## Your car seen from a screen's view (`at`); `word` across the wall (the car's own when empty).
-static func show_car(app: App, at: String, word: String = "", car: Dictionary = {}) -> MobileStage:
+## Your car seen from a screen's view (`at`); `word` across the wall (the car's own when empty). `back`: a photo of
+## ui/menu behind the car in place of the wall (_backdrop), `shades` over it as show_photo's.
+static func show_car(app: App, at: String, word: String = "", car: Dictionary = {}, back: String = "", shades: Array = []) -> MobileStage:
 	var s := of(app)
 	var c := car if not car.is_empty() else CarStudio.my_car()
 	if c.is_empty():
 		s.flat(word)
 		return s
-	s._unphoto()
+	# (the same backdrop asked for again, the page built again: it stays, without a blink)
+	if back == "" or s._photo_file != BACKDROP + back:
+		s._unphoto()
 	s.set_car(c, CarStudio.livery_of(str(c.id)))
 	s.lights(1.0)
 	s.dim(0.0)
 	s._box.visible = true
 	s.look(at)
 	s.word(word if word != "" else word_of(c))
+	if back != "":
+		s._backdrop(back, shades)
 	return s
 
 ## A page without the car: the wall in its colour and the page's word.
@@ -257,10 +268,11 @@ func _build_studio() -> void:
 	_vp.add_child(_pivot)
 	_mirror.scale = Vector3(1, -1, 1)
 	_vp.add_child(_mirror)
-	# the floor: a pale tint that lets the mirrored car through near it, the car's shadow, a round edge against the wall
+	# the floor: a pale tint that lets the mirrored car through near it, the car's shadow, a round edge against the wall;
+	# over a backdrop (veil 0) only a pool round the car in the photo's ground colour, its shadow and some of its reflection
 	var m := PlaneMesh.new()
 	m.size = Vector2(44, 44)
-	_floor_mat.shader = _shader("shader_type spatial;\nrender_mode unshaded, cull_back, depth_draw_never, shadows_disabled;\nuniform vec3 tint : source_color = vec3(1.0);\nuniform float light = 1.0;\nuniform vec2 car = vec2(1.0, 2.35);\nvarying vec2 p;\nvoid vertex() { p = VERTEX.xz; }\nvoid fragment() {\n\tfloat d = length(p);\n\tfloat see = mix(0.8, 1.0, smoothstep(1.5, 6.0, d));\n\tvec2 q = max(abs(p) - car, vec2(0.0));\n\tfloat under = 1.0 - smoothstep(0.0, 0.9, length(q * vec2(1.0, 0.9)));\n\tvec3 c = tint * mix(1.0, 0.94, smoothstep(5.0, 20.0, d)) * light;\n\tALBEDO = mix(c, vec3(0.01), under * 0.86);\n\tALPHA = max(see, under) * (1.0 - smoothstep(21.7, 22.0, d));\n}\n")
+	_floor_mat.shader = _shader("shader_type spatial;\nrender_mode unshaded, cull_back, depth_draw_never, shadows_disabled;\nuniform vec3 tint : source_color = vec3(1.0);\nuniform float light = 1.0;\nuniform vec2 car = vec2(1.0, 2.35);\nuniform float veil = 1.0;\nvarying vec2 p;\nvoid vertex() { p = VERTEX.xz; }\nvoid fragment() {\n\tfloat d = length(p);\n\tfloat see = mix(0.8, 1.0, smoothstep(1.5, 6.0, d));\n\tvec2 q = max(abs(p) - car, vec2(0.0));\n\tfloat under = 1.0 - smoothstep(0.0, 0.9, length(q * vec2(1.0, 0.9)));\n\tvec3 c = tint * mix(1.0, 0.94, smoothstep(5.0, 20.0, d)) * light;\n\tALBEDO = mix(c, vec3(0.01), under * 0.86);\n\tfloat near = (1.0 - smoothstep(1.6, 6.5, d)) * 0.62;\n\tALPHA = max(mix(near, see, veil), under) * (1.0 - smoothstep(21.7, 22.0, d));\n}\n")
 	var f := MeshInstance3D.new()
 	f.mesh = m
 	f.material_override = _floor_mat
@@ -445,8 +457,8 @@ func _paint_wall() -> void:
 			_wall_mat.set_shader_parameter(k[0], k[1])
 		else:
 			create_tween().tween_method(func(x: Color) -> void: _wall_mat.set_shader_parameter(k[0], x), from as Color, k[1] as Color, 0.35)
-	_floor_to = c[2]
-	_word.add_theme_color_override("font_color", Color(c[3], 0.2))
+	_floor_to = c[2] if _ground.a == 0.0 else _ground
+	_word.add_theme_color_override("font_color", Color(c[3] if _ground.a == 0.0 else Color.WHITE, 0.2))
 
 ## The word across the wall, as wide as the screen or as this share of it from the left (the rest is behind a panel).
 func word(t: String, room: float = 1.0) -> void:
@@ -498,6 +510,53 @@ func _unphoto() -> void:
 			c.queue_free()
 	_photo = null
 	_photo_shade = null
+	_photo_file = ""
+	if _ground.a > 0.0:
+		_ground = Color(0, 0, 0, 0)
+		_floor_mat.set_shader_parameter("veil", 1.0)
+		_paint_wall()
+
+## The mean colour of a photo's GROUND (a pixel in four each way: some thousands).
+static func ground_of(tex: Texture2D) -> Color:
+	var img := tex.get_image()
+	var at := Rect2i(Vector2i(Vector2(img.get_size()) * GROUND.position), Vector2i(Vector2(img.get_size()) * GROUND.size))
+	var sum := Color(0, 0, 0, 0)
+	var n := 0
+	for y in range(at.position.y, at.end.y, 4):
+		for x in range(at.position.x, at.end.x, 4):
+			sum += img.get_pixel(x, y)
+			n += 1
+	var c := sum / float(maxi(1, n))
+	c.a = 1.0
+	return c
+
+## A photo of ui/menu behind the car in place of the wall (the results: a podium, a defeat), under the word; `shades`
+## over it ([stops, direction] pairs, MobileKit.shade). The floor is then a pool round the car in the photo's ground
+## colour: the car still stands on something, its shadow and a little of its reflection on the photo's ground.
+func _backdrop(file: String, shades: Array) -> void:
+	if _photo_file == BACKDROP + file:
+		return
+	var tex := MobileKit.load_menu(file)
+	if tex == null:
+		return
+	_photo_file = BACKDROP + file
+	_photo = MobileKit.Cover.new(tex, Vector2(0.5, 0.5))
+	_photo_shade = Control.new()
+	_photo_shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UIKit.full(_photo_shade)
+	for g: Array in shades:
+		_photo_shade.add_child(MobileKit.shade(g[0], g[1]))
+	# (over the wall, under the word, the dark and the car)
+	add_child(_photo)
+	move_child(_photo, _wall.get_index() + 1)
+	add_child(_photo_shade)
+	move_child(_photo_shade, _photo.get_index() + 1)
+	_photo.modulate.a = 0.0
+	_photo.create_tween().tween_property(_photo, "modulate:a", 1.0, 0.25)
+	_ground = ground_of(tex)
+	_floor_to = _ground
+	_floor_mat.set_shader_parameter("veil", 0.0)
+	_paint_wall()
 
 ## The room darkened (0..1), behind the car.
 func dim(a: float, s: float = 0.35) -> void:
@@ -507,7 +566,7 @@ func dim(a: float, s: float = 0.35) -> void:
 ## The studio's lights: 1 full, 0 out; `floor_c` another floor than the paint's.
 func lights(to: float, floor_c: Color = Color(0, 0, 0, 0)) -> void:
 	_light_to = to
-	_floor_to = floor_c if floor_c.a > 0.0 else wall_colours(livery)[2] as Color
+	_floor_to = _ground if _ground.a > 0.0 else (floor_c if floor_c.a > 0.0 else wall_colours(livery)[2] as Color)
 	MobileKit.wake()
 
 # ---------------------------------------------------------------- camera ---
@@ -587,7 +646,8 @@ func _process(dt: float) -> void:
 		_light = lerpf(_light, _light_to, 1.0 - exp(-dt * 7.0))
 	_floor = _floor.lerp(_floor_to, 1.0 - exp(-dt * GLIDE))
 	_floor_mat.set_shader_parameter("tint", _floor)
-	_floor_mat.set_shader_parameter("light", clampf(0.25 + _light * 0.75, 0.0, 1.0))
+	# (a backdrop's ground is in the photo's own light)
+	_floor_mat.set_shader_parameter("light", 1.0 if _ground.a > 0.0 else clampf(0.25 + _light * 0.75, 0.0, 1.0))
 	_env.ambient_light_energy = 1.0 * _light
 	_env.background_energy_multiplier = 1.0 * _light
 	_key.light_energy = 1.1 * _light
