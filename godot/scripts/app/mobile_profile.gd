@@ -9,6 +9,10 @@ extends RefCounted
 const TABS := [["driver", "Driver"], ["career", "Career"], ["badges", "Badges"], ["ranking", "Ranking"], ["records", "Records"]]
 const TOP := 6.4
 const BAD := Color("ff8d86")
+## A badge's medal by the XP it gives (the harder ones give more): bronze up to the first, silver up to the second, gold above.
+const MEDAL_XP := [200, 400]
+## A licence card's photo: dark enough for its words, a shade over it all the same (the bar and the note on the right).
+const LICENCE_SHADE := [[0.0, 0.78], [0.45, 0.45], [1.0, 0.25]]
 
 static func show(app: App, tab: String = "driver") -> void:
 	app.screen = "m_profile"
@@ -77,13 +81,15 @@ static func _who(app: App, c: Dictionary) -> Control:
 	var a: Variant = Account.account()
 	var v := MobileKit.vbox(0.1)
 	v.alignment = BoxContainer.ALIGNMENT_END
-	v.add_child(MobileKit.trim(MobileKit.title(MobileHome.nick(), 2.6)))
 	var line := MobileKit.row([MobileKit.text(I18n.t("Level {n}", {"n": lv.level}), 1.45, Color.WHITE, 700), MobileKit.text(I18n.t(rk.name), 1.45, rk.colour, 700)], 0.8)
 	var cc := str(a.user.get("country", "")) if a != null and a.user.get("country") != null else ""
 	if cc != "":
 		line.add_child(MobileKit.flag(cc, 1.5))
 		line.move_child(line.get_child(-1), 0)
-	v.add_child(line)
+	# the driver's rank emblem beside the name
+	var who := MobileKit.col([MobileKit.trim(MobileKit.title(MobileHome.nick(), 2.6)), line], 0.1)
+	who.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.add_child(MobileKit.row([emblem(int(rk.index), 5.0), who], 0.8))
 	v.add_child(MobileKit.row([MobileKit.text(I18n.t("Level {n}", {"n": int(lv.level) + 1}), 1.25, MobileKit.SOFT), MobileKit.gap(),
 		MobileKit.text("%s / %s XP" % [StoreScreen.fmt(int(lv.into)), StoreScreen.fmt(int(lv.need))], 1.25, Color.WHITE, 700)]))
 	v.add_child(MobileKit.bar(float(lv.into) / float(lv.need), MobileKit.GO, 0.8))
@@ -133,12 +139,13 @@ static func _most_driven(_app: App, c: Dictionary, ctl: Dictionary) -> Control:
 		var n := int((Progression.data().carUse as Dictionary).get(car.id, 0))
 		_in(card).add_child(MobileKit.text(I18n.t("1 race") if n == 1 else I18n.t("{n} races", {"n": n}), 1.3, MobileKit.SOFT))
 	var got: Array = c.get("achievements", [])
-	# the badges earned last, five at most; the rest of the row dim
+	# the badges earned last, five at most; the rest of the row greyed
 	var row := MobileKit.hbox(0.0)
-	var icons := got.map(func(id: String) -> String: return badge_icon(id))
 	for i in 5:
-		var earned := i < mini(5, icons.size())
-		var ic := MobileKit.icon(icons[icons.size() - 1 - i] if earned else "medal", 2.8, MobileKit.GO if earned else Color("5c616c"))
+		var earned := i < mini(5, got.size())
+		var ic := medal(_achievement(str(got[got.size() - 1 - i])) if earned else ["", "", "", 0], earned, 3.0)
+		if not earned:
+			ic.modulate.a = 0.6
 		ic.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(ic)
 	_in(card).add_child(row)
@@ -155,6 +162,27 @@ static func badge_icon(id: String) -> String:
 			return k[1]
 	return "trophy"
 
+## A badge's achievement ([id, name, what it takes, XP]), by its id.
+static func _achievement(id: String) -> Array:
+	for a: Array in CareerData.ACHIEVEMENTS:
+		if a[0] == id:
+			return a
+	return [id, "", "", 0]
+
+## A badge: its icon on its medal (MEDAL_XP); not earned, a padlock on the medal greyed.
+static func medal(a: Array, done: bool, size: float) -> TextureRect:
+	var xp := int(a[3])
+	var disc := MobileKit.picture("medal_bronze" if xp <= MEDAL_XP[0] else ("medal_silver" if xp <= MEDAL_XP[1] else "medal_gold"), size, size)
+	disc.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	if not done:
+		disc.self_modulate = Color(0.4, 0.41, 0.45)
+	var mid := CenterContainer.new()
+	mid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UIKit.full(mid)
+	mid.add_child(MobileKit.icon(badge_icon(str(a[0])) if done else "lock-simple", size * 0.48, Color(MobileKit.INK, 0.88) if done else Color("17181c")))
+	disc.add_child(mid)
+	return disc
+
 ## Every badge, the earned ones first.
 static func _badges(_app: App, _ctl: Dictionary) -> Control:
 	var got: Array = CareerData.load_career().get("achievements", [])
@@ -168,7 +196,7 @@ static func _badges(_app: App, _ctl: Dictionary) -> Control:
 		var words := MobileKit.col([MobileKit.wrap(MobileKit.text(I18n.t(a[1]), 1.4, Color.WHITE, 700)), MobileKit.wrap(MobileKit.text(I18n.t(a[2]), 1.2, MobileKit.SOFT))], 0.0)
 		words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		words.alignment = BoxContainer.ALIGNMENT_CENTER
-		var p := MobileKit.panel(MobileKit.row([MobileKit.icon(badge_icon(a[0]) if done else "lock-simple", 2.8, MobileKit.GO if done else Color("7b818d")), words,
+		var p := MobileKit.panel(MobileKit.row([medal(a, done, 3.6), words,
 			MobileKit.text("+%d XP" % a[3], 1.2, MobileKit.GO if done else MobileKit.SOFT, 700)], 1.0), Vector2(1.2, 0.6), MobileKit.PANEL, 0.9)
 		p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		p.custom_minimum_size.y = MobileKit.r(5.4)
@@ -182,12 +210,12 @@ static func _badges(_app: App, _ctl: Dictionary) -> Control:
 static func _career(_app: App, _ctl: Dictionary) -> Control:
 	var c := CareerData.load_career()
 	var lics := MobileKit.vbox(0.8)
-	lics.add_child(_licence(I18n.t("Career licence"), str(c.licence), float(c.sr), I18n.t("Drive clean: every corner without an incident counts.")))
+	lics.add_child(_licence(I18n.t("Career licence"), str(c.licence), float(c.sr), I18n.t("Drive clean: every corner without an incident counts."), "licence_career"))
 	var on := StoreScreen.online_licence()
 	if not on.is_empty():
 		var last: Variant = on.get("srLast")
 		lics.add_child(_licence(I18n.t("Online licence"), str(on.licence), float(on.sr),
-			(I18n.t("Last session {d}", {"d": "%+.2f" % float(last)}) + ". " if last != null else "") + I18n.t("Off the track 1 point, contact 4, a reset 4.")))
+			(I18n.t("Last session {d}", {"d": "%+.2f" % float(last)}) + ". " if last != null else "") + I18n.t("Off the track 1 point, contact 4, a reset 4."), "licence_online"))
 	for l: Control in lics.get_children():
 		l.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	lics.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -202,33 +230,45 @@ static func _career(_app: App, _ctl: Dictionary) -> Control:
 		_in(rest).add_child(line)
 	return MobileKit.row([left, rest, _ranks(c)], 1.0)
 
-## A licence: its class, the Safety Rating on its way to the next one.
-static func _licence(head: String, lic: String, sr: float, note: String) -> Control:
-	var card := _card(head)
+## A licence over its photo: its class, the Safety Rating on its way to the next one.
+static func _licence(head: String, lic: String, sr: float, note: String, photo: String) -> Control:
+	var c := MobileKit.vbox(0.5)
+	c.add_child(MobileKit.title(head, 2.0))
 	var target := 3.0 if lic == "R" else 4.0
-	_in(card).add_child(MobileKit.row([_licence_tag(lic), MobileKit.gap(), MobileKit.text(I18n.t("Safety Rating"), 1.3, MobileKit.SOFT), MobileKit.title("%.2f" % sr, 2.2)], 0.8))
-	_in(card).add_child(MobileKit.bar(sr / target, MobileKit.GO, 0.8))
-	_in(card).add_child(MobileKit.wrap(MobileKit.text((I18n.t("Promotion at {sr}", {"sr": "%.2f" % target}) if lic != "P" else I18n.t("The top licence")) + ". " + note, 1.2, MobileKit.SOFT)))
+	c.add_child(MobileKit.row([_licence_tag(lic), MobileKit.gap(), MobileKit.text(I18n.t("Safety Rating"), 1.3, MobileKit.SOFT), MobileKit.title("%.2f" % sr, 2.2)], 0.8))
+	c.add_child(MobileKit.bar(sr / target, MobileKit.GO, 0.8))
+	c.add_child(MobileKit.wrap(MobileKit.text((I18n.t("Promotion at {sr}", {"sr": "%.2f" % target}) if lic != "P" else I18n.t("The top licence")) + ". " + note, 1.2, MobileKit.SOFT)))
+	var card := MobileKit.card_face(c, {"photo": photo, "shade": LICENCE_SHADE, "color": MobileKit.PANEL, "pad": Vector2(1.4, 1.0)})
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	return card
 
-## The ranks, yours lit, the ones behind you ticked.
+## A rank's emblem (ui/menu/rank_<its name>), `size` rem square at most.
+static func emblem(index: int, size: float) -> TextureRect:
+	var e := MobileKit.picture("rank_" + str(CareerData.RANKS[index][1]).to_lower().replace(" ", "_"), size, size)
+	e.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	return e
+
+## The ranks under yours, its emblem large; each with its emblem, yours lit, the ones behind you ticked, the ones ahead dim.
 static func _ranks(c: Dictionary) -> Control:
 	var lv: Dictionary = CareerData.level_of(c.xp)
 	var rank := CareerData.rank_of(int(lv.level))
 	var card := _card(I18n.t("Ranks"))
-	_in(card).add_child(MobileKit.text(I18n.t("Next rank at level {n}", {"n": rank.next}) if int(rank.next) > 0 else I18n.t("Top rank"), 1.3, MobileKit.SOFT))
+	var mine := MobileKit.col([MobileKit.trim(MobileKit.title(I18n.t(rank.name), 1.9, rank.colour)),
+		MobileKit.wrap(MobileKit.text(I18n.t("Next rank at level {n}", {"n": rank.next}) if int(rank.next) > 0 else I18n.t("Top rank"), 1.25, MobileKit.SOFT))], 0.0)
+	mine.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_in(card).add_child(MobileKit.row([emblem(int(rank.index), 4.6), mine], 0.8))
 	var rows: Array = []
 	for i in CareerData.RANKS.size():
 		var r: Array = CareerData.RANKS[i]
 		var on: bool = i == rank.index
 		var fg := MobileKit.INK if on else (Color.WHITE if i < int(rank.index) else MobileKit.SOFT)
-		var dot := MobileKit.panel(null, Vector2.ZERO, Color(str(r[2])), 0.3)
-		dot.custom_minimum_size = MobileKit.v(0.6, 1.8)
-		dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		var line := MobileKit.row([dot, MobileKit.trim(MobileKit.text(I18n.t(r[1]), 1.4, fg, 700)), MobileKit.text(I18n.t("Level {n}", {"n": r[0]}), 1.25, fg)], 0.9)
+		var e := emblem(i, 2.5)
+		if i > int(rank.index):
+			e.modulate = Color(1, 1, 1, 0.55)
+		var line := MobileKit.row([e, MobileKit.trim(MobileKit.text(I18n.t(r[1]), 1.4, fg, 700)), MobileKit.text(I18n.t("Level {n}", {"n": r[0]}), 1.25, fg)], 0.8)
 		if i < int(rank.index):
 			line.add_child(MobileKit.icon("check", 1.5, MobileKit.BUY))
-		var p := MobileKit.panel(line, Vector2(0.9, 0.1), Color.WHITE if on else Color(1, 1, 1, 0.05), 0.6)
+		var p := MobileKit.panel(line, Vector2(0.7, 0.1), Color.WHITE if on else Color(1, 1, 1, 0.05), 0.6)
 		p.custom_minimum_size.y = MobileKit.r(2.9)
 		rows.append(p)
 	_in(card).add_child(MobileKit.list(rows, 0.4))
