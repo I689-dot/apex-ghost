@@ -23,8 +23,8 @@ static func build(app: App) -> Control:
 	# what is on: the pass, the week's event, the free bonus and the chests
 	var bonus := Progression.free_bonus_left_s()
 	var on := MobileKit.col([_pass_card(app), _event_card(app), MobileKit.row([
-		_small("video", I18n.t("Free"), I18n.t("Watch") if bonus <= 0 else Progression.fmt_left(bonus), bonus <= 0, func() -> void: free_bonus(app, rerender)),
-		_small("chest", I18n.t("Chests"), "×%d" % int(d.chests), int(d.chests) > 0, func() -> void: _open_chest(app, rerender))], 0.7)], 0.7)
+		_small(MobileKit.icon("video", 2.3), I18n.t("Free"), I18n.t("Watch") if bonus <= 0 else Progression.fmt_left(bonus), bonus <= 0, func() -> void: free_bonus(app, rerender)),
+		_small(MobileKit.picture("chest_closed", 2.6, 2.3), I18n.t("Chests"), "×%d" % int(d.chests), int(d.chests) > 0, func() -> void: _open_chest(app, rerender))], 0.7)], 0.7)
 	MobileKit.pin(p, MobileKit.enter(on, "l", 0.04), "tl", MobileKit.PAD, 6.5)
 
 	if not car.is_empty():
@@ -126,12 +126,12 @@ static func _event_card(app: App) -> Control:
 	var id := MobileKit.circuit(w.track)
 	return MobileKit.card(c, func() -> void: MobileModes.show(app, "events"), {"photo": id, "focus": Vector2(maxf(0.0, float(MobileKit.FOCUS.get(id.trim_prefix("c_"), 0.5)) - 0.12), 0.62), "shade": EVENT_SHADE, "dir": "right", "w": 20.5, "h": 7.6, "radius": 1.0, "pad": Vector2(1.1, 0.8)})
 
-## A small tile under the cards: an icon, a name, what waits; its dot when something does.
-static func _small(icon: String, title: String, sub: String, hot: bool, cb: Callable) -> Control:
+## A small tile under the cards: an icon (or a picture), a name, what waits; its dot when something does.
+static func _small(icon: Control, title: String, sub: String, hot: bool, cb: Callable) -> Control:
 	var c := MobileKit.col([MobileKit.trim(MobileKit.text(title, 1.25, Color.WHITE, 700)), MobileKit.text(sub, 1.15, MobileKit.GO if hot else MobileKit.SOFT)], 0.0)
 	c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	c.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var b := MobileKit.Tap.new(MobileKit.box(MobileKit.PANEL, 0.9, Vector2(0.9, 0.0)), MobileKit.row([MobileKit.icon(icon, 2.3), c], 0.7), MobileKit.v(9.9, 4.6))
+	var b := MobileKit.Tap.new(MobileKit.box(MobileKit.PANEL, 0.9, Vector2(0.9, 0.0)), MobileKit.row([icon, c], 0.7), MobileKit.v(9.9, 4.6))
 	b.pressed.connect(cb)
 	if hot:
 		MobileKit.red_dot(b)
