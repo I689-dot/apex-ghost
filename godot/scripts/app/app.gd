@@ -12,6 +12,8 @@ var me := ""
 var session: RaceSession = null
 var screen := "menu"
 var spectating := false
+## The lists' finger scrolling on a touch screen (null elsewhere).
+var touch_scroll: TouchScroll = null
 var pending_race: Dictionary = {}
 ## Where back goes from a screen of the mobile layout (screens named "m_..."): MobileModes, MobilePass, the store.
 var back_to: Callable = Callable()
@@ -61,7 +63,8 @@ func _ready() -> void:
 	if UIKit.touch():
 		if not DisplayServer.is_touchscreen_available():
 			Input.emulate_touch_from_mouse = true
-		add_child(TouchScroll.new())
+		touch_scroll = TouchScroll.new()
+		add_child(touch_scroll)
 	print("[boot] layers")
 	# every button of the phone's menus answers the finger, the older windows' too (MobileKit.Tap does it by itself)
 	get_tree().node_added.connect(func(n: Node) -> void: if n is BaseButton and screen != "race" and mobile_layout(): MobileKit.feel(n as BaseButton))
@@ -642,7 +645,9 @@ func _apply_frame_cap() -> void:
 	if not OS.has_feature("mobile"):
 		return
 	var racing := screen == "race" or screen == "loading"
-	var want := int(Settings.data.display.maxFps) if racing else (MENU_FPS_MOVING if MobileKit.lively() else MENU_FPS)
+	# (a list let go slides on for a second and a half: at 30 its end stuttered, 2026-12-21 on a Pixel 10a)
+	var moving := MobileKit.lively() or (touch_scroll != null and touch_scroll.flinging())
+	var want := int(Settings.data.display.maxFps) if racing else (MENU_FPS_MOVING if moving else MENU_FPS)
 	if Engine.max_fps != want:
 		Engine.max_fps = want
 	# the display at 120 Hz for a race (AndroidDisplay: a 25 ms frame shows at 40 fps there, at 30 on 60 Hz)

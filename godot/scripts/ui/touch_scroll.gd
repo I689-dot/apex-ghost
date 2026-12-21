@@ -31,6 +31,10 @@ var _fling: ScrollContainer = null
 ## The scroll position as a float (a step under a pixel adds up instead of rounding away).
 var _pos := 0.0
 
+## A list still sliding after the finger let go (App keeps the menus at their moving frame rate meanwhile).
+func flinging() -> bool:
+	return _fling != null
+
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	set_process(false)
