@@ -51,6 +51,7 @@ var _wall := ColorRect.new()
 var _wall_mat := ShaderMaterial.new()
 var _word := Label.new()
 var _photo: Control = null
+var _photo_file := ""
 var _photo_shade: Control = null
 var _dark := ColorRect.new()
 var _box := TextureRect.new()
@@ -146,7 +147,11 @@ static func show_flat(app: App, word: String) -> MobileStage:
 ## wide at the top right, `colour` round it, instead of filling the screen.
 static func show_photo(app: App, file: String, shades: Array, focus: Vector2 = Vector2(0.5, 0.55), colour: Color = MobileKit.INK, wide: float = 0.0) -> MobileStage:
 	var s := of(app)
+	# the same photo asked for again (a page redrawn by the room's news): it stays, without a blink
+	if s._photo != null and s._photo_file == file:
+		return s
 	s.flat("")
+	s._photo_file = file
 	if wide > 0.0:
 		var back := ColorRect.new()
 		back.color = colour

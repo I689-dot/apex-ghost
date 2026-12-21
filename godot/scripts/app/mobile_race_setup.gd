@@ -1,185 +1,354 @@
 class_name MobileRaceSetup
 extends RefCounted
-## A phone's race setup for a race alone with the AI (the user, 2026-12-05: "the way of showing the settings for the
-## race when clicking start race is not that intuitive in phone ... so much information that you have to scroll"). The
-## PC lobby has six tabs, sub-tabs and long lists; mobile racers show one screen: the event on one side, a few
-## one-tap choices on the other, one big START (Asphalt's and GRID's event card, Real Racing's race settings). Every
-## choice is a row of chips, all on one screen without scrolling; the rest (rules, setups, practice) stays the PC's.
-## A career or featured race keeps its own laps, field and AI: its rules shown, only the tyres to choose.
+## A phone's race setup for a race alone with the AI (the user, 2026-12-05: one screen, not the PC lobby's six tabs;
+## 2026-12-20: the approved prototype's quick race): the circuit's photo behind, its shape and facts at the left over
+## your car and its tyres, the choices at the right (time, weather, laps, rivals, the AI's level, qualifying), the
+## circuits along the bottom, RACE. A career or featured race keeps its own laps, field and AI: its rules in place of
+## the choices, only the car and the tyres to choose; a championship round and a time trial are set by theirs.
 ## Sends the room the same messages as the lobby (RoomCore): setConditions, setRaceLaps, setSession, addBot,
 ## removeBot, setTyre, selectCar, ready, start; the briefing is skipped (App: the tyres were chosen here).
 
-const LAPS := [1, 3, 5, 10]
-const OPPONENTS := [0, 5, 9, 11]
+const LAPS_MAX := 20
+const RIVALS_MAX := 11
 ## [name, Settings ai.difficulty]
 const LEVELS := [["Easy", 0.86], ["Medium", 0.92], ["Hard", 0.97], ["Pro", 1.02]]
-## [name, the room's weather]
-const WEATHERS := [["Clear", "clear"], ["Cloudy", "cloudy"], ["Rain", "light_rain"], ["Random", "random"]]
-## [name, the room's time]
-const TIMES := [["Morning", "morning"], ["Midday", "midday"], ["Evening", "evening"], ["Night", "night"]]
+## [name, the room's weather, icon]
+const WEATHERS := [["Clear", "clear", "sun"], ["Cloudy", "cloudy", "cloud"], ["Rain", "light_rain", "cloud-rain"], ["Random", "random", "arrows-clockwise"]]
+## [name, the room's time, icon]
+const TIMES := [["Morning", "morning", "road-horizon"], ["Midday", "midday", "sun"], ["Evening", "evening", "circle-half"], ["Night", "night", "moon"]]
 const QUALI_MIN := [2, 5, 10]
 const TYRES := [["Soft", "soft"], ["Medium", "medium"], ["Hard", "hard"], ["Wet", "wet"]]
-## A row's height and the gap between rows (units): the seven rows and the bar fit a phone's height at its menu scale
-## (54 and 10 ran past the Pixel 10a's screen, the laps cut off, 2026-12-06).
-const ROW_H := 42
-const ROW_GAP := 5
+const PHOTO_SHADES := [[[[0.0, 0.84], [0.48, 0.45], [0.75, 0.12]], "right"], [[[0.0, 0.8], [0.4, 0.0], [0.8, 0.0], [1.0, 0.5]], "up"]]
 
 ## Shown for a race alone with the AI on a phone (App.render_lobby).
 static func wanted(app: App) -> bool:
 	return app.mobile_layout() and str(app.room.get("code", "")) == LocalRoom.LOCAL_CODE
 
 static func build(app: App) -> Control:
-	var room: Dictionary = app.room
-	var mine := app.my_info()
-	var holder := Control.new()
-	UIKit.full(holder)
-	var shade := ColorRect.new()
-	shade.color = Color(0.0, 0.01, 0.03, 0.66)
-	UIKit.full(shade)
-	holder.add_child(shade)
-	var track_id := str(room.conditions.trackId)
-	var t: Dictionary = app.track_entry(track_id)
-	var ev: Dictionary = Progression.data().event
-	var fixed := not ev.is_empty()
-	var top := UIW.top_bar({"title": I18n.t(str(t.get("name", track_id))), "back": func() -> void: _leave(app)})
-	var row := UIW.hbox(18)
-	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	row.add_child(_left(app, room, mine, t, track_id))
-	var right := UIW.vbox(ROW_GAP)
-	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	right.alignment = BoxContainer.ALIGNMENT_CENTER
-	if fixed:
-		right.add_child(_fixed_rules(room, ev))
-	else:
-		_rows(app, room, right)
-	right.add_child(_chip_row(I18n.t("Tyres"), TYRES.map(func(o: Array) -> String: return I18n.t(o[0])),
-		TYRES.map(func(o: Array) -> String: return o[1]).find(str(Settings.data.carSetup.tyre)), func(i: int) -> void:
-			Settings.data.carSetup.tyre = TYRES[i][1]
-			Settings.save()
-			app.send({"t": "setTyre", "tyre": TYRES[i][1]})
-			app.render_lobby()))
-	row.add_child(right)
-	var scr := UIW.screen(top, UIW.margins(row, 22, 8, 22, 10))
-	UIKit.full(scr)
-	holder.add_child(scr)
-	return holder
+	MobileKit.measure(app)
+	return Page.new(app)
 
-## The rows a quick race can change.
-static func _rows(app: App, room: Dictionary, col: VBoxContainer) -> void:
+## The page already up takes the room's news (only what changed is drawn again); false when there is none to take it.
+static func refreshed(app: App) -> bool:
+	for c in app.ui.get_children():
+		if c is Page and not c.is_queued_for_deletion() and (c as Page).conn == app.conn and (c as Page).kind == kind_of(app):
+			(c as Page).refresh()
+			return true
+	return false
+
+## What race this is: "quick", "trial" (the time trial), "champ" (a championship round) or the event's cup and race.
+static func kind_of(app: App) -> String:
+	var ev: Dictionary = Progression.data().event
+	if not ev.is_empty():
+		return "%s:%d" % [ev.cup, int(ev.get("race", 0))]
+	if app.champ_round != "":
+		return "champ"
+	return "quick" if int(app.room.get("raceLaps", 1)) > 0 else "trial"
+
+class Page:
+	extends Control
+	var conn: Connection
+	var kind := ""
+	var _app: App
+	## each part of the page: its holder, and what it was last drawn from
+	var _holders := {}
+	var _drawn := {}
+	var _cards := {}
+	var _lit := ""
+	var _strip: ScrollContainer = null
+
+	func _init(app: App) -> void:
+		_app = app
+		conn = app.conn
+		kind = MobileRaceSetup.kind_of(app)
+		UIKit.full(self)
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _ready() -> void:
+		MobileKit.top_bar(_app, self, MobileRaceSetup._title(kind), func() -> void: MobileRaceSetup._leave(_app))
+		for k: String in ["info", "mine", "rules", "foot"]:
+			var h := MarginContainer.new()
+			h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			_holders[k] = h
+		MobileKit.pin(self, MobileKit.enter(_holders.info, "l"), "tl", MobileKit.PAD, 6.8)
+		MobileKit.pin(self, MobileKit.enter(_holders.rules, "r"), "tr", MobileKit.PAD, MobileKit.TOP)
+		MobileKit.pin(self, MobileKit.enter(_holders.mine, "l", 0.05), "bl", MobileKit.PAD, 11.4 if kind == "quick" else 1.6)
+		MobileKit.pin(self, MobileKit.enter(_holders.foot, "b", 0.05), "br", MobileKit.PAD + 0.6, 1.6)
+		if kind == "quick":
+			_build_strip()
+		refresh()
+
+
+	## Draws a part again when what it shows has changed (`side`: it slides in, another circuit's).
+	func _part(k: String, from: Array, make: Callable, side: bool = false) -> void:
+		var key := str(from)
+		if _drawn.get(k, "") == key:
+			return
+		var slide := _drawn.has(k) and side
+		_drawn[k] = key
+		MobileKit.swap(_holders[k], make.call() as Control, slide)
+
+	func refresh() -> void:
+		var room := _app.room
+		if room.is_empty():
+			return
+		var c: Dictionary = room.conditions
+		var track := str(c.trackId)
+		var ev: Dictionary = Progression.data().event
+		var bots := MobileRaceSetup._bots(room).size()
+		_app.bg.visible = true
+		MobileStage.show_photo(_app, MobileKit.circuit(track), MobileRaceSetup.PHOTO_SHADES, Vector2(0.5, 0.6))
+		_part("info", [track, room.raceLaps], func() -> Control: return MobileRaceSetup._info(_app, track, int(room.raceLaps)), _lit != track)
+		var car := CarStudio.my_car()
+		_part("mine", [car.get("id", ""), Settings.data.carSetup.tyre, MobileKit.rating(str(car.get("id", "")))], func() -> Control: return MobileRaceSetup._mine(_app, car))
+		_part("rules", [c.weather, c.time, room.raceLaps, room.sessionMinutes, bots, Settings.data.ai.difficulty], func() -> Control:
+			return MobileRaceSetup._choices(_app, room) if kind == "quick" else MobileRaceSetup._fixed_rules(_app, room, ev))
+		_part("foot", [car.is_empty(), room.phase, track], func() -> Control: return MobileRaceSetup._go(_app, track, car.is_empty() or room.phase != "lobby"))
+		_light(track)
+
+	## The circuits along the bottom: a photo, its shape, its name; the one chosen has a yellow edge.
+	func _build_strip() -> void:
+		var cards: Array = []
+		for t: Dictionary in _app.track_index:
+			var id: String = t.id
+			# (the room has every track file open: its line costs no second read)
+			if LocalRoom.room != null:
+				TrackOutline.learn(id, (LocalRoom.room.env.tracks as Dictionary).get(id, {}))
+			var line := MobileCircuit.new(id, 4.2)
+			line.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+			var top: Array = [MobileKit.gap(), line]
+			if not Packs.ready_for(id):
+				top.push_front(MobileKit.tag(I18n.t("Download"), Color(0, 0, 0, 0.7)))
+				(top[0] as Control).size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+			var col := MobileKit.col([MobileKit.row(top, 0.2), MobileKit.gap(), MobileKit.trim(MobileKit.text(MobileModes.short_name(_app, id), 1.25, Color.WHITE, 800))], 0.0)
+			var b := MobileKit.card(col, func() -> void: _app.send({"t": "setConditions", "trackId": id}), {"photo": "t_" + MobileKit.circuit(id).trim_prefix("c_"), "w": 12.8, "h": 8.2, "radius": 1.0, "pad": Vector2(0.9, 0.6),
+				"shade": [[0.0, 0.92], [0.7, 0.28], [1.0, 0.35]], "edge": MobileKit.GO})
+			_cards[id] = b
+			b.tooltip_text = I18n.t(str(t.name))
+			cards.append(b)
+		_strip = MobileKit.strip(cards, 0.8)
+		MobileKit.inset(self, MobileKit.enter(_strip, "b", 0.03), 0.0, 0.0, MobileKit.PAD + 20.4, 1.6)
+		_strip.anchor_top = 1.0
+		_strip.offset_top = -MobileKit.r(9.8)
+		# (it runs to the screen's left edge, its first card at the page's margin)
+		(_strip.get_child(0) as Control).add_child(MobileKit.sized(Control.new(), MobileKit.PAD - 0.8))
+		(_strip.get_child(0) as Control).move_child((_strip.get_child(0) as Control).get_child(-1), 0)
+		for b: MobileKit.Tap in _cards.values():
+			_edge(b).modulate.a = 0.0
+
+	func _edge(b: MobileKit.Tap) -> Control:
+		return b.body.get_child(0).get_child(1)
+
+	func _light(track: String) -> void:
+		if _lit == track:
+			return
+		if _cards.has(_lit):
+			create_tween().tween_property(_edge(_cards[_lit]), "modulate:a", 0.0, 0.15)
+		if _cards.has(track):
+			create_tween().tween_property(_edge(_cards[track]), "modulate:a", 1.0, 0.15)
+			_show_card(_cards[track])
+		_lit = track
+
+	## The chosen circuit glides to the middle of the strip when an edge cuts it, once the strip is laid out. (The room
+	## starts on the default circuit and gets the one asked for a message later: the strip stayed on the first.)
+	func _show_card(card: Control) -> void:
+		await get_tree().process_frame
+		if not is_instance_valid(card) or not is_instance_valid(_strip):
+			return
+		var left := card.position.x - _strip.scroll_horizontal
+		if left < 0.0 or left + card.size.x > _strip.size.x:
+			MobileKit.wake()
+			create_tween().tween_property(_strip, "scroll_horizontal", roundi(card.position.x + card.size.x * 0.5 - _strip.size.x * 0.5), 0.25).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+
+# ----------------------------------------------------------------- parts ---
+
+static func _title(kind: String) -> String:
+	match kind:
+		"quick":
+			return I18n.t("Quick race")
+		"trial":
+			return I18n.t("Time trial")
+		"champ":
+			return I18n.t("Championship")
+	var c := Progression.cup(kind.get_slice(":", 0))
+	return I18n.t("Featured event") if c.is_empty() else I18n.t(str(c[2])) + " · " + I18n.t("Race {n}", {"n": int(kind.get_slice(":", 1)) + 1})
+
+## The circuit: its shape, where it is, its name, the lap, the corners, the race's distance.
+static func _info(app: App, track: String, laps: int) -> Control:
+	var t := app.track_entry(track)
+	var km := float(t.get("length", 0.0)) / 1000.0
+	var facts := MobileKit.hbox(2.0)
+	var list: Array = [["%.2f km" % km, I18n.t("Lap")]]
+	if t.get("turns") != null:
+		list.append([str(int(t.turns)), I18n.t("Corners")])
+	if laps > 0:
+		list.append(["%.1f km" % (km * laps), I18n.t("Race")])
+	for f: Array in list:
+		facts.add_child(MobileKit.col([MobileKit.text(f[0], 1.8, Color.WHITE, 800), MobileKit.text(f[1], 1.2, MobileKit.SOFT)], -0.3))
+	var place := MobileKit.row([], 0.7)
+	var fl := MobileCircuit.flag_of(app, track, 1.5)
+	if fl.texture != null:
+		place.add_child(fl)
+	place.add_child(MobileKit.text(MobileCircuit.place_of(app, track), 1.4, Color.WHITE, 700))
+	# (a long name is made to fit before the panel at the right, 32.8 rem wide)
+	var name := MobileModes.short_name(app, track)
+	var words := MobileKit.col([place, MobileKit.title(name, MobileKit.fit(name, 4.2, MobileKit.screen.x - 2.0 * MobileKit.PAD - 14.0 - 34.2)), facts], 0.2)
+	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	return MobileKit.row([MobileCircuit.new(track, 12.4, MobileKit.GO, 0.034), words], 1.6)
+
+## Your car (a tap changes it) and the tyres it starts on.
+static func _mine(app: App, car: Dictionary) -> Control:
+	# (a squarer screen: the two end before the choices' panel)
+	var wide := MobileKit.screen.x > 80.0
+	var id := str(car.get("id", ""))
+	var name := MobileKit.trim(MobileKit.text(str(car.get("name", I18n.t("Pick a car"))).trim_prefix(str(car.get("manufacturer", ""))).strip_edges(), 1.4, Color.WHITE, 800))
+	var words := MobileKit.col([name], 0.1)
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	if id != "":
+		words.add_child(MobileKit.text(I18n.t("{n} PR", {"n": MobileKit.rating(id)}) + " · " + I18n.t(Garage.RARITY_NAME[Garage.rarity(id)]), 1.2, MobileKit.SOFT))
+	var b := MobileKit.Tap.new(MobileKit.box(MobileKit.PANEL, 0.9, Vector2(1.1, 0.0)), MobileKit.row([MobileKit.icon("car-profile", 2.2), words, MobileKit.icon("caret-right", 1.4, MobileKit.SOFT)], 0.8), MobileKit.v(17.0 if wide else 14.2, 5.6))
+	b.tooltip_text = I18n.t("Change the car")
+	b.pressed.connect(func() -> void: _car_picker(app))
+	var on := str(Settings.data.carSetup.tyre)
+	var items := TYRES.map(func(o: Array) -> Array: return [o[1], I18n.t(o[0])])
+	var tabs := MobileKit.tabs(items, on, func(k: String) -> void:
+		Settings.data.carSetup.tyre = k
+		Settings.save()
+		app.send({"t": "setTyre", "tyre": k})
+		app.render_lobby(), 1.25 if wide else 1.15)
+	var tyres := MobileKit.col([MobileKit.text(I18n.t("Tyres"), 1.2, Color.WHITE, 700), tabs], 0.1)
+	b.size_flags_vertical = Control.SIZE_SHRINK_END
+	return MobileKit.row([b, tyres], 0.8)
+
+## A quick race's choices, two to a row.
+static func _choices(app: App, room: Dictionary) -> Control:
 	var c: Dictionary = room.conditions
-	col.add_child(_chip_row(I18n.t("Laps"), LAPS.map(func(n: int) -> String: return str(n)), LAPS.find(int(room.raceLaps)),
-		func(i: int) -> void: app.send({"t": "setRaceLaps", "laps": LAPS[i]})))
-	col.add_child(_chip_row(I18n.t("Opponents"), OPPONENTS.map(func(n: int) -> String: return str(n)), OPPONENTS.find(_bots(room).size()),
-		func(i: int) -> void: _set_opponents(app, room, OPPONENTS[i])))
+	var bots := _bots(room).size()
 	var lv := 0
 	for k in LEVELS.size():
 		if absf(float(Settings.data.ai.difficulty) - float(LEVELS[k][1])) < absf(float(Settings.data.ai.difficulty) - float(LEVELS[lv][1])):
 			lv = k
-	col.add_child(_chip_row(I18n.t("AI level"), LEVELS.map(func(o: Array) -> String: return I18n.t(o[0])), lv, func(i: int) -> void:
-		Settings.data.ai.difficulty = float(LEVELS[i][1])
+	var laps := int(room.raceLaps)
+	var quali := int(room.sessionMinutes)
+	var qi := 0
+	for k in QUALI_MIN.size():
+		if QUALI_MIN[k] <= quali:
+			qi = k
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", roundi(MobileKit.r(1.3)))
+	grid.add_theme_constant_override("v_separation", roundi(MobileKit.r(0.6)))
+	grid.add_child(_icons(I18n.t("Time of day"), TIMES, str(c.time), func(k: String) -> void: app.send({"t": "setConditions", "time": k})))
+	grid.add_child(_icons(I18n.t("Weather"), WEATHERS, str(c.weather), func(k: String) -> void: app.send({"t": "setConditions", "weather": k})))
+	grid.add_child(_step(I18n.t("Laps"), str(laps), laps > 1, laps < LAPS_MAX, func(d: int) -> void: app.send({"t": "setRaceLaps", "laps": clampi(laps + d, 1, LAPS_MAX)})))
+	grid.add_child(_step(I18n.t("Rivals"), str(bots), bots > 0, bots < RIVALS_MAX, func(d: int) -> void: _set_opponents(app, room, bots + d)))
+	grid.add_child(_step(I18n.t("AI level"), I18n.t(LEVELS[lv][0]), lv > 0, lv < LEVELS.size() - 1, func(d: int) -> void:
+		Settings.data.ai.difficulty = float(LEVELS[lv + d][1])
 		Settings.save()
 		app.render_lobby()))
-	col.add_child(_chip_row(I18n.t("Weather"), WEATHERS.map(func(o: Array) -> String: return I18n.t(o[0])),
-		WEATHERS.map(func(o: Array) -> String: return o[1]).find(str(c.weather)), func(i: int) -> void:
-			app.send({"t": "setConditions", "weather": WEATHERS[i][1]})))
-	col.add_child(_chip_row(I18n.t("Time of day"), TIMES.map(func(o: Array) -> String: return I18n.t(o[0])),
-		TIMES.map(func(o: Array) -> String: return o[1]).find(str(c.time)), func(i: int) -> void:
-			app.send({"t": "setConditions", "time": TIMES[i][1]})))
-	col.add_child(_chip_row(I18n.t("Qualifying"), QUALI_MIN.map(func(m: int) -> String: return I18n.t("{m} min", {"m": m})),
-		QUALI_MIN.find(int(room.sessionMinutes)), func(i: int) -> void: app.send({"t": "setSession", "minutes": QUALI_MIN[i]})))
+	grid.add_child(_step(I18n.t("Qualifying"), I18n.t("{m} min", {"m": quali}), qi > 0, qi < QUALI_MIN.size() - 1, func(d: int) -> void: app.send({"t": "setSession", "minutes": QUALI_MIN[qi + d]})))
+	return MobileKit.panel(grid, Vector2(1.3, 0.9))
 
-## A career or featured race: its rules, as set by the event.
-static func _fixed_rules(room: Dictionary, ev: Dictionary) -> Control:
-	var col := UIW.vbox(6)
-	var c := Progression.cup(str(ev.get("cup", "")))
-	var what := I18n.t("Featured event") if str(ev.get("cup", "")) == "weekly" or c.is_empty() else I18n.t(str(c[2]))
-	col.add_child(UIKit.label(what.to_upper(), 22, MobileUI.GOLD, true, 800))
-	for l: String in [I18n.t("{n} laps", {"n": int(room.raceLaps)}), I18n.t("{n} opponents", {"n": _bots(room).size()}),
-			I18n.t("Qualifying: {m} min", {"m": int(room.sessionMinutes)}), I18n.t("The cup sets the race: choose your tyres.")]:
-		col.add_child(UIKit.label(l, 18, UIKit.TEXT, true, 600))
-	return UIW.tile(col, Vector2(16, 12))
+## How wide a choice is, half the panel: less on a squarer screen, where your car and its tyres end beside it.
+static func _half() -> float:
+	return 14.45 if MobileKit.screen.x > 80.0 else 13.3
 
-## The circuit's picture and length, your car (tap to change), START.
-static func _left(app: App, room: Dictionary, mine: Dictionary, t: Dictionary, track_id: String) -> Control:
-	var col := UIW.vbox(8)
-	col.custom_minimum_size = Vector2(330, 0)
-	var card := MobileUI.card("", MobileUI.photo(str(t.get("map", "")), "aerial"), 0.95)
-	card.custom_minimum_size = Vector2(330, 112)
-	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var info := UIW.vbox(2)
-	info.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	info.size_flags_vertical = Control.SIZE_SHRINK_END
-	info.add_child(UIKit.label("%.1f km" % (float(t.get("length", 0.0)) / 1000.0), 16, UIKit.TEXT, true, 700))
-	MobileUI.card_body(card).add_child(info)
-	col.add_child(card)
-	var car := CarStudio.my_car()
-	var cb := Button.new()
-	cb.focus_mode = Control.FOCUS_ALL
-	cb.custom_minimum_size = Vector2(330, 58)
-	cb.add_theme_stylebox_override("normal", UIKit.box(MobileUI.GLASS, Color(1, 1, 1, 0.14), 1, 6, Vector2(12, 8)))
-	cb.add_theme_stylebox_override("hover", UIKit.box(MobileUI.GLASS, Color(1, 1, 1, 0.3), 1, 6, Vector2(12, 8)))
-	cb.add_theme_stylebox_override("pressed", UIKit.box(MobileUI.GLASS, Color(1, 1, 1, 0.4), 1, 6, Vector2(12, 8)))
-	var cr := UIW.hbox(10)
-	cr.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	cr.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 10)
-	var cn := UIW.vbox(2)
-	cn.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	cn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	cn.add_child(UIKit.label(str(car.get("name", I18n.t("Pick a car"))).to_upper(), 19, UIKit.TEXT, true, 800))
-	if not car.is_empty():
-		cn.add_child(UIKit.label(I18n.t("{n} PR · tap to change", {"n": int(Garage.stats(car).pr) + Garage.upgrade_pr(str(car.id))}), 14, UIKit.SOFT, true, 600))
-	cr.add_child(cn)
-	if not car.is_empty():
-		cr.add_child(MobileUI.rarity_tag(str(car.id)))
-	cb.add_child(cr)
-	cb.pressed.connect(func() -> void: _car_picker(app))
-	col.add_child(cb)
-	var spacer := Control.new()
-	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	col.add_child(spacer)
-	var go := MobileUI.main_button(I18n.t("Start race"), func() -> void:
-		if not Packs.ready_for(track_id):
-			MobileModes.offer_download(app, track_id, func() -> void: app.render_lobby())
-			return
-		if not mine.get("ready", false):
-			app.send({"t": "ready", "ready": true})
-		app.send({"t": "start"}))
-	go.custom_minimum_size = Vector2(330, 58)
-	go.disabled = car.is_empty() or room.phase != "lobby"
-	col.add_child(go)
-	go.grab_focus.call_deferred()
-	return col
+static func _head(label: String, value: String) -> Control:
+	return MobileKit.row([MobileKit.text(label, 1.25, MobileKit.SOFT, 700), MobileKit.gap(), MobileKit.text(value, 1.25, Color.WHITE, 800)], 0.4)
 
-## A row: its label, then one chip per choice, the chosen one lit (-1: none).
-static func _chip_row(label: String, names: Array, on: int, pick: Callable) -> Control:
-	var r := UIW.hbox(8)
-	var l := UIKit.label(label.to_upper(), 15, UIKit.SOFT, true, 700)
-	l.custom_minimum_size = Vector2(150, 0)
-	r.add_child(l)
-	for i in names.size():
-		# a pill: dark glass, gold and dark text when chosen (an underlined tab read weakly as something to tap)
-		var b := Button.new()
-		b.text = str(names[i]).to_upper()
-		b.focus_mode = Control.FOCUS_ALL
+## A choice as four icons, the chosen one white, its name over them.
+static func _icons(label: String, items: Array, on: String, pick: Callable) -> Control:
+	var row := MobileKit.hbox(0.35)
+	var name := I18n.t("Random")
+	for it: Array in items:
+		var lit: bool = it[1] == on
+		if lit:
+			name = I18n.t(it[0])
+		var i := MobileKit.icon(it[2], 1.9, MobileKit.INK if lit else Color.WHITE)
+		i.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		var b := MobileKit.Tap.new(MobileKit.box(Color.WHITE if lit else Color(1, 1, 1, 0.1), 0.6), i, MobileKit.v((_half() - 1.05) / 4.0, 4.0))
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.custom_minimum_size = Vector2(0, ROW_H)
-		var lit := i == on
-		var fill := MobileUI.MAIN if lit else Color(1, 1, 1, 0.07)
-		for st: String in ["normal", "hover", "pressed", "focus"]:
-			var c := fill
-			if st == "hover" or st == "focus":
-				c = fill.lightened(0.12) if lit else Color(1, 1, 1, 0.14)
-			elif st == "pressed":
-				c = fill.darkened(0.12) if lit else Color(1, 1, 1, 0.2)
-			b.add_theme_stylebox_override(st, UIKit.box(c, Color(1, 1, 1, 0.0 if lit else 0.12), 1, 8, Vector2(10, 4)))
-		b.add_theme_font_override("font", UIKit.font(true, 700))
-		b.add_theme_font_size_override("font_size", 18)
-		for k2: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
-			b.add_theme_color_override(k2, UIKit.INK if lit else UIKit.TEXT)
-		var k := i
-		b.pressed.connect(func() -> void: pick.call(k))
-		r.add_child(b)
-	return r
+		b.tooltip_text = I18n.t(it[0])
+		var key: String = it[1]
+		b.pressed.connect(func() -> void: pick.call(key))
+		row.add_child(b)
+	return MobileKit.col([_head(label, name), row], 0.3)
+
+## A choice as a value between two arrows.
+static func _step(label: String, value: String, less: bool, more: bool, move: Callable) -> Control:
+	var v := MobileKit.text(value, 1.6, Color.WHITE, 800)
+	v.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var row := MobileKit.hbox(0.0)
+	var arrow := func(kind: String, d: int, can: bool) -> Control:
+		var i := MobileKit.icon(kind, 1.7, Color.WHITE if can else Color(1, 1, 1, 0.25))
+		i.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		var b := MobileKit.Tap.new(MobileKit.box(Color(1, 1, 1, 0), 0.6), i, MobileKit.v(4.0, 4.0))
+		b.disabled = not can
+		b.add_theme_stylebox_override("disabled", StyleBoxEmpty.new())
+		b.tooltip_text = label
+		b.pressed.connect(func() -> void: move.call(d))
+		return b
+	row.add_child(arrow.call("caret-left", -1, less))
+	row.add_child(v)
+	v.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(arrow.call("caret-right", 1, more))
+	var box := MobileKit.panel(row, Vector2.ZERO, Color(1, 1, 1, 0.1), 0.6)
+	var c := MobileKit.col([MobileKit.text(label, 1.25, MobileKit.SOFT, 700), box], 0.3)
+	c.custom_minimum_size.x = MobileKit.r(_half())
+	return c
+
+## A race whose rules are set: the cup's, the week's event's, the championship's or the time trial's.
+static func _fixed_rules(app: App, room: Dictionary, ev: Dictionary) -> Control:
+	var col := MobileKit.vbox(0.55)
+	col.custom_minimum_size.x = MobileKit.r(26.0)
+	var cup := str(ev.get("cup", ""))
+	var rival := Progression.current_boss()
+	var lines: Array = []
+	if int(room.raceLaps) > 0:
+		lines.append([I18n.t("Laps"), str(int(room.raceLaps))])
+		lines.append([I18n.t("Rivals"), str(_bots(room).size())])
+		lines.append([I18n.t("AI level"), "%d%%" % roundi(float(Settings.data.ai.difficulty) * 100.0)])
+		lines.append([I18n.t("Qualifying"), I18n.t("{m} min", {"m": int(room.sessionMinutes)})])
+	else:
+		lines.append([I18n.t("On track"), I18n.t("{m} min", {"m": int(room.sessionMinutes)})])
+		lines.append([I18n.t("Scored by"), I18n.t("Clean laps in a row")])
+	# two to a row
+	var facts := GridContainer.new()
+	facts.columns = 2 if lines.size() > 2 else 1
+	facts.add_theme_constant_override("h_separation", roundi(MobileKit.r(2.0)))
+	facts.add_theme_constant_override("v_separation", roundi(MobileKit.r(0.3)))
+	for l: Array in lines:
+		var line := MobileKit.row([MobileKit.text(l[0], 1.35, MobileKit.SOFT), MobileKit.gap(), MobileKit.text(l[1], 1.45, Color.WHITE, 800)], 0.6)
+		line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		facts.add_child(line)
+	col.add_child(facts)
+	if cup != "":
+		for k in Progression.STAR_TEXT.size():
+			col.add_child(MobileKit.row([MobileKit.stars(k + 1, 1.5), MobileKit.gap(), MobileKit.text(I18n.t(Progression.STAR_TEXT[k]), 1.35)], 0.6))
+	var note := I18n.t("The cup sets the race: choose your tyres.")
+	if rival != "":
+		note = I18n.t("Finish ahead of {n} to open the next cup at once.", {"n": rival})
+	elif cup == "weekly":
+		note = I18n.t("Each star pays double credits this week.")
+	elif cup == "":
+		note = I18n.t("Choose your car and its tyres.")
+	col.add_child(MobileKit.wrap(MobileKit.text(note, 1.3, MobileKit.GO if rival != "" else MobileKit.SOFT, 600)))
+	return MobileKit.panel(col, Vector2(1.6, 1.3))
+
+static func _go(app: App, track: String, off: bool) -> Control:
+	var go := MobileKit.go_button(I18n.t("Race"), func() -> void:
+		if not Packs.ready_for(track):
+			MobileModes.offer_download(app, track, func() -> void: app.render_lobby())
+			return
+		if not app.my_info().get("ready", false):
+			app.send({"t": "ready", "ready": true})
+		app.send({"t": "start"}), 18.0)
+	go.disabled = off
+	return go
+
+# --------------------------------------------------------------- actions ---
 
 static func _bots(room: Dictionary) -> Array:
 	return (room.players as Array).filter(func(p: Dictionary) -> bool: return bool(p.get("bot", false)))
@@ -195,31 +364,32 @@ static func _set_opponents(app: App, room: Dictionary, n: int) -> void:
 
 ## Your cars that the event takes (a cup's classes), one tap each.
 static func _car_picker(app: App) -> void:
-	var m := UIW.modal(app.overlay_layer, 620)
-	var b: VBoxContainer = m.body
-	UIW.modal_head(b, I18n.t("Your cars"), func() -> void: m.root.queue_free())
 	var cup := str(Progression.data().event.get("cup", ""))
-	var list := UIW.vbox(6)
-	for car: Dictionary in CarsDb.selectable():
-		var cid: String = car.id
-		if not Garage.owns(cid) or (cup != "" and cup != "weekly" and not Progression.car_fits(cup, cid)):
-			continue
-		var r := UIW.hbox(10)
-		var pick := MobileUI.main_button(str(car.name).to_upper(), func() -> void:
-			m.root.queue_free()
-			Settings.data.lastCar = cid
-			Settings.save()
-			app.send({"t": "selectCar", "carId": cid})
-			app.render_lobby())
-		pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		r.add_child(pick)
-		r.add_child(MobileUI.rarity_tag(cid))
-		list.add_child(r)
-	b.add_child(UIW.scroll(list))
+	var cars := CarsDb.selectable().filter(func(car: Dictionary) -> bool:
+		return Garage.usable(car.id) and (cup == "" or cup == "weekly" or Progression.car_fits(cup, car.id)))
+	var m := MobileKit.modal(app, I18n.t("Your cars"), Callable(), 64.0)
+	var strip := MobileModes.car_strip(cars, func(cid: String) -> void:
+		m.root.queue_free()
+		Garage.drive(cid)
+		app.send({"t": "selectCar", "carId": cid})
+		app.render_lobby(), str(CarStudio.my_car().get("id", "")))
+	(m.body as VBoxContainer).add_child(strip)
+	UIW.focus_first.call_deferred(strip)
 
-## Back: the event dropped (a cup race not raced), the room left, the game modes.
+## Back: the event dropped (a cup race not raced), the room left, the page it was started from.
 static func _leave(app: App) -> void:
-	if not Progression.data().event.is_empty():
-		Progression.clear_event()
-	app.leave()
-	MobileModes.show(app)
+	var kind := kind_of(app)
+	MobileModes.drop_event()
+	if app.conn != null:
+		app.conn.leave()
+	app.teardown_connection()
+	Account.set_presence({"state": "menu", "room": null, "trackId": null, "session": null})
+	match kind:
+		"quick":
+			MobileModes.show(app)
+		"trial", "weekly:0":
+			MobileModes.show(app, "events")
+		"champ":
+			MobileChampionship.show(app)
+		_:
+			MobileModes.show_cup(app, kind.get_slice(":", 0))

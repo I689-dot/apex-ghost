@@ -4,7 +4,7 @@ extends RefCounted
 ## are and your wallet along the top, what is on (the pass, the week's event, the free bonus, the chests) down the left,
 ## the career's next race with the big RACE at the bottom right, the garage's and the game's pages in the dock. On a
 ## touch screen unless Display › Menu layout says otherwise (App.mobile_layout()). Also what the pages share: the
-## after-race rewards, the rivals' cards, the free bonus.
+## rivals' cards, a finished cup, the free bonus.
 
 static func build(app: App) -> Control:
 	var p := MobileKit.page(app)
@@ -45,7 +45,7 @@ static func build(app: App) -> Control:
 	var cup := Progression.cup(nx[0])
 	var race: Array = cup[3][nx[1]]
 	var line := MobileKit.col([MobileKit.text(I18n.t(cup[2]) + " · " + I18n.t("Race {n}", {"n": int(nx[1]) + 1}), 1.2, MobileKit.SOFT),
-		MobileKit.trim(MobileKit.text(I18n.t("{track}, {n} laps", {"track": MobileModes.short_name(app, race[0]), "n": int(race[1])}), 1.5, Color.WHITE, 700))], 0.0)
+		MobileKit.trim(MobileKit.text(MobileModes.short_name(app, race[0]) + ", " + MobileCircuit.laps(int(race[1])), 1.5, Color.WHITE, 700))], 0.0)
 	line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	line.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var next := MobileKit.Tap.new(MobileKit.box(MobileKit.PANEL, 1.0, Vector2(1.1, 0.5)), MobileKit.row([TrackOutline.new(race[0], MobileKit.v(4.6, 4.6)), line, MobileKit.icon("caret-right", 1.6)], 1.0), MobileKit.v(25.0, 5.8))
@@ -244,200 +244,74 @@ static func paint(app: App) -> void:
 static func open_store(app: App, tab: String) -> void:
 	MobileStore.show(app, {"items": "cosmetics", "offers": "foryou"}.get(tab, tab))
 
-## After an offline session (App.show_results, the mobile layout): what it gave, as the references' rewards (033, 085,
-## 086): the race prize and the callouts' credits by category, a cup race's stars, the pass XP with the pass's bar, the
-## goals advanced, a daily-wins chest; then the big ×2 card: watch an ad to double the credits, or miss out. Closing may
-## show an interstitial (every few races, never after the ×2 ad); after a three-star race, once, the rate-us prompt.
-## bonus: the race's callouts ({overtake, clean_lap, slipstream} credits, already paid: RaceObjective).
-static func race_rewards(app: App, prog: Dictionary, ev: Dictionary, gain: Variant, bonus: Dictionary = {}) -> void:
-	var lines: Array = []
-	var credits := int(ev.get("credits", 0))
-	if gain != null and int(gain.get("coins", 0)) > 0:
-		credits += int(gain.coins)
-	if credits > 0:
-		lines.append([I18n.t("Race prize"), StoreScreen.fmt(credits)])
-	for k: Array in [["overtake", I18n.t("Overtakes")], ["clean_lap", I18n.t("Clean laps")], ["slipstream", I18n.t("Slipstream")]]:
-		if int(bonus.get(k[0], 0)) > 0:
-			lines.append([k[1], StoreScreen.fmt(int(bonus[k[0]]))])
-			credits += int(bonus[k[0]])
-	if not ev.is_empty():
-		var what := I18n.t("Featured event") if ev.get("weekly", false) else I18n.t(Progression.cup(ev.cup)[2])
-		lines.append([what, I18n.t("{n} stars", {"n": int(ev.trophies)}) + (I18n.t(" (+{g} new)", {"g": int(ev.gained)}) if int(ev.gained) > 0 and not ev.get("weekly", false) else "")])
-	lines.append([I18n.t("Pass XP"), "+%d" % int(prog.get("passXp", 0))])
-	for i: int in prog.get("contracts", []):
-		var c: Dictionary = Progression.data().contracts[i]
-		lines.append([Progression.contract_text(c), "%d/%d" % [int(c.progress), int(c.target)]])
-	if prog.get("chest", false):
-		lines.append([I18n.t("Daily wins chest"), "+1"])
-	var m := UIW.modal(app.overlay_layer, 760)
-	var b: VBoxContainer = m.body
-	var close_all := func(doubled: bool) -> void:
-		m.root.queue_free()
-		# the rival beaten for the first time, then a cup completed or fully starred: their cards next (phone polish
-		# item 27)
-		var cup_card := func() -> void:
-			if ev.has("cupDone") or ev.has("cupFull"):
-				cup_complete(app, ev)
-		if ev.has("rivalBeaten"):
-			rival_card(app, str(ev.cup), true, cup_card)
-			return
-		if ev.has("cupDone") or ev.has("cupFull"):
-			cup_complete(app, ev)
-			return
-		var won: bool = not ev.is_empty() and int(ev.trophies) == 3
-		if won and Progression.rate_prompt_due():
-			_rate(app)
-		elif not doubled:
-			MobileAds.interstitial(app, func() -> void: pass)
-	UIW.modal_head(b, I18n.t("Total rewards"), func() -> void: close_all.call(false))
-	if not ev.is_empty():
-		var tr := CenterContainer.new()
-		tr.add_child(MobileUI.stars(int(ev.trophies), 3, 44))
-		b.add_child(tr)
-	for l: Array in lines:
-		var row := UIW.hbox(10)
-		var t := UIKit.label(l[0], 17, UIKit.SOFT)
-		t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(t)
-		row.add_child(UIKit.label(l[1], 19, UIKit.TEXT, true, 700))
-		b.add_child(UIW.row_line(row))
-	# the pass's bar (reference 033)
-	var pr := UIW.hbox(10)
-	pr.add_child(UIKit.label(I18n.t("Season pass · tier {n}", {"n": Progression.pass_tier()}).to_upper(), 15, UIKit.SOFT, true, 700))
-	var pb := MobileUI.bar(Progression.pass_into() / float(Progression.PASS_TIER_XP))
-	pb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	pb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	pr.add_child(pb)
-	pr.add_child(UIKit.label("%d/%d" % [Progression.pass_into(), Progression.PASS_TIER_XP], 15, UIKit.TEXT, true, 700))
-	b.add_child(pr)
-	# ×2 (references 034, 086): the doubled number large, WATCH AD, or MISS OUT
-	if credits > 0:
-		var card := PanelContainer.new()
-		card.add_theme_stylebox_override("panel", UIKit.box(Color("d81b72"), Color(1, 1, 1, 0.3), 1, 8, Vector2(18, 12)))
-		var crow := UIW.hbox(16)
-		var x2 := UIKit.label("×2", 64, Color.WHITE, true, 800)
-		x2.add_theme_font_override("font", UIKit.font(true, 800, true))
-		crow.add_child(x2)
-		var cc := UIW.vbox(2)
-		cc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		cc.add_child(UIKit.label(I18n.t("Double your earnings!").to_upper(), 22, Color.WHITE, true, 800))
-		var amt := UIW.hbox(6)
-		amt.add_child(MobileUI.Icon.make("credit", 24, Color.WHITE))
-		amt.add_child(UIKit.label(StoreScreen.fmt(credits * 2), 30, Color.WHITE, true, 800))
-		cc.add_child(amt)
-		crow.add_child(cc)
-		var watch := MobileUI.buy_button(I18n.t("Watch ad"), "", "", func() -> void:
-			MobileAds.rewarded(app, I18n.t("{n} more credits", {"n": StoreScreen.fmt(credits)}), func(ok: bool) -> void:
-				# closed as the other buttons close it (close_all): the rival's and the cup's cards follow (freeing it
-				# here skipped them: the audit, A-APP-9); no interstitial after an ad
-				close_all.call(true)
-				if ok:
-					Progression.add_credits(credits)
-					MobileUI.reward_popup(app, I18n.t("Credits doubled"), [I18n.t("{n} credits", {"n": StoreScreen.fmt(credits)})])))
-		watch.custom_minimum_size = Vector2(200, 54)
-		crow.add_child(watch)
-		card.add_child(crow)
-		b.add_child(card)
-	var acts := UIW.hbox(10)
-	acts.alignment = BoxContainer.ALIGNMENT_END
-	var ok := UIKit.button(I18n.t("Miss out") + "  »" if credits > 0 else I18n.t("Continue"), func() -> void: close_all.call(false), credits <= 0)
-	acts.add_child(ok)
-	b.add_child(acts)
-	ok.grab_focus.call_deferred()
-
-## A cup's rival (Progression.RIVALS, reference 080): before their race (`beaten` false: their helmet, flag, name and
-## a line, RACE goes on with `then`) or once beaten (their line after it, the next cup open; CONTINUE goes on).
+## A cup's rival (Progression.RIVALS, reference 080): before their race (`beaten` false; RACE goes on with `then`) or
+## once beaten (the next cup open; Continue goes on). They fill the screen (MobileCareer.versus).
 static func rival_card(app: App, cup_id: String, beaten: bool, then: Callable) -> void:
-	var look: Dictionary = Progression.RIVALS.get(cup_id, {})
-	var name := str(Progression.BOSSES.get(cup_id, ""))
-	var c := Progression.cup(cup_id)
-	var m := UIW.modal(app.overlay_layer, 820)
-	var b: VBoxContainer = m.body
-	UIW.modal_head(b, I18n.t("Rival defeated") if beaten else I18n.t("Rival race"), func() -> void: m.root.queue_free(), I18n.t(c[2]))
-	var row := UIW.hbox(26)
-	var pic := MobileUI.Icon.make("helmet_" + cup_id, 210, Color.WHITE if not beaten else Color(1, 1, 1, 0.5))
-	row.add_child(pic)
-	var col := UIW.vbox(10)
-	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	col.alignment = BoxContainer.ALIGNMENT_CENTER
-	var nrow := UIW.hbox(12)
-	var flag_path := "res://assets_static/flags/%s.png" % str(look.get("cc", ""))
-	if ResourceLoader.exists(flag_path):
-		var fl := TextureRect.new()
-		fl.texture = load(flag_path)
-		fl.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		fl.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		fl.custom_minimum_size = Vector2(54, 36)
-		nrow.add_child(fl)
-	var nl := UIKit.label(name.to_upper(), 44, Color.WHITE, true, 800)
-	nl.add_theme_font_override("font", UIKit.font(true, 800, true))
-	nrow.add_child(nl)
-	col.add_child(nrow)
-	col.add_child(MobileUI.badge((I18n.t("You beat them") if beaten else I18n.t("The rival of the cup")).to_upper(), UIKit.GOOD if beaten else MobileUI.PURPLE, Color.WHITE))
-	var q := UIKit.label("“%s”" % I18n.t(str(look.get("beaten" if beaten else "line", ""))), 24, UIKit.TEXT, true, 600)
-	q.add_theme_font_override("font", UIKit.font(true, 600, true))
-	q.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	col.add_child(q)
-	if beaten:
-		# the next cup, opened by this win
-		for i in Progression.CUPS.size() - 1:
-			if Progression.CUPS[i][0] == cup_id:
-				col.add_child(UIKit.label(I18n.t("{cup} is open.", {"cup": I18n.t(Progression.CUPS[i + 1][2])}), 19, MobileUI.GOLD, true, 700))
-	else:
-		col.add_child(UIKit.label(I18n.t("Finish ahead of {n} to open the next cup at once.", {"n": name}), 17, UIKit.SOFT, true, 600))
-	row.add_child(col)
-	b.add_child(row)
-	var go := MobileUI.main_button(I18n.t("Continue") if beaten else I18n.t("Race"), func() -> void:
-		m.root.queue_free()
-		then.call())
-	go.size_flags_horizontal = Control.SIZE_SHRINK_END
-	b.add_child(go)
-	go.grab_focus.call_deferred()
+	MobileCareer.versus(app, cup_id, beaten, then)
 
 ## A cup completed (every race with a star) or fully starred (three in every race): the trophy, the cup, its prizes.
-static func cup_complete(app: App, ev: Dictionary) -> void:
-	var c := Progression.cup(str(ev.cup))
-	var m := UIW.modal(app.overlay_layer, 620)
-	var b: VBoxContainer = m.body
-	UIW.modal_head(b, I18n.t("Cup complete") if not ev.has("cupFull") else I18n.t("Every star!"), func() -> void: m.root.queue_free(), I18n.t(c[2]))
-	var pic := CenterContainer.new()
-	pic.add_child(MobileUI.Icon.make("trophy", 150, Color.WHITE))
-	b.add_child(pic)
-	var name := UIKit.label(I18n.t(c[2]).to_upper(), 34, MobileUI.GOLD, true, 800)
-	name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	b.add_child(name)
-	var st := CenterContainer.new()
-	st.add_child(MobileUI.stars(3 if ev.has("cupFull") else 1, 3, 40))
-	b.add_child(st)
-	var lines: Array = []
+## `then`: what comes after it, however it is closed.
+static func cup_complete(app: App, ev: Dictionary, then: Callable = Callable()) -> void:
+	MobileKit.measure(app)
+	MobileKit.wake(2500)
+	var full := ev.has("cupFull")
+	var root := Control.new()
+	UIKit.full(root)
+	root.theme = UIKit.theme
+	root.add_child(MobileKit.glow(Color("e7a417"), Color("3a2204"), Vector2(0.5, 0.42), 0.6))
+	root.add_child(MobileConfetti.new([MobileKit.GO, Color.WHITE, Color("f0a21b"), MobileKit.HOT]))
+	var close := func() -> void:
+		root.queue_free()
+		if then.is_valid():
+			then.call()
+	var col := MobileKit.vbox(0.2)
+	col.alignment = BoxContainer.ALIGNMENT_CENTER
+	var cup := MobileKit.icon("trophy_", 10.0)
+	cup.texture = load("res://assets_static/ui/rewards/trophy.png")
+	var head := I18n.t("Every star!") if full else I18n.t("Cup complete")
+	for c: Control in [MobileKit.enter(cup, "in"), MobileKit.enter(MobileKit.text(head, 1.8, Color.WHITE, 800), "b", 0.1), MobileKit.enter(MobileKit.title(I18n.t(Progression.cup(str(ev.cup))[2]), 4.0), "b", 0.14),
+			MobileKit.enter(MobileKit.stars(3 if full else 1, 3.0), "in", 0.24)]:
+		c.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		col.add_child(c)
+	var prizes := MobileKit.hbox(1.0)
+	prizes.alignment = BoxContainer.ALIGNMENT_CENTER
 	if ev.has("cupDone"):
-		lines.append(["credit", I18n.t("{n} credits", {"n": StoreScreen.fmt(int(ev.cupDone))})])
-	if ev.has("cupFull") and not (ev.cupFull as Array).is_empty():
-		lines.append(["blueprint", blueprint_text(ev.cupFull)])
-	for l: Array in lines:
-		var row := UIW.hbox(12)
-		row.alignment = BoxContainer.ALIGNMENT_CENTER
-		row.add_child(MobileUI.Icon.make(l[0], 44, Color.WHITE))
-		row.add_child(UIKit.label(l[1], 22, UIKit.TEXT, true, 700))
-		b.add_child(row)
-	var go := MobileUI.main_button(I18n.t("Continue"), func() -> void: m.root.queue_free())
+		prizes.add_child(_prize("credit", I18n.t("{n} credits", {"n": StoreScreen.fmt(int(ev.cupDone))})))
+	if full and not (ev.cupFull as Array).is_empty():
+		prizes.add_child(_prize("blueprint", blueprint_text(ev.cupFull)))
+	col.add_child(MobileKit.pad(MobileKit.enter(prizes, "b", 0.34), 0.0, 1.0, 0.0, 1.4))
+	var go := MobileKit.go_button(I18n.t("Continue"), close)
 	go.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	b.add_child(go)
-	go.grab_focus.call_deferred()
+	col.add_child(MobileKit.enter(go, "b", 0.4))
+	MobileKit.inset(root, col, 2.4, 1.0, 2.4, 1.0)
+	root.set_meta("close", close)
+	root.modulate.a = 0.0
+	UIW.open_modal(app.overlay_layer, root, "cup_complete")
+	root.create_tween().tween_property(root, "modulate:a", 1.0, 0.18)
+	UIW.focus_first.call_deferred(root)
 
-static func _rate(app: App) -> void:
-	var m := UIW.modal(app.overlay_layer, 520)
+static func _prize(icon: String, words: String) -> Control:
+	return MobileKit.panel(MobileKit.row([MobileKit.icon(icon, 3.0), MobileKit.text(words, 1.7, Color.WHITE, 800)], 0.9), Vector2(1.5, 0.8), Color(0, 0, 0, 0.45), 0.9)
+
+## The rate-us prompt after a three-star race, once (Progression.rate_prompt_due); `then` follows however it is closed.
+static func _rate(app: App, then: Callable = Callable()) -> void:
+	var st := {"said": false}
+	var m := MobileKit.modal(app, I18n.t("Enjoying GridCorsa?"), func() -> void:
+		if not st.said:
+			Progression.rate_prompt_answered(false)
+		if then.is_valid():
+			then.call(), 44.0)
 	var b: VBoxContainer = m.body
-	UIW.modal_head(b, I18n.t("Enjoying GridCorsa?"), func() -> void: Progression.rate_prompt_answered(false); m.root.queue_free())
-	var stars := UIW.hbox(6)
+	var stars := MobileKit.stars(5, 4.0, 5)
 	stars.alignment = BoxContainer.ALIGNMENT_CENTER
-	for i in 5:
-		stars.add_child(MobileUI.Icon.make("star", 44, MobileUI.GOLD))
-	b.add_child(stars)
-	b.add_child(UIKit.label(I18n.t("Your rating helps other drivers find the game."), 17, UIKit.SOFT))
-	var acts := UIW.hbox(10)
-	acts.alignment = BoxContainer.ALIGNMENT_END
-	acts.add_child(UIKit.button(I18n.t("Later"), func() -> void: Progression.rate_prompt_answered(false); m.root.queue_free()))
+	b.add_child(MobileKit.pad(stars, 0.0, 0.6, 0.0, 0.4))
+	var words := MobileKit.wrap(MobileKit.text(I18n.t("Your rating helps other drivers find the game."), 1.5, MobileKit.SOFT))
+	words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	b.add_child(words)
 	# (the store page opens here once the game is published: OS.shell_open with its listing)
-	acts.add_child(UIKit.button(I18n.t("Rate it"), func() -> void: Progression.rate_prompt_answered(true); m.root.queue_free(); app.toast(I18n.t("Thank you!")), true))
-	b.add_child(acts)
+	b.add_child(MobileKit.row([MobileKit.btn(I18n.t("Later"), "dark", m.close, {"w": 13.0}), MobileKit.gap(), UIW.default_focus(MobileKit.btn(I18n.t("Rate it"), "go", func() -> void:
+		st.said = true
+		Progression.rate_prompt_answered(true)
+		app.toast(I18n.t("Thank you!"))
+		(m.close as Callable).call(), {"w": 17.0, "icon": "star"}))]))
+	UIW.focus_first.call_deferred(b)

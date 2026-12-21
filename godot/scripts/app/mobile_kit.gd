@@ -38,8 +38,9 @@ static var press_at := Vector2.ZERO
 # ---------------------------------------------------------------- measure ---
 
 ## The rem for this window, taken before each screen is built. From the window and the menus' own scale
-## (App._apply_ui_scale sets it a frame later when a race ends), not from the viewport's size of the moment.
-static func measure(app: App) -> void:
+## (App._apply_ui_scale sets it a frame later when a race ends), not from the viewport's size of the moment. `enlarged`
+## false: the race's own scale (its loading screen: menus are enlarged on a touch screen, a race is not).
+static func measure(app: App, enlarged: bool = true) -> void:
 	var win := Vector2(DisplayServer.window_get_size())
 	var size := app.get_viewport().get_visible_rect().size
 	if win.x > 1.0 and win.y > 1.0 and DisplayServer.get_name() != "headless":
@@ -48,6 +49,8 @@ static func measure(app: App) -> void:
 		if canvas.x < 1.0 or canvas.y < 1.0:
 			canvas = Vector2(1280, 720)
 		size = win / (minf(win.x / canvas.x, win.y / canvas.y) * UIKit.ui_scale())
+		if not enlarged:
+			size *= UIKit.ui_scale()
 	rem = minf(size.y / 39.0, size.x / 76.0)
 	screen = size / rem
 
@@ -78,6 +81,10 @@ static func title(t: String, size: float = 2.2, c: Color = Color.WHITE, weight: 
 	var l := _label(t, size, c, font(weight, true, 118))
 	l.add_theme_constant_override("line_spacing", roundi(-r(size * 0.28)))
 	return l
+
+## The size (rem) a title takes to be at most `width` wide, `size` when it fits.
+static func fit(t: String, size: float, width: float) -> float:
+	return minf(size, width / maxf(0.01, font(900, true, 118).get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 100).x / 100.0))
 
 static func _label(t: String, size: float, c: Color, f: Font) -> Label:
 	var l := Label.new()
@@ -299,9 +306,9 @@ static func shade(stops: Array, dir: String = "up", c: Color = INK) -> TextureRe
 	UIKit.full(i)
 	return i
 
-## A light behind the middle of a card: `inner` at its centre, `outer` at the edges.
-static func glow(inner: Color, outer: Color) -> TextureRect:
-	var key := "glow%s%s" % [inner, outer]
+## A light behind something: `inner` at a point of the box (shares of it; a card's middle), `outer` from `reach` on.
+static func glow(inner: Color, outer: Color, at: Vector2 = Vector2(0.5, 0.42), reach: float = 0.56) -> TextureRect:
+	var key := "glow%s%s%s%s" % [inner, outer, at, reach]
 	if not _shades.has(key):
 		var g := Gradient.new()
 		g.set_color(0, inner)
@@ -309,8 +316,8 @@ static func glow(inner: Color, outer: Color) -> TextureRect:
 		var t := GradientTexture2D.new()
 		t.gradient = g
 		t.fill = GradientTexture2D.FILL_RADIAL
-		t.fill_from = Vector2(0.5, 0.42)
-		t.fill_to = Vector2(0.5, 0.98)
+		t.fill_from = at
+		t.fill_to = at + Vector2(0.0, reach)
 		_shades[key] = t
 	var i := _tex(_shades[key], TextureRect.STRETCH_SCALE)
 	UIKit.full(i)
