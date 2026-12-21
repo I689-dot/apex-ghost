@@ -2234,6 +2234,18 @@ the checks: `docs/prompts/new-mobile-menu.md`. The PC's menus are unchanged.
 - **Each car keeps its own paint** (changes behaviour): `Garage.livery_of`, `Garage.drive`. Before, one paint went from car
   to car, and the menu's colour with it. An old save's paint belongs to the car that was being driven.
 - **RACE on the home starts the next career race** (changes behaviour): it opened the mode list before.
+- **The pictures are the user's** (78 more on 2026-12-21, made from a list of prompts: online, events, cup trophies,
+  store, pass, parts, controls, results, licences, ranks, medals, helmets, news). `GRIDCORSA-MENU-NUEVO/fuente/
+  fotos_menu2.py` makes them from RESOURCES/PICTURES: the makers' crests filled in (only clear ones: the user had a
+  wing shield and a bonnet oval put back), objects cut out of their studio grey with the floor's shadow taken off. A
+  picture is never fixed in code: the script is run again.
+- **The results stand your car before a photo** (`MobileStage.show_car`'s backdrop): a win, a podium or the rest, the
+  studio's floor kept as a pool round the car in the photo's ground colour.
+- **A list let go keeps the menus at 60 fps while it slides** (`TouchScroll.flinging`): a touch keeps them lively 1.2 s,
+  a slide lasts about 1.5 s; on the Pixel 10a the store's and the pass's strips lost 4 frames a swipe at 33 ms, now 1.
+- **Memory on the Pixel 10a**: the menus alone 1.0 GB (graphics 0.49) at start, 1.68 GB (1.05) once the garage, paint,
+  upgrades, store and rewards have been opened, the same after opening them all again (a cache, not a leak: the
+  garage's cars). After a race and back, 2.36 GB.
 
 ## Godot: one colour profile, the wet track, the clouds (2026-12-20)
 
