@@ -23,8 +23,8 @@ static func build(app: App) -> Control:
 	# what is on: the pass, the week's event, the free bonus and the chests
 	var bonus := Progression.free_bonus_left_s()
 	var on := MobileKit.col([_pass_card(app), _event_card(app), MobileKit.row([
-		_small("video", I18n.t("Free"), I18n.t("Watch") if bonus <= 0 else Progression.fmt_left(bonus), bonus <= 0, func() -> void: free_bonus(app, rerender)),
-		_small("chest", I18n.t("Chests"), "×%d" % int(d.chests), int(d.chests) > 0, func() -> void: _open_chest(app, rerender))], 0.7)], 0.7)
+		_small(MobileKit.icon("video", 2.3), I18n.t("Free"), I18n.t("Watch") if bonus <= 0 else Progression.fmt_left(bonus), bonus <= 0, func() -> void: free_bonus(app, rerender)),
+		_small(MobileKit.picture("chest_closed", 2.6, 2.3), I18n.t("Chests"), "×%d" % int(d.chests), int(d.chests) > 0, func() -> void: _open_chest(app, rerender))], 0.7)], 0.7)
 	MobileKit.pin(p, MobileKit.enter(on, "l", 0.04), "tl", MobileKit.PAD, 6.5)
 
 	if not car.is_empty():
@@ -126,12 +126,12 @@ static func _event_card(app: App) -> Control:
 	var id := MobileKit.circuit(w.track)
 	return MobileKit.card(c, func() -> void: MobileModes.show(app, "events"), {"photo": id, "focus": Vector2(maxf(0.0, float(MobileKit.FOCUS.get(id.trim_prefix("c_"), 0.5)) - 0.12), 0.62), "shade": EVENT_SHADE, "dir": "right", "w": 20.5, "h": 7.6, "radius": 1.0, "pad": Vector2(1.1, 0.8)})
 
-## A small tile under the cards: an icon, a name, what waits; its dot when something does.
-static func _small(icon: String, title: String, sub: String, hot: bool, cb: Callable) -> Control:
+## A small tile under the cards: an icon (or a picture), a name, what waits; its dot when something does.
+static func _small(icon: Control, title: String, sub: String, hot: bool, cb: Callable) -> Control:
 	var c := MobileKit.col([MobileKit.trim(MobileKit.text(title, 1.25, Color.WHITE, 700)), MobileKit.text(sub, 1.15, MobileKit.GO if hot else MobileKit.SOFT)], 0.0)
 	c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	c.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var b := MobileKit.Tap.new(MobileKit.box(MobileKit.PANEL, 0.9, Vector2(0.9, 0.0)), MobileKit.row([MobileKit.icon(icon, 2.3), c], 0.7), MobileKit.v(9.9, 4.6))
+	var b := MobileKit.Tap.new(MobileKit.box(MobileKit.PANEL, 0.9, Vector2(0.9, 0.0)), MobileKit.row([icon, c], 0.7), MobileKit.v(9.9, 4.6))
 	b.pressed.connect(cb)
 	if hot:
 		MobileKit.red_dot(b)
@@ -194,12 +194,19 @@ static func free_bonus(app: App, rerender: Callable) -> void:
 		return
 	var m := MobileKit.modal(app, I18n.t("Free bonus"))
 	var b: VBoxContainer = m.body
-	b.add_child(MobileKit.text(I18n.t("Watch a video to claim all the rewards."), 1.5, MobileKit.SOFT))
+	# the header: the rewards bursting out of a lit screen, a play sign on it, what to do under it
+	var play := MobileKit.icon("play", 3.6, MobileKit.INK)
+	var mid := CenterContainer.new()
+	mid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mid.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	mid.add_child(play)
+	var say := MobileKit.text(I18n.t("Watch a video to claim all the rewards."), 1.4, Color.WHITE, 700)
+	b.add_child(MobileKit.card_face(MobileKit.col([mid, say], 0.0), {"photo": "free_bonus", "focus": Vector2(0.47, 0.42), "shade": [[0.0, 0.92], [0.2, 0.7], [0.42, 0.0]], "h": 11.0, "pad": Vector2(1.2, 0.8)}))
 	var row := MobileKit.hbox(0.8)
 	for r: Array in [["credit", "5,000", I18n.t("credits")], ["star", "150", I18n.t("pass XP")], ["blueprint", "×2", I18n.t("blueprints")]]:
 		if r[0] == "blueprint" and Garage.goal() == "":
 			continue
-		var ic := MobileKit.icon(r[0], 4.8, MobileKit.GO)
+		var ic := MobileKit.icon(r[0], 4.0, MobileKit.GO)
 		ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		var n := MobileKit.title(r[1], 2.6)
 		var what := MobileKit.text(r[2], 1.3, MobileKit.SOFT)

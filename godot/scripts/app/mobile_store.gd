@@ -14,11 +14,12 @@ const RAIL := 15.0
 ## The shades over an offer's picture (MobileKit.shade): an upright one, the wide starter pack.
 const UP := [[0.0, 0.96], [0.22, 0.96], [0.42, 0.72], [0.6, 0.0]]
 const WIDE := [[0.0, 0.95], [0.14, 0.95], [0.3, 0.8], [0.54, 0.0]]
-## What lies behind a heap of credits and of coins.
-const SILVER := [Color("4b6a94"), Color("16202f")]
+## What lies behind a heap of coins.
 const GOLD := [Color("b06a09"), Color("2c1a06")]
-## A deal's picture: a photo of ui/menu, or a heap of credits.
-const DEAL_LOOK := {"d_cr": "credit_1", "d_bp": "tienda_planos", "d_mix": "tienda_pit", "w_bp": "tienda_planos", "w_cr": "credit_2", "m_big": "credit_3"}
+## A deal's photo (ui/menu).
+const DEAL_LOOK := {"d_cr": "shop_crate", "d_bp": "shop_blueprints", "d_mix": "tienda_pit", "w_bp": "tienda_planos", "w_cr": "shop_vault", "m_big": "shop_stockpile"}
+## The upright offer photos (9:16: the thing in their upper part, dark ground under it for the words): the top kept.
+const TALL := Vector2(0.5, 0.36)
 
 static func show(app: App, cat: String = "foryou") -> void:
 	Shop.opened()
@@ -158,20 +159,18 @@ static func _for_you(app: App, ctl: Dictionary) -> Array:
 		var d := Shop.deal(per[0])
 		var dl: Array = d.deal
 		var lines := Shop.contents_text(dl[2])
-		var opts := {"money": true, "tags": [_tag(str(dl[4])), _left(d.left_s)]}
 		var look: String = DEAL_LOOK[dl[0]]
-		if look.begins_with("credit_"):
-			opts.merge({"picture": _heap(look), "glow": SILVER})
-		else:
-			opts.photo = look
+		var opts := {"money": true, "tags": [_tag(str(dl[4])), _left(d.left_s)], "photo": look}
+		if look.begins_with("shop_"):
+			opts.focus = TALL
 		var body := MobileKit.col([MobileKit.text(I18n.t(per[1]), 1.25, MobileKit.GO, 700), MobileKit.wrap(MobileKit.text(", ".join(PackedStringArray(lines)), 1.25, Color("dfe2e8")))], -0.1)
 		out.append(_card(21.0, I18n.t(dl[1]), body, _price(app, I18n.t(dl[1]), lines, dl[3]), opts))
 	var ads: Array = [I18n.t("No more ads between races"), I18n.t("Rewarded ads stay: they are your choice")]
 	out.append(_card(21.0, I18n.t("Remove ads"), ". ".join(PackedStringArray(ads)) + ".", _price(app, I18n.t("Remove ads"), ads, Shop.REMOVE_ADS), {"photo": "tienda_anuncios", "focus": Vector2(0.5, 0.64), "money": true}))
 	out.append(_card(21.0, I18n.t("VIP membership"), I18n.t(Shop.VIP.perks[0]), MobileKit.btn(I18n.t("See VIP"), "go", func() -> void: ctl.open.call("vip")),
-		{"photo": "vip", "focus": Vector2(0.74, 0.5), "tags": [_tag(I18n.t("{n} days free", {"n": Shop.VIP.trialDays}), MobileKit.GO)]}))
+		{"photo": "shop_vip_pass", "focus": TALL, "tags": [_tag(I18n.t("{n} days free", {"n": Shop.VIP.trialDays}), MobileKit.GO)]}))
 	if Shop.has_free():
-		out.append(_card(21.0, I18n.t("Free rewards"), I18n.t("A gift every day and free packs"), MobileKit.btn(I18n.t("Open"), "go", func() -> void: ctl.open.call("free")), {"photo": "tienda_regalo"}))
+		out.append(_card(21.0, I18n.t("Free rewards"), I18n.t("A gift every day and free packs"), MobileKit.btn(I18n.t("Open"), "go", func() -> void: ctl.open.call("free")), {"photo": "shop_free", "focus": TALL}))
 	return out
 
 # ------------------------------------------------------------------ cars ---
@@ -190,7 +189,7 @@ static func _cars(app: App) -> Array:
 		out.append(_card(21.0, short_car(c), body, MobileKit.btn("", "buy", func() -> void: MobileCars.show(app, id), {"price": StoreScreen.fmt(Garage.price(id)), "tip": I18n.t("View")}),
 			{"picture": big(car_picture(c), 1.6, 1.5), "glow": [Color("3a3d47"), MobileKit.PANEL2]}))
 	if out.is_empty():
-		out.append(_card(34.0, I18n.t("Every car is in your garage."), I18n.t("Their parts are the next step: every car has its own."), MobileKit.btn(I18n.t("Garage"), "white", func() -> void: MobileCars.show(app)), {"photo": "tienda_pit", "size": 2.6}))
+		out.append(_card(34.0, I18n.t("Every car is in your garage."), I18n.t("Their parts are the next step: every car has its own."), MobileKit.btn(I18n.t("Garage"), "white", func() -> void: MobileCars.show(app)), {"photo": "shop_garage", "focus": Vector2(0.5, 0.4), "size": 2.6}))
 	return out
 
 ## A car's name without its maker's.
@@ -242,7 +241,7 @@ static func _paint(app: App, redraw: Callable) -> Array:
 		else:
 			b = MobileKit.btn("", "buy", func() -> void: StoreScreen.spend_item(app, item, redraw), {"price": StoreScreen.fmt(int(it.price)), "currency": "coin", "tip": I18n.t("Unlock")})
 		out.append(_card(19.0, I18n.t(it.name), I18n.t(it.kind), b, {"picture": big(CarStudio.picture_rect(car, paint, Vector2.ZERO), 1.6, 1.5), "glow": [Color("3a3d47"), MobileKit.PANEL2]}))
-	out.append(_card(19.0, I18n.t("Free for now"), I18n.t("Paint and parts for coins. Until the store opens they are free on the Paint page."), MobileKit.btn(I18n.t("Paint"), "white", func() -> void: MobilePaint.show(app)), {"photo": "tienda_pit"}))
+	out.append(_card(19.0, I18n.t("Free for now"), I18n.t("Paint and parts for coins. Until the store opens they are free on the Paint page."), MobileKit.btn(I18n.t("Paint"), "white", func() -> void: MobilePaint.show(app)), {"photo": "shop_paint", "focus": TALL}))
 	return out
 
 # ------------------------------------------------------------------- VIP ---
@@ -300,7 +299,7 @@ static func _free(app: App, redraw: Callable) -> Array:
 			if line != "":
 				MobileUI.reward_popup(app, I18n.t("Free pack"), [[_picture_of(line), line]], "chest")), {"icon": "video"})
 	pack.off(left <= 0)
-	out.append(_card(21.4, I18n.t("Free pack"), odds, pack, {"photo": "tienda_planos", "tags": [_tag(I18n.t("Odds shown"), Color.WHITE)]}))
+	out.append(_card(21.4, I18n.t("Free pack"), odds, pack, {"photo": "shop_mystery", "focus": TALL, "tags": [_tag(I18n.t("Odds shown"), Color.WHITE)]}))
 	out.append(_relay(app, redraw))
 	return out
 
@@ -340,7 +339,8 @@ static func _relay(app: App, redraw: Callable) -> Control:
 		var line := MobileKit.panel(row, Vector2(1.1, 0.3), Color(1, 1, 1, 0.1 if now else 0.05), 0.8)
 		line.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		c.add_child(line)
-	var face := MobileKit.card_face(c, {"w": 26.0, "color": MobileKit.PANEL2, "pad": Vector2(1.2, 1.1)})
+	# (the screens of the relay room, darkened under the steps)
+	var face := MobileKit.card_face(c, {"w": 26.0, "color": MobileKit.PANEL2, "pad": Vector2(1.2, 1.1), "photo": "shop_relay", "focus": Vector2(0.5, 0.4), "shade": [[0.0, 0.85], [0.5, 0.66], [1.0, 0.6]]})
 	face.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	face.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	return face
@@ -376,7 +376,7 @@ static func _codes(app: App) -> Control:
 	c.add_child(MobileKit.gap())
 	if not StoreScreen.signed_in():
 		c.add_child(MobileKit.wrap(MobileKit.text(I18n.t("Try the preview's codes: WELCOME500, GRIDCORSA, SPA2026."), 1.2, MobileKit.SOFT)))
-	var left := MobileKit.card_face(c, {"w": 18.2 if narrow() else 23.0, "color": MobileKit.PANEL, "pad": Vector2(1.5, 1.1)})
+	var left := MobileKit.card_face(c, {"w": 18.2 if narrow() else 23.0, "color": MobileKit.PANEL, "pad": Vector2(1.5, 1.1), "photo": "shop_code", "focus": Vector2(0.4, 0.55), "shade": [[0.0, 0.8], [0.45, 0.55], [1.0, 0.66]]})
 
 	var inv := StoreScreen.my_invite()
 	var d := MobileKit.vbox(0.3)
@@ -395,7 +395,8 @@ static func _codes(app: App) -> Control:
 		line.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		d.add_child(line)
 	d.add_child(MobileKit.row([MobileKit.text(I18n.t("Friends joined: {j} · racing: {n} of 3", {"j": inv.joined, "n": inv.racing}), 1.25, MobileKit.SOFT), MobileKit.bar(minf(1.0, inv.racing / 3.0), MobileKit.GO)], 1.0))
-	var right := MobileKit.card_face(d, {"color": MobileKit.PANEL, "pad": Vector2(1.5, 1.1)})
+	# (the handshake at the right, the words over the dark at the left)
+	var right := MobileKit.card_face(d, {"color": MobileKit.PANEL, "pad": Vector2(1.5, 1.1), "photo": "shop_invite", "focus": Vector2(0.5, 0.55), "dir": "right", "shade": [[0.0, 0.92], [0.4, 0.8], [1.0, 0.45]]})
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	return MobileKit.row([left, right], 0.9)
 

@@ -122,10 +122,23 @@ static func _put_back(old: Control, new: Control) -> void:
 
 ## What the premium track gives and its price: on to the checkout preview.
 static func _premium(app: App) -> void:
-	var m := MobileKit.modal(app, I18n.t("Premium pass"), Callable(), 46.0, "premium")
+	var m := MobileKit.modal(app, I18n.t("Premium pass"), Callable(), 56.0, "premium")
 	var b: VBoxContainer = m.body
+	# the black and gold car along the top, its nose at the right
+	b.add_child(MobileKit.card_face(null, {"photo": "pass_premium", "focus": Vector2(0.62, 0.52), "color": BLACK, "shade": [[0.0, 0.0], [1.0, 0.0]], "h": 11.0}))
+	# what it gives, two by two (four lines under the photo would not fit a phone's height)
+	var perks := GridContainer.new()
+	perks.columns = 2
+	perks.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	perks.add_theme_constant_override("h_separation", roundi(MobileKit.r(1.4)))
+	perks.add_theme_constant_override("v_separation", roundi(MobileKit.r(0.8)))
 	for l: Array in [["credit", I18n.t("Twice the credits on every tier")], ["paint-brush", I18n.t("Exclusive paint designs")], ["coin", I18n.t("Coins on the last tiers")], ["check", I18n.t("Rewards of the tiers already reached at once")]]:
-		b.add_child(MobileKit.row([MobileKit.icon(l[0], 2.4, MobileKit.GO), MobileKit.text(l[1], 1.5, Color.WHITE, 700)], 1.0))
+		var words := MobileKit.wrap(MobileKit.text(l[1], 1.4, Color.WHITE, 700))
+		words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var line := MobileKit.row([MobileKit.icon(l[0], 2.4, MobileKit.GO), words], 0.9)
+		line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		perks.add_child(line)
+	b.add_child(perks)
 	var go := MobileKit.btn(StoreScreen.money(PRICE), "buy", func() -> void:
 		m.close.call()
 		StoreScreen.checkout(app, I18n.t("Premium pass"), [[I18n.t("This season's premium track")], [I18n.t("Rewards of the tiers already reached at once")]], PRICE), {"tip": I18n.t("Unlock")})

@@ -10,6 +10,9 @@ const BODY := 11.3
 const DAY := {"credits": [Color("45618a"), Color("141c29")], "blueprints": [Color("1f5fd0"), Color("0d1a3a")], "passXp": [Color("8a5cf0"), Color("1f1440")]}
 const GOLD := [Color("e7a417"), Color("4a2c05")]
 const BLUE := [Color("2f74ee"), Color("0b1c48")]
+## Day 7's studio (studio_gold, 9:16): the platform kept under the car, the words over the dark under it.
+const GOLD_FOCUS := Vector2(0.5, 0.56)
+const GOLD_SHADE := [[0.0, 0.85], [0.22, 0.5], [0.4, 0.0]]
 const GOAL_ICON := {"finish": "road-horizon", "win": "trophy", "podium": "medal", "clean": "timer", "km": "path", "overtakes": "flag-checkered"}
 
 static var _login_shown := false
@@ -101,6 +104,10 @@ static func _day(app: App, i: int, got: bool, now: bool, ctl: Dictionary) -> Con
 	for part: Control in [name, pic, n, words]:
 		c.add_child(part)
 	var opts := {"glow": GOLD if last else DAY[rw[0]], "radius": 1.1, "pad": Vector2(0.5, 1.1)}
+	if last and not goal.is_empty():
+		# the big one: the car under a gold spotlight, on its platform
+		opts.erase("glow")
+		opts.merge({"photo": "studio_gold", "focus": GOLD_FOCUS, "shade": GOLD_SHADE, "color": Color("0b0908")})
 	var out: Control
 	if now:
 		opts.edge = MobileKit.GO
@@ -202,7 +209,8 @@ static func _goal_car(app: App, head: String) -> Control:
 	if id == "":
 		c.add_child(MobileKit.gap())
 		c.add_child(MobileKit.wrap(MobileKit.title(I18n.t("Every car is in your garage."), 2.2)))
-		return MobileKit.card_face(c, {"glow": BLUE, "w": 26.0, "pad": Vector2(1.4, 1.2)})
+		# (every car owned: the ten of them in the garage behind the words, not an empty glow)
+		return MobileKit.card_face(c, {"photo": "shop_garage", "focus": Vector2(0.5, 0.4), "color": MobileKit.PANEL2, "shade": [[0.0, 0.95], [0.3, 0.8], [0.5, 0.0], [0.8, 0.0], [1.0, 0.88]], "w": 26.0, "pad": Vector2(1.4, 1.2)})
 	var car := CarsDb.by_id(id)
 	c.add_child(MobileStore.big(MobileStore.car_picture(car), 1.36, 1.6))
 	c.add_child(MobileKit.title(MobileStore.short_car(car), 2.2))
@@ -222,7 +230,9 @@ static func _goal_car(app: App, head: String) -> Control:
 	c.add_child(slots)
 	c.add_child(MobileKit.text(I18n.t("{n} of {m} blueprints", {"n": Garage.blueprints(id), "m": need}), 1.3, Color.WHITE, 700))
 	c.add_child(MobileKit.row([MobileKit.text(I18n.t("Choose another car"), 1.25, Color("c9d8ff"), 700), MobileKit.icon("caret-right", 1.3, Color("c9d8ff"))], 0.3))
-	var b := MobileKit.card(c, func() -> void: MobileCars.show(app, id), {"glow": BLUE, "w": 26.0, "pad": Vector2(1.4, 1.2)})
+	# (the blueprint room behind the car being collected)
+	var b := MobileKit.card(c, func() -> void: MobileCars.show(app, id), {"photo": "studio_blueprint", "focus": Vector2(0.5, 0.52), "color": Color("0b1c30"),
+		"shade": [[0.0, 0.92], [0.3, 0.75], [0.55, 0.15], [1.0, 0.45]], "w": 26.0, "pad": Vector2(1.4, 1.2)})
 	b.body.clip_contents = true
 	b.tooltip_text = I18n.t("Complete goals to get blueprints for this car")
 	return b

@@ -259,7 +259,9 @@ static func reward_popup(app: App, title: String, lines: Array, picture: String 
 	var b: VBoxContainer = m.body
 	var wait := 0.1
 	if picture != "":
-		var pic := MobileKit.icon(picture, 9.0)
+		# a chest is the flight case (ui/menu): shut while it shakes, open as it pops
+		var chest := picture == "chest"
+		var pic := MobileKit.picture("chest_closed", 11.0, 9.4) if chest else MobileKit.icon(picture, 9.0)
 		pic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		b.add_child(pic)
 		wait = 0.55
@@ -270,6 +272,8 @@ static func reward_popup(app: App, title: String, lines: Array, picture: String 
 		for i in 6:
 			t.tween_property(pic, "offset_transform_rotation", 0.09 * (1 if i % 2 == 0 else -1), 0.06)
 		t.tween_property(pic, "offset_transform_rotation", 0.0, 0.05)
+		if chest:
+			t.tween_callback(func() -> void: pic.texture = MobileKit.load_menu("chest_open"))
 		t.tween_property(pic, "offset_transform_scale", Vector2(1.18, 1.18), 0.1).set_ease(Tween.EASE_OUT)
 		t.tween_property(pic, "offset_transform_scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	var row := MobileKit.hbox(0.8)

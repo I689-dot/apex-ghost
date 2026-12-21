@@ -311,7 +311,9 @@ static func _line(cells: Array, mine: bool, head: bool = false) -> Control:
 ## The online ranking: the drivers by Driver Rating (everyone, or me and my friends), my place in it.
 static func _ranking(_app: App, _ctl: Dictionary) -> Control:
 	if Account.account() == null:
-		return _centred(_message(I18n.t("You are playing offline: the ranking needs the game server.")))
+		var m := _message(I18n.t("You are playing offline: the ranking needs the game server."))
+		m.custom_minimum_size.x = MobileKit.r(minf(50.0, MobileKit.screen.x - 12.0))
+		return MobileFriends.offline_card(m)
 	var list := MobileKit.list([], 0.4)
 	var mine := MobileKit.tag("", MobileKit.INK)
 	mine.visible = false
@@ -357,13 +359,6 @@ static func ranking_rows(list: ScrollContainer, mine: Control, r: Dictionary) ->
 		out.append(_line([[i + 1, 3.4], [str(e.nick) + (" · " + str(e.abbr) if e.get("abbr") else ""), 0.0], [str(e.country) if e.get("country") else "–", 6.0],
 			["%s %.2f" % [str(e.licence), float(e.get("sr", CareerData.SR_START))] if e.get("licence") else "–", 8.0], [int(e.races), 6.0, true], [int(e.rating), 6.0, true]], str(e.nick) == my_nick))
 	_refill(list, out)
-
-static func _centred(c: Control) -> Control:
-	var m := CenterContainer.new()
-	m.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	c.custom_minimum_size.x = MobileKit.r(50.0)
-	m.add_child(c)
-	return m
 
 # --------------------------------------------------------------- records ---
 
