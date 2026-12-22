@@ -216,6 +216,10 @@ static func build(app: App, m: Dictionary, gain: Variant) -> Control:
 		next_button.add_theme_font_size_override("font_size", 23)
 	else:
 		actions.append(UIW.default_focus(UIW.action(I18n.t("Back to lobby"), app.show_lobby, true)))
+	# the session just saved in the replays' log (not while the weekend goes on: watching leaves the room)
+	if m.get("raceAt") == null and ReplayLog.listed(app.last_replay):
+		var id := app.last_replay
+		actions.push_front(UIKit.button(I18n.t("Watch replay"), func() -> void: app.watch_replay(id, app.show_career)))
 	var top := UIW.top_bar({"title": I18n.t("Results")})
 	return UIW.screen(top, UIW.scroll(col), UIW.action_bar(note, actions))
 

@@ -242,7 +242,7 @@ var _tow_secs := -1
 
 ## Can the car be put back in its box now (a pit lane, the race started, driving, not in the lane nor finished)?
 func can_go_to_pits() -> bool:
-	return not spectator and pit != null and not pit.in_lane and not pit_hold and start_at != null and conn.server_now() >= start_at and finished_ms == null
+	return not spectator and not viewing and pit != null and not pit.in_lane and not pit_hold and start_at != null and conn.server_now() >= start_at and finished_ms == null
 
 ## How long the tow to the box takes from here (ms): in the race as long as driving there (RaceTracker.tow_cost_ms, at
 ## least 30 s; the room holds you to it too), in practice and qualifying none (the lap is lost, as at any pit in).
