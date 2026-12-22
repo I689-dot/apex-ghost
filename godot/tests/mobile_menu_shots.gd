@@ -432,6 +432,10 @@ func _settings_screens() -> Array:
 		["settings_password", func() -> void: Account.current = ana; await open.call("account"); SettingsPages._password_modal(app), 1.0],
 		["settings_delete", func() -> void: Account.current = ana; await open.call("account"); SettingsPages._delete_modal(app), 1.0],
 		["settings_profile", func() -> void: Account.current = ana; await open.call("account"); SocialUI.profile_modal(app, func() -> void: pass), 1.0],
+		["settings_closed", func() -> void:
+			await open.call("audio")
+			await get_tree().create_timer(1.0).timeout
+			app.go_back(), 2.5],
 		["pause", func() -> void:
 			app.show_menu()
 			await get_tree().create_timer(2.0).timeout
