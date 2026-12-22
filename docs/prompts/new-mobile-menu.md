@@ -37,15 +37,15 @@ not (more tabs, rules, states) is kept, in the same look.
 
 - `tools/godot/gd.sh tests/compile_all.gd < /dev/null` says `0 failed`.
 - Pictures: add your screens to `tests/mobile_menu_shots.gd` and look at them yourself, all three sizes, next to the
-  prototype. From your copy's root: `bash /tmp/claude-1000/s/109862884006/scratchpad/shots.sh <name1,name2>` (a Pixel;
-  `SCALE=1 RES=1280x720` or `SCALE=1 RES=1024x768` for the others), then `sheet.sh <folder> <columns> <names>` puts them
+  prototype. From your copy's root: `bash ~/gridcorsa-wt/tools/shots.sh <name1,name2>` (a Pixel;
+  `SCALE=1 RES=1280x720` or `SCALE=1 RES=1024x768` for the others), then `~/gridcorsa-wt/tools/sheet.sh <folder> <columns> <names>` puts them
   side by side. Off-screen, one run at a time for the whole PC: a call waits its turn, so ask for several screens in one.
-- The headless tests that touch your screens (`bash .../scratchpad/tests.sh <name1> <name2>` from your
+- The headless tests that touch your screens (`bash ~/gridcorsa-wt/tools/tests.sh <name1> <name2>` from your
   copy's root): modal_test, shop_test,
   mobile_kit_test, mobile_paint_test, progression_test, audit_test, purchase_test, phone_settings_test. A test changes only
   where it looked for the old layout, never what it demands.
 
-## Who does what (three copies in `~/gridcorsa-wt/`, one branch each)
+## Who did what (three copies in `~/gridcorsa-wt/`, one branch each; all merged 2026-12-21)
 
 - **garage**: `MobileCars` (the garage, the upgrades as a full screen, the reveal), `MobilePaint`, `MobileControls`.
 - **race**: `MobileModes` (the four modes, career, quick, events, online), `CareerMap` (goes), `MobileRaceSetup`, the phone's
@@ -54,3 +54,9 @@ not (more tabs, rules, states) is kept, in the same look.
   screen, and `MobileHome`'s `free_bonus`.
 - `mobile_kit.gd`, `mobile_stage.gd`, `mobile_ui.gd` and `MobileHome.build` are shared: a small addition or a fix is its own
   commit, and it is reported. `MobileUI`'s old widgets are deleted after the merge, when nobody uses them.
+
+## State (2026-12-22)
+
+Every phone screen is in the new look, with the user's pictures (`fotos_menu2.py`, DECISIONS.md). Not in it yet: the
+race's own pages (the pause menu, the HUD) and the online room's lobby and briefing on a phone (still the PC pages).
+Phone tools (build from a clean copy, install keeping the saves, frame rate, pictures): `~/gridcorsa-wt/tools`.
