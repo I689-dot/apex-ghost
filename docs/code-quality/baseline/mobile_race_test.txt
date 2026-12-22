@@ -1,0 +1,86 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+[boot] settings
+[boot] settings loaded
+[boot] packs
+[boot] app
+[boot] layers
+[boot] data
+[boot] audio
+[boot] graphics
+[boot] input
+[boot] start screen
+ok   the race page, its buttons all Taps
+ok   there is a button "Events"
+ok   a new driver's events stay shut
+ok   there is a button "Career"
+ok   the career opens on the first cup, with its rival
+ok   there is a button "Class B Grand Prix"
+ok   another cup chosen: its rival, shut
+ok   there is a button "Locked"
+ok   and it does not start
+ok   there is a button "Race"
+ok   the cup's first race is set up: 3 laps, 7 rivals, Zandvoort
+ok   nothing of it can be changed; the AI at the cup's level
+ok   there is a button "Back"
+ok   back: the cup's page, no race left behind
+ok   and the AI back at your own level (0.86)
+ok   the last race: the rival comes first
+ok   there is a button "Not yet"
+ERROR: Error calling deferred method: 'GDScript::focus_first': Cannot convert argument 1 from Object to Object.
+   at: _call_function (core/object/message_queue.cpp:220)
+ok   not yet: still on the cup
+ok   there is a button "Race"
+ERROR: Error calling deferred method: 'GDScript::focus_first': Cannot convert argument 1 from Object to Object.
+   at: _call_function (core/object/message_queue.cpp:220)
+ok   met: they are on the grid
+ok   a car outside the cup's class: one of yours that fits is offered
+ok   there is a button "Vanguard GT3"
+ERROR: Error calling deferred method: 'GDScript::focus_first': Cannot convert argument 1 from Object to Object.
+   at: _call_function (core/object/message_queue.cpp:220)
+ok   chosen, it is the one driven, and the race is set up
+ok   a quick race at Spa: 3 laps, 9 rivals
+ok   there is a button "Night"
+ok   there is a button "Rain"
+ok   there is a button "Monza"
+ok   night, rain and Monza, in the room
+ok   one rival more (10)
+ok   and the page was never built again
+ok   the circuit chosen is whole in its strip
+ok   left
+ok   the loading line only goes forwards, 0.94 in the last step
+ok   a win: 4,500 + 3,000 + 500 credits
+ok   there is a button "Double it with an ad"
+ok   there is a button "Claim reward"
+ok   doubled by the ad, once
+ok   there is a button "Full results"
+ok   the whole classification
+ok   back on the results, still doubled
+ok   there is a button "Next"
+ok   next: the rival beaten
+ERROR: Error calling deferred method: 'GDScript::focus_first': Cannot convert argument 1 from Object to Object.
+   at: _call_function (core/object/message_queue.cpp:220)
+ok   closed with back, the cup's card still comes
+ok   there is a button "Continue"
+ok   then home
+ok   lost: again, or better parts
+ok   there is a button "Upgrade"
+ok   the parts, a page over the results
+ok   and back on them, the room as dark as it was (the defeat's backdrop, the lights down)
+ok   there is a button "Race again"
+ok   again: the same race of the cup
+ok   on the podium: the career's next race
+ok   a championship round: scored with its results
+ok   and not a second time
+ok   no second try at it
+ok   there is a button "Next"
+ok   next: its standings, and the next round
+0 failures
+WARNING: 7 RIDs of type "CanvasItem" were leaked.
+   at: _free_rids (servers/rendering/renderer_canvas_cull.cpp:2735)
+ERROR: 2 RID allocations of type 'PN13RendererDummy14TextureStorage12DummyTextureE' were leaked at exit.
+WARNING: 43 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+ERROR: 3 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:822)
+exit=0 seconds=23

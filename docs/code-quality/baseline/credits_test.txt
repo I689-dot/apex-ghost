@@ -4,7 +4,7 @@ Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
 [boot] settings loaded
 [boot] packs
 ok   credits.json is made from assets_credits.md (else: tools/godot/gd.sh tests/build_credits.gd)
-ok   37 credits in 8 groups, each with a title, an author, a licence and a link []
+ok   38 credits in 8 groups, each with a title, an author, a licence and a link []
 ok   14 CC-BY credits, their licence's address given
 ok   every CC-BY row of the document is there (14)
 ok   the Copernicus notice is shown
@@ -14,7 +14,7 @@ ok   nothing of the private part: no "vecarz"
 ok   nothing of the private part: no ".zip"
 ok   nothing of the private part: no "user's own"
 ok   nothing of the private part: no "tools/"
-ok   10 credits name their licence's file
+ok   11 credits name their licence's file
 ok   res://addons/webrtc_native/LICENSE.webrtc-native is there
 ok   res://addons/webrtc_native/LICENSE.libdatachannel is there
 ok   res://addons/webrtc_native/LICENSE.libjuice is there
@@ -24,6 +24,7 @@ ok   res://addons/webrtc_native/LICENSE.mbedtls is there
 ok   res://addons/webrtc_native/LICENSE.plog is there
 ok   res://assets_static/physics/LICENSE-chrono.txt is there
 ok   res://assets_static/fonts/OFL-Barlow.txt is there
+ok   res://assets_static/fonts/OFL-Saira.txt is there
 ok   res://assets_static/ui/icons/LICENSE-phosphor.txt is there
 ok   the export presets load
 ok   Android exports every one of them []
@@ -43,25 +44,25 @@ ok   each with a button that opens its source
 ok   no licence text is built before it is opened
 ok   the page fits its width (1484 of 1520)
 ok   it opens at its top
-ok   12 licences to read in full
+ok   13 licences to read in full
 ok   Godot Engine: the whole text is shown (21 lines)
 Godot Engine: longest frame while it fills 0.0 ms, 1 blocks
 ok   back closes it, the credits stay
 ok   Components of Godot Engine: the whole text is shown (2252 lines)
-Components of Godot Engine: longest frame while it fills 9.8 ms, 94 blocks
+Components of Godot Engine: longest frame while it fills 7.0 ms, 94 blocks
 ok   down on the pad scrolls the text
 ok   back closes it, the credits stay
 ok   webrtc-native: the whole text is shown (22 lines)
 webrtc-native: longest frame while it fills 0.0 ms, 1 blocks
 ok   back closes it, the credits stay
 ok   libdatachannel: the whole text is shown (374 lines)
-libdatachannel: longest frame while it fills 6.9 ms, 16 blocks
+libdatachannel: longest frame while it fills 7.0 ms, 16 blocks
 ok   back closes it, the credits stay
 ok   libjuice: the whole text is shown (374 lines)
-libjuice: longest frame while it fills 6.9 ms, 16 blocks
+libjuice: longest frame while it fills 7.0 ms, 16 blocks
 ok   back closes it, the credits stay
 ok   usrsctp: the whole text is shown (28 lines)
-usrsctp: longest frame while it fills 5.3 ms, 2 blocks
+usrsctp: longest frame while it fills 6.9 ms, 2 blocks
 ok   back closes it, the credits stay
 ok   libSRTP: the whole text is shown (36 lines)
 libSRTP: longest frame while it fills 6.9 ms, 2 blocks
@@ -78,6 +79,9 @@ ok   back closes it, the credits stay
 ok   Barlow: the whole text is shown (94 lines)
 Barlow: longest frame while it fills 6.9 ms, 4 blocks
 ok   back closes it, the credits stay
+ok   Saira: the whole text is shown (95 lines)
+Saira: longest frame while it fills 6.9 ms, 4 blocks
+ok   back closes it, the credits stay
 ok   Phosphor Icons 2.1.1: the whole text is shown (22 lines)
 Phosphor Icons 2.1.1: longest frame while it fills 0.0 ms, 1 blocks
 ok   back closes it, the credits stay
@@ -93,4 +97,4 @@ WARNING: 48 ObjectDB instances were leaked at exit (run with `--verbose` for det
    at: cleanup (core/object/object.cpp:2536)
 ERROR: 4 resources still in use at exit (run with --verbose for details).
    at: clear (core/io/resource.cpp:822)
-exit=0 seconds=10
+exit=0 seconds=11
