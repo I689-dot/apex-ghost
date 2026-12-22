@@ -6,7 +6,7 @@ extends Control
 ## comes in when it is there.
 
 ## The circuits' everyday names, where each is and its flag ("" for the invented one).
-const NAMES := {"nurburgring_gp_2022": "Nürburgring", "nurburgring_short": "Nürburgring Short", "nurburgring_24h": "Nürburgring 24h", "spa": "Spa",
+const NAMES := {"nurburgring_gp_2022": "Nürburgring", "spa": "Spa",
 	"zandvoort": "Zandvoort", "silverstone": "Silverstone", "shanghai": "Shanghai", "barcelona": "Barcelona", "valle_serena": "Valle Serena",
 	"monza": "Monza", "imola": "Imola", "suzuka": "Suzuka", "albert_park": "Albert Park", "interlagos": "Interlagos"}
 

@@ -3,23 +3,20 @@ Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
 [boot] settings
 [boot] settings loaded
 [boot] packs
-▶ AI lap: Wrenfeld F6 GT3 R on Shanghai International Circuit
-  racing line built in 2 ms
-  quasi-steady-state lap on the racing line: 1:54.749
-    t=  0 s  lap distance   -10 m    0 km/h
-    t= 20 s  lap distance   606 m   87 km/h
-    t= 40 s  lap distance  1370 m   67 km/h
-    t= 60 s  lap distance  2224 m  145 km/h
-    t= 80 s  lap distance  2966 m   82 km/h
-    t=100 s  lap distance  3964 m  252 km/h
-    t=120 s  lap distance  4903 m  102 km/h
-  lap 1: 2:10.096 (out)
-    t=140 s  lap distance  5880 m  104 km/h
-    t=160 s  lap distance  6629 m  200 km/h
-    t=180 s  lap distance  7466 m  128 km/h
-    t=200 s  lap distance  8249 m  127 km/h
-    t=220 s  lap distance  9047 m  230 km/h
-    t=240 s  lap distance 10088 m  158 km/h
-  lap 2: 2:04.781
-skill 0.97: lap 2:04.781, resets 0, top 268 km/h, finished=true, off the track 0 times
-exit=0 seconds=20
+▶ AI lap: Wrenfeld F6 GT3 R on Valle Serena
+  racing line built in 3 ms
+  quasi-steady-state lap on the racing line: 1:25.203
+    t=  0 s  lap distance   -12 m    0 km/h
+    t= 20 s  lap distance   775 m  139 km/h
+    t= 40 s  lap distance  1763 m  200 km/h
+    t= 60 s  lap distance  2641 m  136 km/h
+    t= 80 s  lap distance  3555 m  212 km/h
+  lap 1: 1:34.825 (out)
+    t=100 s  lap distance  4552 m  237 km/h
+    t=120 s  lap distance  5552 m  135 km/h
+    t=140 s  lap distance  6528 m  201 km/h
+    t=160 s  lap distance  7316 m  164 km/h
+    t=180 s  lap distance  8257 m  150 km/h
+  lap 2: 1:29.432
+skill 0.97: lap 1:29.432, resets 0, top 253 km/h, finished=true, off the track 0 times
+exit=0 seconds=25
