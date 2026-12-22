@@ -2280,3 +2280,20 @@ the checks: `docs/prompts/new-mobile-menu.md`. The PC's menus are unchanged.
   frame (BestLapGhost.at fills pose_pos / pose_rot). tests/ghost_smooth_test.gd (a phone's recording replayed): the
   speed's frame-to-frame jerk at 30 / 60 / 120 fps 36 / 38 / 31 % -> 0.02 / 0.01 / 0.00 %, the largest step 3.9 / 5.7 /
   7.1 -> 1.00 x the frames round it.
+- The racing-line assist "not smooth, weird curves in a straight line or just shouldn't be there, on every single map"
+  (the user). The drawn line was the bots' line. Three causes (tests/raceline_smooth_test.gd, every layout):
+  - the optimiser's line moves a few centimetres from one 5 m point to the next: its turn changed by 1.0-2.0 degrees
+    a point, left then right 47-162 times a lap; from the chase camera, a wobbling ribbon, and its curvature painted
+    5-32 one- or two-point corner-colour blips on the straights;
+  - the drivable band (lo / hi, from the collision) narrows for 1-3 points where a post stands by the road, and the
+    bots' 0.6 m margin pushed their line ~0.5 m sideways there for 15 m (Monza's main straight, 4,420 m);
+  - single centreline points a few metres out of place (the Nürburgring GP's 664, Zandvoort's 819, Imola's 279) bend
+    the line by 35-78 degrees (ease_kinks, kept).
+- The drawn line is now its own (RacingLineFx.display_line; the bots keep theirs, unchanged): the optimum with the
+  bots' margin, band narrowings under 8 points ignored, kinks eased, then a Whittaker smoother of third differences
+  (SMOOTH 8: arcs keep their shape, 10-20 m wiggles go) and points that smoothing took off the band held on it. Its
+  colours come from its own curvature; 2.5 m between drawn points (Catmull-Rom), both edges of the strip on the ground.
+  Measured: turn change 1.0-2.0 -> 0.12-0.25 degrees a point, zigzags 47-162 -> 0-3, blips 5-32 -> 0-3, 99 % of points
+  within 0.33-0.63 m of the bots' line, at most 0.19 m off the band; 7-30 ms a layout to build on this PC.
+- Pictures: OUT=<dir> tests/raceline_smooth_test.gd, then tools/godot/raceline_display_plot.py <dir>; from the chase
+  camera, tests/raceline_shots.gd (off-screen).
