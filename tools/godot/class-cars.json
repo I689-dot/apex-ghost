@@ -9,7 +9,9 @@
   "eye: the driver's eye set by hand (checked with tests/cockpit_view.gd), where the seat-reach rule from the steering wheel lands in the seat or the bodywork.",
   "tyreRadiusM: the car's real tyre radius, where the converter measured a rim (the Cayman's rears came out 0.283 m: 233 km/h at the limiter).",
   "Formula C / B / A: the Formula Regional, F2 and F1 rules' figures; the eye on the car's centre line under the halo.",
-  "flipFront: the converter took the car's back for its front (the A45-type: the cockpit looked backwards)."
+  "flipFront: the converter took the car's back for its front (the A45-type: the cockpit looked backwards).",
+  "Road cars' springs and anti-roll bars are the measured Cayman's, scaled by the load on each axle (the 1980 kg GT500 rolled over on the 1500 kg Cayman's).",
+  "aiGrip: the share of its nominal grip a road car really has beside a GT3, for the bots' plan (AiDriver.car_limits, _feed); tune with tests/ailap.gd SPECS=, TIME_X=1.4."
  ],
  "profiles": {
   "hypercar_lmdh": {
@@ -302,7 +304,8 @@
    "antiRollRear": 22000,
    "suspTravelM": 0.17,
    "topSpeedKmh": 304,
-   "aspiration": "na"
+   "aspiration": "na",
+   "aiGrip": 0.88
   },
   "road_hatch": {
    "_why": "Hot hatches on performance road tyres (~1.0-1.05 g): turbo four or three, front or all-wheel drive, Nordschleife ~7:45-8:15",
@@ -375,7 +378,8 @@
    "antiRollRear": 22000,
    "suspTravelM": 0.17,
    "topSpeedKmh": 304,
-   "aspiration": "na"
+   "aspiration": "na",
+   "aiGrip": 0.88
   },
   "road_muscle": {
    "_why": "Front-engined V8 muscle on road tyres (~1.05-1.1 g): heavy, long braking, lots of torque, Nordschleife ~7:10-7:20",
@@ -448,7 +452,8 @@
    "antiRollRear": 22000,
    "suspTravelM": 0.17,
    "topSpeedKmh": 304,
-   "aspiration": "na"
+   "aspiration": "na",
+   "aiGrip": 0.88
   },
   "road_super": {
    "_why": "Track-focused road supercars on semi-slick road tyres (~1.3-1.4 g) with real downforce, Nordschleife ~6:43-6:56",
@@ -522,7 +527,8 @@
    "suspTravelM": 0.17,
    "topSpeedKmh": 304,
    "aspiration": "na",
-   "carbonBrakes": true
+   "carbonBrakes": true,
+   "aiGrip": 0.88
   },
   "formula_c": {
    "_why": "Formula Regional (FIA FR, one-make Tatuus): 672 kg with driver, 1.8 L turbo four ~201 kW, 6-speed sequential paddles, narrow slicks, moderate downforce; Monza ~99.7 % of a GT3",
@@ -636,12 +642,12 @@
    "frontTorqueSplit": 0,
    "weightFront": 0.42,
    "comHeightM": 0.27,
-   "tyreGrip": 1.95,
+   "tyreGrip": 1.9,
    "brakeTorqueNm": 10000,
    "brakeBiasFront": 0.57,
    "carbonBrakes": true,
    "dragArea": 1.05,
-   "downforceArea": 3.9,
+   "downforceArea": 3.4,
    "aeroBalanceFront": 0.41,
    "diffLock": 0.4,
    "maxSteerDeg": 17,
@@ -1002,7 +1008,11 @@
     "finalDrive": 4.105,
     "drivetrain": "FWD",
     "topSpeedKmh": 275,
-    "aspiration": "turbo"
+    "aspiration": "turbo",
+    "springRateFront": 97000.0,
+    "springRateRear": 56000.0,
+    "antiRollFront": 46000.0,
+    "antiRollRear": 17000.0
    },
    "prep": {
     "rename": true
@@ -1087,7 +1097,11 @@
     "frontTorqueSplit": 0.6,
     "weightFront": 0.6,
     "topSpeedKmh": 230,
-    "aspiration": "turbo"
+    "aspiration": "turbo",
+    "springRateFront": 85000.0,
+    "springRateRear": 53000.0,
+    "antiRollFront": 40000.0,
+    "antiRollRear": 16000.0
    },
    "prep": {
     "rename": true
@@ -1167,7 +1181,11 @@
     "weightFront": 0.53,
     "topSpeedKmh": 226,
     "brakeTorqueNm": 8000,
-    "dragArea": 0.66
+    "dragArea": 0.66,
+    "springRateFront": 74000.0,
+    "springRateRear": 62000.0,
+    "antiRollFront": 35000.0,
+    "antiRollRear": 19000.0
    },
    "prep": {
     "rename": true
@@ -1249,7 +1267,11 @@
     "topSpeedKmh": 285,
     "aspiration": "turbo",
     "brakeTorqueNm": 11500,
-    "dragArea": 0.78
+    "dragArea": 0.78,
+    "springRateFront": 97000.0,
+    "springRateRear": 84000.0,
+    "antiRollFront": 46000.0,
+    "antiRollRear": 25000.0
    },
    "prep": {
     "rename": true
@@ -1263,7 +1285,8 @@
     0.3796,
     1.118,
     -0.29
-   ]
+   ],
+   "tyreRadiusM": 0.339
   },
   "muscle_gt500": {
    "src": "5f243c45766c47bd9a01e44be1cca88b",
@@ -1321,7 +1344,12 @@
     "finalDrive": 3.73,
     "shiftTimeMs": 100,
     "topSpeedKmh": 290,
-    "aspiration": "supercharged"
+    "aspiration": "supercharged",
+    "springRateFront": 115000.0,
+    "springRateRear": 84000.0,
+    "antiRollFront": 95000,
+    "antiRollRear": 18000,
+    "brakeBiasFront": 0.7
    },
    "prep": {
     "rename": true
@@ -1397,7 +1425,11 @@
     "tyreGrip": 1.38,
     "topSpeedKmh": 312,
     "aspiration": "na",
-    "comHeightM": 0.46
+    "comHeightM": 0.46,
+    "springRateFront": 67000.0,
+    "springRateRear": 94000.0,
+    "antiRollFront": 37000.0,
+    "antiRollRear": 33000.0
    },
    "prep": {
     "rename": true
@@ -1471,7 +1503,11 @@
     "weightFront": 0.39,
     "topSpeedKmh": 296,
     "aspiration": "na",
-    "downforceArea": 2.2
+    "downforceArea": 2.2,
+    "springRateFront": 62000.0,
+    "springRateRear": 91000.0,
+    "antiRollFront": 34000.0,
+    "antiRollRear": 32000.0
    },
    "prep": {
     "rename": true
@@ -1490,7 +1526,8 @@
     0.3436,
     0.9161,
     -0.2316
-   ]
+   ],
+   "tyreRadiusM": 0.358
   },
   "super_gtd": {
    "src": "9e3ac32b67594e078da516e38205f979",
@@ -1552,7 +1589,13 @@
     "topSpeedKmh": 325,
     "aspiration": "supercharged",
     "downforceArea": 2.0,
-    "dragArea": 1.0
+    "dragArea": 1.0,
+    "springRateFront": 103000.0,
+    "springRateRear": 96000.0,
+    "antiRollFront": 85000,
+    "antiRollRear": 20000,
+    "aeroBalanceFront": 0.38,
+    "brakeBiasFront": 0.69
    },
    "prep": {
     "rename": true
@@ -1561,7 +1604,8 @@
     "key": "muscleV8",
     "pitch": 1.06,
     "pops": 1.3
-   }
+   },
+   "tyreRadiusM": 0.355
   },
   "gt4_a110": {
    "src": "7dc988bfd038404c849566364a79b03c",
@@ -1907,7 +1951,11 @@
     "frontTorqueSplit": 0.5,
     "weightFront": 0.59,
     "topSpeedKmh": 280,
-    "aspiration": "turbo"
+    "aspiration": "turbo",
+    "springRateFront": 101000.0,
+    "springRateRear": 66000.0,
+    "antiRollFront": 48000.0,
+    "antiRollRear": 20000.0
    },
    "prep": {
     "rename": true

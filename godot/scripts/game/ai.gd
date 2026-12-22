@@ -107,11 +107,14 @@ static func _shape(x: PackedFloat32Array, z: PackedFloat32Array, off: PackedFloa
 		curvature[i] = (tmp[(i - 1 + n) % n] + 2.0 * tmp[i] + tmp[(i + 1) % n]) / 4.0
 	return {"x": x, "z": z, "offset": off, "ds": ds, "curvature": curvature}
 
-## What the speed profile needs to know about the car.
+## What the speed profile needs to know about the car. specs.aiGrip: the share of its nominal grip a car gives beside a
+## GT3 on slicks, 1 when it says nothing: a road car on road tyres pulls 78 % of its tyreGrip on the skidpad where a GT3
+## pulls 87 %, and the bots, planning for the GT3's share, ran it wide and spun it (16 resets in two laps of Monza).
 static func car_limits(specs: Dictionary, skill: float = 1.0, air_density: float = RHO) -> Dictionary:
+	var grip: float = float(specs.tyreGrip) * float(specs.get("aiGrip", 1.0))
 	return {
-		"airDensity": air_density, "massKg": specs.massKg, "mu": specs.tyreGrip * AI_GRIP.corner * skill,
-		"muBrake": specs.tyreGrip * AI_GRIP.brake * skill, "dragArea": specs.dragArea, "downforceArea": specs.downforceArea,
+		"airDensity": air_density, "massKg": specs.massKg, "mu": grip * AI_GRIP.corner * skill,
+		"muBrake": grip * AI_GRIP.brake * skill, "dragArea": specs.dragArea, "downforceArea": specs.downforceArea,
 		"powerW": specs.powerKw * 1000.0 * 0.85, "vMax": specs.topSpeedKmh / 3.6,
 	}
 
@@ -321,6 +324,9 @@ var _profile_grip := 1.0
 var _line: Dictionary
 var _kahead: PackedFloat32Array
 var _limits: Dictionary
+## A road car's peak engine torque (Nm), for feeding its throttle in (_feed); 0: the car's own grip and traction control
+## are enough, as for every race car.
+var _feed_nm := 0.0
 var _hint := -1
 var _stuck := 0.0
 var _wrong_way := 0.0
@@ -384,7 +390,30 @@ func _init(track_data: Dictionary, veh: Vehicle, skill_value: float, lane_offset
 	_kahead = curvature_ahead(track, _line)
 	_limits = car_limits(veh.specs, skill, veh.air_density)
 	_profile = speed_profile(_line, _limits, 1.0, false, learned_grip(track))
+	_feed_nm = _peak_torque(veh.specs) if veh.specs.has("aiGrip") else 0.0
 	_rng.seed = hash(_seed_key)
+
+static func _peak_torque(specs: Dictionary) -> float:
+	var nm := 0.0
+	for pt: Array in specs.torqueCurve:
+		nm = maxf(nm, float(pt[1]))
+	return nm
+
+## The share of the driven tyres' spare grip the throttle uses: with all of it the GT500 slid wide on the power through
+## Monza's Curva Grande.
+const FEED_SHARE := 0.85
+
+## The most throttle the driven tyres take now: their grip less what cornering uses (the friction ellipse), over the
+## engine's pull in this gear. A road car's torque spins its road tyres in three or four gears (the GT500's 2.9 times
+## their grip in first), a GT3's only in first: easing off once the rear slid was too late.
+func _feed(v: Vehicle, v_f: float, yaw_rate: float, weather_grip: float) -> float:
+	var pull := _feed_nm * absf(v.drivetrain.ratio()) / v.wheels[2].radius
+	if pull <= 1.0:
+		return 1.0
+	var mu: float = float(_limits.mu) * weather_grip
+	var used := clampf(absf(v_f * yaw_rate) / maxf(1.0, mu * G), 0.0, 1.0)
+	var share := 1.0 if v.specs.drivetrain == "AWD" else (1.0 - float(v.specs.weightFront) if v.specs.drivetrain == "RWD" else float(v.specs.weightFront))
+	return clampf(FEED_SHARE * mu * G * v.mass_kg * share * sqrt(1.0 - used * used) / pull, 0.12, 1.0)
 
 ## Seeds the driver's mistakes and pace from a stable key (a bot's id): the same key drives the same way. (Until
 ## 2026-11-22 they came from the object's instance id, which follows how many objects the engine made before it: the
@@ -617,6 +646,8 @@ func update(dt: float, race_started: bool, weather_grip: float, checkpoint_s: fl
 		if v_f > 3.0:
 			var beta_r2 := absf(atan2(v_l - 0.5 * v.wheelbase * yaw_rate, v_f))
 			thr *= clampf(1.0 - (beta_r2 - 0.6 * alpha_peak) / (0.5 * alpha_peak), 0.0, 1.0)
+		if _feed_nm > 0.0:
+			thr = minf(thr, _feed(v, v_f, yaw_rate, weather_grip))
 		c.throttle = minf(thr, c.throttle + dt * THROTTLE_RISE)
 		c.brake = 0.0
 	elif err > -0.6:

@@ -28,6 +28,9 @@ func _run() -> void:
 	var car_id: String = args[2] if args.size() > 2 else "2024_porsche_992_gt3_r"
 	var track := TrackData.load_layout(layout)
 	var car := CarsDb.by_id(car_id)
+	# SPECS='{"aiGrip": 0.9, "antiRollRear": 20000}': the car with these specs instead of its own, to tune a new one
+	if OS.get_environment("SPECS") != "":
+		(car.specs as Dictionary).merge(JSON.parse_string(OS.get_environment("SPECS")), true)
 	print("▶ AI lap: %s on %s" % [car.name, track.name])
 	var holder := Node3D.new()
 	root.add_child(holder)
@@ -74,7 +77,10 @@ func _run() -> void:
 	var hint := 0
 	var offs: Array = []
 	var was_off := false
-	var steps := int(maxf(120.0, track.length / 40.0) * 2.0 * HZ)
+	# (TIME_X=1.6: a slow car's flying lap: a road car's two laps outlast the time a GT3 needs, and the lap shown was
+	# then the first, from a standing start)
+	var time_x := float(OS.get_environment("TIME_X")) if OS.get_environment("TIME_X") != "" else 1.0
+	var steps := int(maxf(120.0, track.length / 40.0) * 2.0 * time_x * HZ)
 	for i in steps:
 		var pr: RaceTracker.PlayerRaceState = tr.players["ai"]
 		var cp := -1.0
