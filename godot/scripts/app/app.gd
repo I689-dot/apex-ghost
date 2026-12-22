@@ -53,6 +53,7 @@ var graphics: Graphics = null
 var _ui_key := ""
 
 func _ready() -> void:
+	_show_boot_logo()
 	# a phone's CPU: the vehicle model runs at 60 Hz (the lap time holds within 0.3 % of 120 Hz)
 	if OS.has_feature("mobile"):
 		Engine.physics_ticks_per_second = 60
@@ -93,6 +94,8 @@ func _ready() -> void:
 	if auto == "intro" or (auto == "" and Settings.data.get("introCinematic", true)):
 		_play_intro()
 		print("[boot] intro")
+	else:
+		_end_boot_logo()
 	# the dev tours (DevTours): run once the app has started
 	if auto == "intro":
 		(func() -> void: DevTours.intro_shots(self)).call_deferred()
@@ -100,6 +103,41 @@ func _ready() -> void:
 		(func() -> void: DevTours.ui(self)).call_deferred()
 	elif auto != "":
 		(func() -> void: DevTours.solo(self)).call_deferred()
+
+## The game's logo from the launch until there is something to see: the engine's own splash shows the same picture
+## (project.godot boot_splash), and this one takes over from it. Before, the splash was black, then the window's grey
+## showed while the opening's car loaded with the menus hidden (the user, 2026-12-22).
+const BOOT_LOGO := "res://assets_static/ui/boot.png"
+const BOOT_BG := Color(0.0196, 0.0196, 0.0235)
+var _boot_logo: CanvasLayer = null
+
+func _show_boot_logo() -> void:
+	_boot_logo = CanvasLayer.new()
+	_boot_logo.layer = 120
+	var cover := ColorRect.new()
+	cover.color = BOOT_BG
+	UIKit.full(cover)
+	var logo := TextureRect.new()
+	logo.texture = load(BOOT_LOGO) as Texture2D
+	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	UIKit.full(logo)
+	cover.add_child(logo)
+	_boot_logo.add_child(cover)
+	add_child(_boot_logo)
+
+## It fades off what is ready under it.
+func _end_boot_logo() -> void:
+	if _boot_logo == null:
+		return
+	var layer := _boot_logo
+	_boot_logo = null
+	var cover := layer.get_child(0) as Control
+	cover.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	(cover.get_child(0) as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var t := cover.create_tween()
+	t.tween_property(cover, "modulate:a", 0.0, 0.3)
+	t.tween_callback(layer.queue_free)
 
 func _build_layers() -> void:
 	bg = CanvasLayer.new()
@@ -999,6 +1037,7 @@ func _play_intro() -> void:
 	# A-HEALTH-1)
 	var pool: Array = cars.cars.filter(func(c: Dictionary) -> bool: return c.get("role", "") != "safety")
 	if pool.is_empty():
+		_end_boot_logo()
 		return
 	var entry: Dictionary = pool[randi() % pool.size()]
 	# the studio is drawn by itself: the menu and its backdrop wait under it
@@ -1015,6 +1054,7 @@ func _play_intro() -> void:
 		print("[boot] intro: %s not loaded after 8 s, skipped" % entry.id)
 		bg.visible = true
 		ui.visible = true
+		_end_boot_logo()
 		return
 	# (held, not read: the threaded load's result must stay referenced until the intro loads it from the cache, else
 	# it is freed at once and loaded again on the main thread)
@@ -1035,6 +1075,7 @@ func _play_intro() -> void:
 		intro.queue_free()
 		Assets.forget_car_model(entry, 1, false))
 	intro.play()
+	_end_boot_logo()
 
 ## A finger on the menus: they draw at the display's rate for a while (MobileKit.lively).
 func _input(e: InputEvent) -> void:
