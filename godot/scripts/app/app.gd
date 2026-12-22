@@ -264,7 +264,7 @@ func _restore_focus(root: Control, path: PackedInt32Array, hidden: bool) -> void
 			n = null
 			break
 		n = n.get_child(i)
-	if n != null and n != root and n is Control and (n as Control).focus_mode != Control.FOCUS_NONE and (n as Control).is_visible_in_tree():
+	if n != null and n != root and n is Control and (n as Control).get_focus_mode_with_override() != Control.FOCUS_NONE and (n as Control).is_visible_in_tree():
 		(n as Control).grab_focus(hidden)
 	elif get_viewport().gui_get_focus_owner() == null or not root.is_ancestor_of(get_viewport().gui_get_focus_owner()):
 		UIW.focus_first(root)

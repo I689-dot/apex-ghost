@@ -688,7 +688,8 @@ static func _find_focus(n: Node, marked: bool) -> Control:
 		var c := n as Control
 		if not c.is_visible_in_tree():
 			return null
-		if c.focus_mode != Control.FOCUS_NONE and (not marked or c.has_meta("default_focus")) and not (c is BaseButton and (c as BaseButton).disabled):
+		# (with the page's own say: a phone page leaving turns its focus off, MobileKit.leave)
+		if c.get_focus_mode_with_override() != Control.FOCUS_NONE and (not marked or c.has_meta("default_focus")) and not (c is BaseButton and (c as BaseButton).disabled):
 			return c
 	for ch in n.get_children():
 		var r := _find_focus(ch, marked)
