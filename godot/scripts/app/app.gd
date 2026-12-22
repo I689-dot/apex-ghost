@@ -526,12 +526,14 @@ func _auto_fill() -> void:
 	if _alone_since == 0.0:
 		_alone_since = Time.get_ticks_msec()
 		var t := get_tree().create_timer(15.0)
-		var for_conn := conn
+		# (the connection by its id: held itself, it was freed when the room was left within 15 s, and the timer read
+		# a freed capture)
+		var for_conn := conn.get_instance_id()
 		_fill_timer = t
 		t.timeout.connect(func() -> void:
 			# only for the room it was started in: a room left within 15 s had its timer fill the next one (a solo
 			# lobby got 7 AI cars: the audit, A-APP-3)
-			if _fill_timer != t or conn != for_conn or room.is_empty() or room.phase != "lobby" or _filled:
+			if _fill_timer != t or conn == null or conn.get_instance_id() != for_conn or room.is_empty() or room.phase != "lobby" or _filled:
 				return
 			if room.players.filter(func(p: Dictionary) -> bool: return not p.bot).size() > 1 or room.players.any(func(p: Dictionary) -> bool: return p.bot):
 				return
