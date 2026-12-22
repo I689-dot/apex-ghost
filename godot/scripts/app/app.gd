@@ -824,6 +824,9 @@ func set_pause(open: bool) -> void:
 		pause_ui = null
 	if not open:
 		return
+	if mobile_layout():
+		_phone_pause()
+		return
 	var m := UIW.modal(overlay_layer, 440)
 	pause_ui = m.root
 	var b: VBoxContainer = m.body
@@ -843,6 +846,30 @@ func set_pause(open: bool) -> void:
 			session.request_reset()))
 	b.add_child(UIKit.button(I18n.t("Settings"), open_settings))
 	b.add_child(UIKit.button(I18n.t("Leave race"), leave))
+
+## The pause menu on a phone: the menus' window and buttons (MobileKit), each button doing what the PC's does. Built
+## when it opens, nothing in it runs per frame.
+func _phone_pause() -> void:
+	var m := MobileKit.modal(self, I18n.t("Paused"), func() -> void: if session != null: session.toggle_pause(false), 36.0)
+	pause_ui = m.root
+	# the session's own Esc closes the pause menu: App.go_back leaves it alone
+	pause_ui.remove_meta("modal")
+	pause_ui.remove_meta("close")
+	var b: VBoxContainer = m.body
+	b.add_child(MobileKit.wrap(MobileKit.text(I18n.t("The race keeps running."), 1.4, MobileKit.SOFT, 500)))
+	var big := {"h": 5.0, "size": 1.6}
+	b.add_child(UIW.default_focus(MobileKit.btn(I18n.t("Resume"), "go", func() -> void: if session != null: session.toggle_pause(false), big.merged({"icon": "play"}))))
+	if session != null and session.replay.size() >= 40:
+		b.add_child(MobileKit.btn(I18n.t("Replay"), "dark", func() -> void:
+			session.toggle_pause(false)
+			session.open_replay(), big.merged({"icon": "video"})))
+	b.add_child(MobileKit.btn(I18n.t("Reset to track (+5 s penalty)"), "dark", func() -> void:
+		if session != null:
+			session.toggle_pause(false)
+			session.request_reset(), big.merged({"icon": "arrows-clockwise"})))
+	b.add_child(MobileKit.btn(I18n.t("Settings"), "dark", open_settings, big.merged({"icon": "gear-six"})))
+	b.add_child(MobileKit.btn(I18n.t("Leave race"), "dark", leave, big.merged({"icon": "arrow-right"})))
+	UIW.focus_first.call_deferred(pause_ui)
 
 ## The replay's control bar (RaceSession.open_replay / close_replay).
 func set_replay(open: bool) -> void:
