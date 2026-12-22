@@ -6,6 +6,9 @@ extends RefCounted
 
 ## The briefing's page: setup, advanced or saved.
 static var _brief_tab := "setup"
+## The brake balance a driver can set (the front's share) and its step; the compounds, in their order.
+const BRAKE_BIAS := [0.54, 0.66, 0.01]
+const COMPOUNDS := ["soft", "medium", "hard", "wet"]
 
 static func build_briefing(app: App) -> Control:
 	var touch := UIKit.touch()
@@ -127,7 +130,7 @@ static func prep_panel(app: App, room: Dictionary) -> Control:
 	tg.columns = 2
 	tg.add_theme_constant_override("h_separation", 8)
 	tg.add_theme_constant_override("v_separation", 8)
-	for id: String in ["soft", "medium", "hard", "wet"]:
+	for id: String in COMPOUNDS:
 		var comp: Dictionary = Tyres.COMPOUNDS[id]
 		var on: bool = cs.tyre == id
 		var b := UIW.card_button(on, 6)
@@ -166,7 +169,7 @@ static func prep_panel(app: App, room: Dictionary) -> Control:
 		wing_opts.append([k, I18n.t(CarSetup.WING[k].label)])
 	rcol.add_child(UIW.row(I18n.t("Rear wing"), UIW.stepper(cs.wing, wing_opts, func(v: Variant) -> void: cs.wing = v; save.call())))
 	var bias_out := UIKit.label(I18n.t("{pct} % front", {"pct": roundi(cs.brakeBias * 100)}), 15, UIKit.TEXT, false, 600)
-	var bias := UIW.slider(cs.brakeBias, 0.54, 0.66, 0.01, func(v: float) -> void:
+	var bias := UIW.slider(cs.brakeBias, BRAKE_BIAS[0], BRAKE_BIAS[1], BRAKE_BIAS[2], func(v: float) -> void:
 		cs.brakeBias = v
 		bias_out.text = I18n.t("{pct} % front", {"pct": roundi(v * 100)})
 		Settings.save())
@@ -285,11 +288,26 @@ static func _tyre_guide() -> Control:
 	col.add_child(UIW.muted(I18n.t("Rain or a drying track can change the best choice during the session: you can change tyres in the pit box (pit lane next to the start)."), 13))
 	return col
 
-static func _fuel_row(room: Dictionary, track_m: float, cs: Dictionary) -> Control:
+## The fuel a race needs, for both looks (MobileBriefing on a phone): `per_lap` (l), `need` (l for the race and a lap
+## more, at most a tank; null without a race) and the engineer's `note` (the pit window's laps or minutes included).
+static func fuel_plan(room: Dictionary, track_m: float) -> Dictionary:
 	var per_lap := (track_m / 1000.0) * VehicleConsts.FUEL.perKm
 	var timed: bool = int(room.get("raceMinutes", 0)) > 0
 	var laps: int = (ceili((room.raceMinutes * 60.0) / (track_m / 43.0)) + 1) if timed else int(room.raceLaps)
 	var need: Variant = mini(int(VehicleConsts.FUEL.tankL), ceili((laps + 1) * per_lap)) if laps > 0 else null
+	var note: String = I18n.t("The race needs ~{need} l ({per} l a lap). Less is lighter and faster, but you will have to refuel.", {"need": need, "per": "%.1f" % per_lap}) if need != null else I18n.t("About {per} l a lap. Less fuel is lighter and faster.", {"per": "%.1f" % per_lap})
+	var rules: Dictionary = room.get("rules", {})
+	if laps > 1 and rules.get("pitWindow", false) and not timed:
+		var w := RaceTracker.pit_window_laps(laps)
+		note += " " + I18n.t("Mandatory stop on laps {a}–{b}.", {"a": w.open, "b": w.close})
+	if timed and rules.get("pitWindow", false):
+		note += " " + I18n.t("Mandatory stop: into the pit lane between {a} and {b} min.", {"a": roundi(room.raceMinutes * RaceTracker.PIT_WINDOW.timedOpenShare), "b": roundi(room.raceMinutes * RaceTracker.PIT_WINDOW.timedCloseShare)})
+	return {"per_lap": per_lap, "need": need, "note": note}
+
+static func _fuel_row(room: Dictionary, track_m: float, cs: Dictionary) -> Control:
+	var plan := fuel_plan(room, track_m)
+	var per_lap: float = plan.per_lap
+	var need: Variant = plan.need
 	var out := UIKit.label("", 15, UIKit.TEXT, false, 600)
 	var show := func() -> void: out.text = I18n.t("{l} l · ~{laps} laps · {kg} kg", {"l": cs.fuelL, "laps": "%.1f" % (cs.fuelL / per_lap), "kg": roundi(cs.fuelL * VehicleConsts.FUEL.kgPerL)})
 	show.call()
@@ -300,14 +318,7 @@ static func _fuel_row(room: Dictionary, track_m: float, cs: Dictionary) -> Contr
 	row.add_child(out)
 	var col := UIW.vbox(6)
 	col.add_child(UIW.row(I18n.t("Fuel"), row))
-	var note: String = I18n.t("The race needs ~{need} l ({per} l a lap). Less is lighter and faster, but you will have to refuel.", {"need": need, "per": "%.1f" % per_lap}) if need != null else I18n.t("About {per} l a lap. Less fuel is lighter and faster.", {"per": "%.1f" % per_lap})
-	var rules: Dictionary = room.get("rules", {})
-	if laps > 1 and rules.get("pitWindow", false) and not timed:
-		var w := RaceTracker.pit_window_laps(laps)
-		note += " " + I18n.t("Mandatory stop on laps {a}–{b}.", {"a": w.open, "b": w.close})
-	if timed and rules.get("pitWindow", false):
-		note += " " + I18n.t("Mandatory stop: into the pit lane between {a} and {b} min.", {"a": roundi(room.raceMinutes * RaceTracker.PIT_WINDOW.timedOpenShare), "b": roundi(room.raceMinutes * RaceTracker.PIT_WINDOW.timedCloseShare)})
-	col.add_child(UIW.muted(note, 13))
+	col.add_child(UIW.muted(plan.note, 13))
 	if need != null:
 		var b := UIKit.button(I18n.t("Fuel for the whole race ({l} l)", {"l": need}), func() -> void:
 			cs.fuelL = need

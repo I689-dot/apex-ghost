@@ -40,12 +40,12 @@ static func back_page() -> bool:
 	_page = "hub"
 	return true
 
-static func _cars(app: App) -> Array:
+static func cars_for(app: App) -> Array:
 	# the phone layout's solo rooms offer the cars you own (Garage); online rooms and the PC menu every car
 	var garage := app.mobile_layout() and not app.room.is_empty() and LocalRoom.is_local_code(str(app.room.get("code", "")))
 	return app.cars.cars.filter(func(c: Dictionary) -> bool: return c.role != "safety" and (not garage or Garage.usable(c.id)))
 
-static func _car_by_id(cars: Array, id: Variant) -> Dictionary:
+static func car_by_id(cars: Array, id: Variant) -> Dictionary:
 	for c: Dictionary in cars:
 		if c.id == id:
 			return c
@@ -59,10 +59,10 @@ static func ensure_car(app: App) -> void:
 		return
 	if _car_sent_for == room.code + app.me:
 		return
-	var cars := _cars(app)
+	var cars := cars_for(app)
 	var pick := ""
 	var last: String = str(Settings.data.get("lastCar", ""))
-	for c: Dictionary in [_car_by_id(cars, last)] + cars:
+	for c: Dictionary in [car_by_id(cars, last)] + cars:
 		if c.is_empty():
 			continue
 		var owner: Variant = room.carLocks.get(c.id)
@@ -86,7 +86,7 @@ static func build(app: App) -> Control:
 	var mine := app.my_info()
 	var is_host: bool = mine.get("host", false)
 	var edit: bool = is_host and room.phase == "lobby"
-	var cars := _cars(app)
+	var cars := cars_for(app)
 	var body: Control
 	var extra: Array = []
 	match _page:
@@ -178,7 +178,7 @@ static func _frame(app: App, room: Dictionary, mine: Dictionary, cars: Array, is
 		opts.sub_tab = _page
 		opts.on_sub = func(k: String) -> void: _go(app, k)
 	var top := UIW.top_bar(opts)
-	var act := _main_action(app, room, mine, _car_by_id(cars, mine.get("carId")), is_host)
+	var act := _main_action(app, room, mine, car_by_id(cars, mine.get("carId")), is_host)
 	# one solid white action per screen: a page's own primary (Select this car) turns the start into an outlined one
 	var primary_taken := false
 	for e: Control in extra:
@@ -196,74 +196,101 @@ static func _frame(app: App, room: Dictionary, mine: Dictionary, cars: Array, is
 		UIW.default_focus(act.button)
 	return UIW.screen(top, body, bar)
 
+## What the lobby's one big action is now, for both looks (MobileLobby on a phone): "download" (the circuit comes as a
+## download, not installed: `pack`), "waiting" (a race is on: you join the next one), "pick" (no car yet), "start" (the
+## host; `can` once everyone else is ready) or "ready" (`on`: you are); `hint` the line beside it.
+static func main_state(app: App, room: Dictionary, mine: Dictionary, car: Dictionary, is_host: bool) -> Dictionary:
+	var connected: Array = room.players.filter(func(p: Dictionary) -> bool: return p.connected)
+	var others_ready := connected.all(func(p: Dictionary) -> bool: return p.id == app.me or (p.carId != null and p.ready))
+	var is_ready: bool = mine.get("ready", false)
+	var track_id: String = str(room.conditions.trackId)
+	var st := {"what": "", "on": is_ready, "can": others_ready, "hint": "", "pack": Packs.pack_of(track_id)}
+	if not Packs.ready_for(track_id):
+		st.what = "download"
+		return st
+	if room.phase != "lobby" or mine.get("waiting", false):
+		st.what = "waiting"
+		st.hint = I18n.t("A race is in progress. You will join the next one.")
+	elif car.is_empty():
+		st.what = "pick"
+	elif is_host:
+		st.what = "start"
+		st.hint = "" if others_ready else I18n.t("Waiting for everyone to be ready")
+	else:
+		st.what = "ready"
+		st.hint = I18n.t("Waiting for the host to start") if is_ready else ""
+	# a newer version of the circuit's pack: said, not forced (the race runs on the installed one)
+	if st.hint == "" and st.pack != "" and Packs.update_available(st.pack):
+		st.hint = I18n.t("An update of this circuit is ready: Settings › Gameplay › Interface.")
+	return st
+
+## The big action pressed (main_state "start" or "ready"): the host is ready and starts; a driver is ready or not.
+static func press_main(app: App, st: Dictionary) -> void:
+	if st.what == "start":
+		if not st.on:
+			app.send({"t": "ready", "ready": true})
+		app.send({"t": "start"})
+	elif st.what == "ready":
+		app.send({"t": "ready", "ready": not st.on})
+
 ## The big action and the line beside it: Start race (host, when everyone is ready), Ready, Pick a car, or Waiting.
 static func _main_action(app: App, room: Dictionary, mine: Dictionary, car: Dictionary, is_host: bool) -> Dictionary:
 	var hint := UIKit.label("", 16, UIKit.SOFT)
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	var connected: Array = room.players.filter(func(p: Dictionary) -> bool: return p.connected)
-	var others_ready := connected.all(func(p: Dictionary) -> bool: return p.id == app.me or (p.carId != null and p.ready))
-	var is_ready: bool = mine.get("ready", false)
 	var act := UIW.action("", Callable(), true)
 	act.custom_minimum_size = Vector2(250, 0)
-	var track_id: String = str(room.conditions.trackId)
-	if not Packs.ready_for(track_id):
-		# the circuit comes as a download (Packs): the main action fetches it, its text the progress
-		return _download_action(app, act, hint, Packs.pack_of(track_id))
-	if room.phase != "lobby" or mine.get("waiting", false):
-		act.text = I18n.t("Waiting…").to_upper()
-		act.disabled = true
-		hint.text = I18n.t("A race is in progress. You will join the next one.")
-	elif car.is_empty():
-		act.text = I18n.t("Pick a car").to_upper()
-		act.pressed.connect(func() -> void: _go(app, "car"))
-	elif is_host:
-		act.text = I18n.t("Start race").to_upper()
-		act.disabled = not others_ready
-		hint.text = "" if others_ready else I18n.t("Waiting for everyone to be ready")
-		act.pressed.connect(func() -> void:
-			if not is_ready:
-				app.send({"t": "ready", "ready": true})
-			app.send({"t": "start"}))
-	else:
-		act.text = (I18n.t("Ready") + " ✓" if is_ready else I18n.t("Ready")).to_upper()
-		hint.text = I18n.t("Waiting for the host to start") if is_ready else ""
-		act.pressed.connect(func() -> void: app.send({"t": "ready", "ready": not is_ready}))
-	# a newer version of the circuit's pack: said, not forced (the race runs on the installed one)
-	if hint.text == "" and Packs.pack_of(track_id) != "" and Packs.update_available(Packs.pack_of(track_id)):
-		hint.text = I18n.t("An update of this circuit is ready: Settings › Gameplay › Interface.")
+	var st := main_state(app, room, mine, car, is_host)
+	hint.text = st.hint
+	match st.what:
+		"download":
+			# the circuit comes as a download (Packs): the main action fetches it, its text the progress
+			return _download_action(app, act, hint, st.pack)
+		"waiting":
+			act.text = I18n.t("Waiting…").to_upper()
+			act.disabled = true
+		"pick":
+			act.text = I18n.t("Pick a car").to_upper()
+			act.pressed.connect(func() -> void: _go(app, "car"))
+		"start":
+			act.text = I18n.t("Start race").to_upper()
+			act.disabled = not st.can
+			act.pressed.connect(press_main.bind(app, st))
+		_:
+			act.text = (I18n.t("Ready") + " ✓" if st.on else I18n.t("Ready")).to_upper()
+			act.pressed.connect(press_main.bind(app, st))
 	return {"button": act, "hint": hint}
+
+## A circuit's download as the lobby's main action, for both looks: its words (`text`, not in capitals), the line
+## beside it and whether it can be pressed (Download (N MB), the progress, the check, an error to retry).
+static func download_state(id: String) -> Dictionary:
+	var j: Dictionary = Packs.jobs.get(id, {})
+	var total := maxf(1.0, float(j.get("total", 1)))
+	match str(j.get("phase", "")):
+		"connecting":
+			return {"text": I18n.t("Connecting…"), "hint": null, "off": true}
+		"downloading":
+			return {"text": I18n.t("Downloading {p} %", {"p": int(100.0 * float(j.done) / total)}), "off": true,
+				"hint": I18n.t("{a} of {b} MB. You can keep using the menus; it resumes if the connection drops.", {"a": "%.0f" % (float(j.done) / 1e6), "b": "%.0f" % (total / 1e6)})}
+		"checking":
+			return {"text": I18n.t("Checking {p} %", {"p": int(100.0 * float(j.done) / total)}), "hint": null, "off": true}
+		"failed":
+			return {"text": I18n.t("Retry download"), "hint": ErrorText.plain(I18n.t(str(j.error))), "off": false}
+	var mb := Packs.size_mb(id)
+	if Packs.base_url() == "" or mb <= 0.0:
+		return {"text": I18n.t("Circuit not installed"), "off": true,
+			"hint": I18n.t("This circuit is a separate download, not available right now. Connect to the internet and try again.")}
+	return {"text": I18n.t("Download circuit ({n} MB)", {"n": "%.0f" % mb}), "off": false, "hint": I18n.t("This circuit is a separate download. Once installed it works offline.")}
 
 ## The download of a circuit's pack as the lobby's main action: Download (N MB), then the progress, the check and an
 ## error to retry; the lobby is drawn again (render_lobby) once the circuit is in.
 static func _download_action(app: App, act: Button, hint: Label, id: String) -> Dictionary:
 	var show := func() -> void:
-		var j: Dictionary = Packs.jobs.get(id, {})
-		var total := maxf(1.0, float(j.get("total", 1)))
-		match str(j.get("phase", "")):
-			"connecting":
-				act.text = I18n.t("Connecting…").to_upper()
-				act.disabled = true
-			"downloading":
-				act.text = I18n.t("Downloading {p} %", {"p": int(100.0 * float(j.done) / total)}).to_upper()
-				act.disabled = true
-				hint.text = I18n.t("{a} of {b} MB. You can keep using the menus; it resumes if the connection drops.", {"a": "%.0f" % (float(j.done) / 1e6), "b": "%.0f" % (total / 1e6)})
-			"checking":
-				act.text = I18n.t("Checking {p} %", {"p": int(100.0 * float(j.done) / total)}).to_upper()
-				act.disabled = true
-			"failed":
-				act.text = I18n.t("Retry download").to_upper()
-				act.disabled = false
-				hint.text = ErrorText.plain(I18n.t(str(j.error)))
-			_:
-				var mb := Packs.size_mb(id)
-				if Packs.base_url() == "" or mb <= 0.0:
-					act.text = I18n.t("Circuit not installed").to_upper()
-					act.disabled = true
-					hint.text = I18n.t("This circuit is a separate download, not available right now. Connect to the internet and try again.")
-				else:
-					act.text = I18n.t("Download circuit ({n} MB)", {"n": "%.0f" % mb}).to_upper()
-					act.disabled = false
-					hint.text = I18n.t("This circuit is a separate download. Once installed it works offline.")
+		var d := download_state(id)
+		act.text = str(d.text).to_upper()
+		act.disabled = d.off
+		# (connecting and checking keep the line they found)
+		if d.hint != null:
+			hint.text = d.hint
 	show.call()
 	act.pressed.connect(func() -> void: Packs.download(id))
 	var on_change := func(changed_id: String) -> void:
@@ -306,15 +333,6 @@ static func _car_stats(car: Dictionary) -> Control:
 static func _car_image(car: Dictionary, size: Vector2) -> TextureRect:
 	return CarStudio.picture_rect(car, CarStudio.my_livery(), size)
 
-static func _race_label(k: String) -> String:
-	var n := int(k.substr(1))
-	if k[0] == "T":
-		return I18n.t("Race: {m} min + 1 lap", {"m": n})
-	return I18n.t("Qualifying only") if n == 0 else I18n.t("Race: {n} laps", {"n": n})
-
-static func _race_key(room: Dictionary) -> String:
-	return ("T%d" % room.raceMinutes) if int(room.get("raceMinutes", 0)) > 0 else ("L%d" % room.raceLaps)
-
 ## The circuit's headline: the flag and the name, the place in hollow capitals, the facts.
 static func _track_head(track: Dictionary, big: bool) -> Control:
 	var touch := UIKit.touch()
@@ -352,7 +370,7 @@ static func _hub(app: App, room: Dictionary, cars: Array, mine: Dictionary) -> C
 	var plan := Weather.plan_weather(int(c.seed), c)
 	var rules: Dictionary = room.get("rules", {})
 	var rules_on := ["contact", "pitWindow", "fuel", "raceControl"].filter(func(k: String) -> bool: return rules.get(k, false)).size()
-	var car := _car_by_id(cars, mine.get("carId"))
+	var car := car_by_id(cars, mine.get("carId"))
 
 	var left := UIW.vbox(14 if touch else 18)
 	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -506,7 +524,7 @@ static func _circuit_page(app: App, room: Dictionary, edit: bool) -> Control:
 	var track: Dictionary = app.track_entry(room.conditions.trackId)
 	if track.is_empty():
 		track = tracks[0]
-	var send := func(patch: Dictionary) -> void: var m := {"t": "setConditions"}; m.merge(patch); app.send(m)
+	var send := func(patch: Dictionary) -> void: RoomSettings.send_conditions(app, patch)
 	var col := UIW.vbox(12)
 	var top := UIW.hbox(20)
 	var left := UIW.vbox(10)
@@ -600,8 +618,8 @@ static func _circuit_page(app: App, room: Dictionary, edit: bool) -> Control:
 static func _car_page(app: App, room: Dictionary, cars: Array, mine: Dictionary, extra: Array) -> Control:
 	var touch := UIKit.touch()
 	var editable: bool = room.phase == "lobby"
-	var mine_car := _car_by_id(cars, mine.get("carId"))
-	var shown := _car_by_id(cars, _preview)
+	var mine_car := car_by_id(cars, mine.get("carId"))
+	var shown := car_by_id(cars, _preview)
 	if shown.is_empty():
 		shown = mine_car if not mine_car.is_empty() else (cars[0] if not cars.is_empty() else {})
 	var col := UIW.vbox(10)
@@ -742,7 +760,7 @@ const PAINT_SETTLE_S := 0.5
 ## the car; once it settles it is kept in the settings and goes to the room (the others see your colours).
 static func _paint_page(app: App, cars: Array, mine: Dictionary, extra: Array) -> Control:
 	var touch := UIKit.touch()
-	var car := _car_by_id(cars, mine.get("carId"))
+	var car := car_by_id(cars, mine.get("carId"))
 	if car.is_empty() and not cars.is_empty():
 		car = cars[0]
 	var lv: Dictionary = Settings.data.livery
@@ -852,7 +870,7 @@ static func _event_page(app: App, room: Dictionary, page: String, edit: bool) ->
 	var plan := Weather.plan_weather(int(c.seed), c)
 	var w0 := Weather.weather_at(plan, 0.0)
 	var temp0 := Weather.temperatures(plan, w0, track.get("map", "nurburgring"))
-	var send := func(patch: Dictionary) -> void: var m := {"t": "setConditions"}; m.merge(patch); app.send(m)
+	var send := func(patch: Dictionary) -> void: RoomSettings.send_conditions(app, patch)
 	var col := UIW.vbox(0)
 	if not edit:
 		col.add_child(UIW.margins(UIKit.label(I18n.t("Only the host can change this"), 15, UIKit.ACCENT_2), 0, 0, 0, 10))
@@ -864,14 +882,9 @@ static func _event_page(app: App, room: Dictionary, page: String, edit: bool) ->
 		"rules":
 			col.add_child(UIW.section(I18n.t("Rules")))
 			var rules: Dictionary = room.get("rules", {})
-			for r: Array in [
-				["contact", I18n.t("Car contact"), I18n.t("Cars collide and take damage (off: ghost cars that pass through each other)")],
-				["pitWindow", I18n.t("Mandatory pit stop"), I18n.t("Race: one stop with a driver change inside the pit window, as in GT World Challenge Sprint")],
-				["fuel", I18n.t("Fuel and refuelling"), I18n.t("Engines burn fuel, you choose your fuel load, stops can refuel (endurance)")],
-				["raceControl", I18n.t("Race control"), I18n.t("Yellow flags, full-course yellow, the safety car, blue flags and drive-through penalties")],
-			]:
+			for r: Array in RoomSettings.rules():
 				var k: String = r[0]
-				col.add_child(UIW.row(r[1], UIW.switch(rules.get(k, false), (func(v: bool) -> void: app.send({"t": "setRules", "rules": {k: v}})) if edit else null), r[2]))
+				col.add_child(UIW.row(r[1], UIW.switch(rules.get(k, false), (func(v: bool) -> void: RoomSettings.send_rule(app, k, v)) if edit else null), r[2]))
 		_:
 			_session_pane(col, app, room, edit)
 	var body := UIW.hbox(36)
@@ -890,15 +903,9 @@ static func _event_page(app: App, room: Dictionary, page: String, edit: bool) ->
 
 static func _conditions_pane(col: Control, c: Dictionary, edit: bool, send: Callable) -> void:
 	col.add_child(UIW.section(I18n.t("Conditions")))
-	var weather_opts: Array = [["random", I18n.t("Random")]]
-	for k: String in Weather.KINDS:
-		weather_opts.append([k, I18n.t(Weather.LABEL[k])])
-	col.add_child(UIW.row(I18n.t("Weather"), UIW.stepper(c.weather, weather_opts, func(v: Variant) -> void: send.call({"weather": v}), edit)))
-	var time_opts: Array = []
-	for k: String in Weather.TIME_LABEL:
-		time_opts.append([k, I18n.t(Weather.TIME_LABEL[k])])
-	col.add_child(UIW.row(I18n.t("Time of day"), UIW.stepper(c.time, time_opts, func(v: Variant) -> void: send.call({"time": v}), edit)))
-	col.add_child(UIW.row(I18n.t("Weather changes"), UIW.stepper(c.changes, [["random", I18n.t("Possible")], ["off", I18n.t("Stable")], ["on", I18n.t("Changing")]], func(v: Variant) -> void: send.call({"changes": v}), edit)))
+	col.add_child(UIW.row(I18n.t("Weather"), UIW.stepper(c.weather, RoomSettings.weather_options(), func(v: Variant) -> void: send.call({"weather": v}), edit)))
+	col.add_child(UIW.row(I18n.t("Time of day"), UIW.stepper(c.time, RoomSettings.time_options(), func(v: Variant) -> void: send.call({"time": v}), edit)))
+	col.add_child(UIW.row(I18n.t("Weather changes"), UIW.stepper(c.changes, RoomSettings.change_options(), func(v: Variant) -> void: send.call({"changes": v}), edit)))
 
 ## The forecast beside the conditions: the symbol, the weather and hour, the track, the temperatures, a new roll.
 static func _forecast_panel(plan: Dictionary, w0: Dictionary, temp0: Dictionary, edit: bool, send: Callable) -> Control:
@@ -929,38 +936,10 @@ static func _forecast_panel(plan: Dictionary, w0: Dictionary, temp0: Dictionary,
 	return p
 
 static func _session_pane(col: Control, app: App, room: Dictionary, edit: bool) -> void:
-	# formats as the sims offer them (ACC: quick race, sprint and endurance weekends, hotlap)
-	var formats := [
-		["quick", I18n.t("Quick race"), 0, 10, 5, 0],
-		["sprint", I18n.t("Sprint weekend"), 20, 15, 0, 30],
-		["endurance", I18n.t("Endurance"), 30, 20, 0, 60],
-		["hotlap", I18n.t("Hotlap"), 0, 30, 0, 0, false],
-	]
-	# Time trial (solo): 30 minutes alone, and the best lap is the fastest of consecutive clean laps
+	# the formats as the sims offer them, the time trial in a room this game runs (RoomSettings)
 	var local: bool = LocalRoom.is_local_code(room.code)
-	if local:
-		formats.append(["trial", I18n.t("Time trial"), 0, 30, 0, 0, true])
-	var fmt_now := ""
-	for f: Array in formats:
-		var rm: int = int(room.get("raceMinutes", 0))
-		var streak_now: bool = room.get("rules", {}).get("cleanStreak", false)
-		if int(room.get("practiceMinutes", 0)) == f[2] and room.sessionMinutes == f[3] and ((rm == f[5]) if f[5] > 0 else (rm == 0 and room.raceLaps == f[4])) \
-				and (f.size() < 7 or streak_now == f[6]):
-			fmt_now = f[0]
-	var fmt_opts: Array = formats.map(func(f: Array) -> Array: return [f[0], f[1]])
-	if fmt_now == "":
-		fmt_opts.push_front(["", I18n.t("Custom")])
 	col.add_child(UIW.section(I18n.t("Format")))
-	col.add_child(UIW.row(I18n.t("Format"), UIW.stepper(fmt_now, fmt_opts, func(v: Variant) -> void:
-		for f: Array in formats:
-			if f[0] == v:
-				app.send({"t": "setPractice", "minutes": f[2]})
-				app.send({"t": "setSession", "minutes": f[3]})
-				app.send({"t": "setRaceMinutes", "minutes": f[5]})
-				if f[5] == 0:
-					app.send({"t": "setRaceLaps", "laps": f[4]})
-				if local:
-					app.send({"t": "setRules", "rules": {"cleanStreak": f.size() > 6 and f[6]}}), edit)))
+	col.add_child(UIW.row(I18n.t("Format"), UIW.stepper(RoomSettings.format_now(room, local), RoomSettings.format_options(room, local), func(v: Variant) -> void: RoomSettings.send_format(app, v, local), edit)))
 	var gap := func() -> void:
 		var g := Control.new()
 		g.custom_minimum_size = Vector2(0, 18)
@@ -968,29 +947,17 @@ static func _session_pane(col: Control, app: App, room: Dictionary, edit: bool) 
 	var pm := int(room.get("practiceMinutes", 0))
 	gap.call()
 	col.add_child(UIW.section(I18n.t("Free practice"), I18n.t("{m} min", {"m": pm}) if pm > 0 else ""))
-	col.add_child(UIW.row(I18n.t("Practice length"), UIW.stepper(pm, Const.PRACTICE_MINUTE_CHOICES.map(func(m: int) -> Array: return [m, I18n.t("No practice") if m == 0 else I18n.t("{m} min", {"m": m})]), func(v: Variant) -> void: app.send({"t": "setPractice", "minutes": int(v)}), edit)))
+	col.add_child(UIW.row(I18n.t("Practice length"), UIW.stepper(pm, RoomSettings.practice_options(), func(v: Variant) -> void: RoomSettings.send_practice(app, v), edit)))
 	gap.call()
 	col.add_child(UIW.section(I18n.t("Qualifying"), I18n.t("{m} min", {"m": int(room.sessionMinutes)})))
-	col.add_child(UIW.row(I18n.t("Qualifying length"), UIW.stepper(int(room.sessionMinutes), Const.SESSION_MINUTES.map(func(m: int) -> Array: return [m, I18n.t("{m} min", {"m": m})]), func(v: Variant) -> void: app.send({"t": "setSession", "minutes": int(v)}), edit)))
-	var race_opts: Array = []
-	for n: int in Const.RACE_LAP_CHOICES:
-		race_opts.append(["L%d" % n, _race_label("L%d" % n)])
-	for m: int in Const.RACE_MINUTE_CHOICES:
-		if m > 0:
-			race_opts.append(["T%d" % m, _race_label("T%d" % m)])
+	col.add_child(UIW.row(I18n.t("Qualifying length"), UIW.stepper(int(room.sessionMinutes), RoomSettings.session_options(), func(v: Variant) -> void: RoomSettings.send_session(app, v), edit)))
 	gap.call()
 	col.add_child(UIW.section(I18n.t("Race")))
-	col.add_child(UIW.row(I18n.t("Race length"), UIW.stepper(_race_key(room), race_opts, func(v: Variant) -> void:
-		var n := int(String(v).substr(1))
-		if String(v)[0] == "T":
-			app.send({"t": "setRaceMinutes", "minutes": n})
-		else:
-			app.send({"t": "setRaceMinutes", "minutes": 0})
-			app.send({"t": "setRaceLaps", "laps": n}), edit)))
+	col.add_child(UIW.row(I18n.t("Race length"), UIW.stepper(RoomSettings.race_key(room), RoomSettings.race_options(), func(v: Variant) -> void: RoomSettings.send_race(app, v), edit)))
 	if not LocalRoom.is_local_code(room.code):
 		gap.call()
 		col.add_child(UIW.section(I18n.t("Room")))
-		col.add_child(UIW.row(I18n.t("Public room"), UIW.switch(room.isPublic, (func(v: bool) -> void: app.send({"t": "setPublic", "isPublic": v})) if edit else null), I18n.t("Public: listed, anyone can join or watch")))
+		col.add_child(UIW.row(I18n.t("Public room"), UIW.switch(room.isPublic, (func(v: bool) -> void: RoomSettings.send_public(app, v)) if edit else null), I18n.t("Public: listed, anyone can join or watch")))
 
 # --------------------------------------------------------------- drivers ---
 
