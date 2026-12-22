@@ -5,7 +5,7 @@ extends Control
 ## node, kept from screen to screen in the app's background layer (App.bg): the camera glides from one view to the next
 ## and the car is loaded once. A page without the car keeps the wall and its word (flat()), or shows a photo (photo()).
 ##
-## The car is CarStudio's near model in a viewport with a clear background, drawn over the wall. Gone while a race is
+## The car is its full model (CarStudio.FULL) in a viewport with a clear background, drawn over the wall. Gone while a race is
 ## loaded or driven (App.start_loading calls close()): nothing of it stays in memory then.
 
 ## Where the camera stands for each screen: azimuth, elevation (rad), distance (m), what it looks at, and where that is
@@ -32,7 +32,7 @@ const VIEWS := {
 const FOV := 28.0
 ## The phones' 3D resolution (of the screen's real pixels, not of the menus' canvas: on a Pixel 10a that is 1075x478,
 ## and the car drawn at it was a blur of 860x383 on a 2424x1080 screen).
-const RENDER_SCALE_PHONE := 0.8
+const RENDER_SCALE_PHONE := 1.0
 ## A backdrop's file is kept under this mark (show_photo's photo of the same file is another thing: it has no car).
 const BACKDROP := "back:"
 ## The share of the backdrop's photo, from its middle and its foot, whose colour the floor takes (where the car stands).
@@ -221,7 +221,9 @@ func _init(app: App) -> void:
 	_vp.name = "studio"
 	_vp.own_world_3d = true
 	_vp.transparent_bg = true
-	_vp.msaa_3d = Viewport.MSAA_2X if _phone else Viewport.MSAA_4X
+	_vp.msaa_3d = Viewport.MSAA_4X
+	# (and the shading's own sparkle on the glossy paint, which MSAA does not reach)
+	_vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
 	_vp.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
 	_box.add_child(_vp)
 	_box.texture = _vp.get_texture()
@@ -249,6 +251,8 @@ func _build_studio() -> void:
 	pano.panorama = _softboxes()
 	var sky := Sky.new()
 	sky.sky_material = pano
+	# (the paint mirrors it: at 256 a face its boxes' edges showed as steps on a phone's screen)
+	sky.radiance_size = Sky.RADIANCE_SIZE_512
 	_env.sky = sky
 	_env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	_env.tonemap_exposure = 1.0
@@ -294,11 +298,13 @@ static func _softboxes() -> ImageTexture:
 			if d.y > 0.05:
 				# the ceiling 5 m up: the boxes run along the car
 				var c := d * (5.0 / d.y)
-				var e := clampf((0.85 - absf(absf(c.x) - 2.1)) * 4.0, 0.0, 1.0) * clampf((7.0 - absf(c.z)) * 1.0, 0.0, 1.0)
+				var e := clampf((0.85 - absf(absf(c.x) - 2.1)) * 1.6, 0.0, 1.0) * clampf((7.0 - absf(c.z)) * 0.6, 0.0, 1.0)
 				l += 7.5 * e
-			var band := clampf((0.1 - absf(el - 0.27)) * 14.0, 0.0, 1.0)
+			var band := clampf((0.12 - absf(el - 0.27)) * 6.0, 0.0, 1.0)
 			l += 3.4 * band
 			img.set_pixel(x, y, Color(l, l, l * 1.02))
+	# drawn small (a loop in GDScript), then enlarged smoothly: mirrored by the paint, its pixels showed as blocks
+	img.resize(w * 4, h * 4, Image.INTERPOLATE_CUBIC)
 	return ImageTexture.create_from_image(img)
 
 # ------------------------------------------------------------------- car ---
@@ -319,14 +325,14 @@ func set_car(car: Dictionary, paint: Dictionary) -> void:
 	_loading = true
 	MobileKit.wake(2500)
 	_fade_car(0.0, 0.14)
-	await CarStudio.load_model_async(car, true)
+	await CarStudio.load_model_async(car, CarStudio.FULL)
 	if mine != _load or not is_inside_tree():
 		return
 	for old: CarVisual in [_car, _copy]:
 		if old != null:
 			old.queue_free()
-	_car = CarStudio._car(car, livery)
-	_copy = CarStudio._car(car, livery)
+	_car = CarStudio._car(car, livery, CarStudio.FULL)
+	_copy = CarStudio._car(car, livery, CarStudio.FULL)
 	_loading = false
 	if _car == null or _copy == null:
 		shown.emit()

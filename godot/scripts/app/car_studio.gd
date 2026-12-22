@@ -30,7 +30,7 @@ static func picture(entry: Dictionary, livery: Dictionary, near: bool = false) -
 	img.fill(Color(0, 0, 0, 0))
 	var tex := ImageTexture.create_from_image(img)
 	_cache[key] = tex
-	_queue.append([entry, livery, tex, near])
+	_queue.append([entry, livery, tex, NEAR if near else FAR])
 	if not _busy:
 		_render_queue()
 	return tex
@@ -65,16 +65,31 @@ static func my_car() -> Dictionary:
 			return c
 	return cars[0]
 
-## The file of the car's model level that _car(near) uses.
-static func model_file(entry: Dictionary, near: bool) -> String:
+## A car's model levels, as the pictures and the studios ask for them (cars.json's lods: lod0 the model itself, lod1
+## near, the last far; a car without a lod1 of its own lists lod0 there).
+## FULL: lod0, the one car shown big (the phone menus' studio, the lobby's car): lod1's simplified panels wrinkled the
+## paint's reflections (the user, 2026-12-22: "the car models on the main menu look weird ... not smooth").
+const FULL := 0
+## NEAR: lod1, the big pictures (as other cars are drawn near in a race).
+const NEAR := 1
+## FAR: the last, the small pictures (light to load).
+const FAR := 2
+
+## The index in the car's lods of a level.
+static func lod_index(entry: Dictionary, level: int) -> int:
+	var n: int = (entry.get("lods", []) as Array).size()
+	return mini(level, n - 1) if level != FAR else n - 1
+
+## The file of a level of the car's model.
+static func model_file(entry: Dictionary, level: int) -> String:
 	var lods: Array = entry.get("lods", [])
 	if lods.is_empty():
 		return ""
-	return str(lods[mini(1, lods.size() - 1) if near else lods.size() - 1])
+	return str(lods[lod_index(entry, level)])
 
 ## Loads that file in a thread and waits for it (frames go on meanwhile); afterwards _car finds it loaded.
-static func load_model_async(entry: Dictionary, near: bool) -> void:
-	var f := model_file(entry, near)
+static func load_model_async(entry: Dictionary, level: int) -> void:
+	var f := model_file(entry, level)
 	if f == "" or ResourceLoader.has_cached(Assets.path(f)):
 		return
 	var tree := Engine.get_main_loop() as SceneTree
@@ -112,8 +127,8 @@ static func _render_queue() -> void:
 		(job[2] as ImageTexture).set_image(img)
 		visual.queue_free()
 		# a phone keeps one near model loaded (your car's, the home's preview): the others are let go after their picture
-		if OS.has_feature("mobile") and job[3] and entry.get("id", "") != my_car().get("id", ""):
-			_held.erase(model_file(entry, true))
+		if OS.has_feature("mobile") and job[3] == NEAR and entry.get("id", "") != my_car().get("id", ""):
+			_held.erase(model_file(entry, NEAR))
 		await tree.process_frame
 	_busy = false
 
@@ -186,12 +201,12 @@ static func _frame_camera(cam: Camera3D, entry: Dictionary, turn: float = 0.0) -
 ## The car, painted: its near model (the one other cars are drawn with in a race, the full model or up to 400k
 ## triangles), or its far model (light to load, a phone's small pictures). The menus used the far model everywhere,
 ## and the cars there looked rough and wrongly shaped, panels collapsed by the simplification.
-static func _car(entry: Dictionary, _livery: Dictionary, near: bool = true) -> CarVisual:
+static func _car(entry: Dictionary, _livery: Dictionary, level: int = NEAR) -> CarVisual:
 	var lods: Array = entry.get("lods", [])
 	if lods.is_empty():
 		return null
-	var level := mini(1, lods.size() - 1) if near else lods.size() - 1
-	var model := Assets.load_car_model(entry, level + 1, false, level)
+	var at := lod_index(entry, level)
+	var model := Assets.load_car_model(entry, at + 1, false, at)
 	if model.lods.is_empty() or model.lods[0] == null:
 		return null
 	return CarVisual.new(entry, model, false)
@@ -217,10 +232,10 @@ class Preview:
 	var _livery: Dictionary
 	func _show(livery: Dictionary) -> void:
 		_livery = livery
-		await CarStudio.load_model_async(entry, true)
+		await CarStudio.load_model_async(entry, CarStudio.FULL)
 		if not is_instance_valid(vp):
 			return
-		visual = CarStudio._car(entry, _livery)
+		visual = CarStudio._car(entry, _livery, CarStudio.FULL)
 		if visual != null:
 			vp.add_child(visual)
 			CarPaint.apply(visual, _livery)
