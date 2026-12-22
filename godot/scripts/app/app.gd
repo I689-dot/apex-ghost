@@ -857,7 +857,8 @@ func _phone_pause() -> void:
 	pause_ui.remove_meta("close")
 	var b: VBoxContainer = m.body
 	b.add_child(MobileKit.wrap(MobileKit.text(I18n.t("The race keeps running."), 1.4, MobileKit.SOFT, 500)))
-	var big := {"h": 5.0, "size": 1.6}
+	# (five of them in a race with a replay: at 5 rem they ran off a Pixel's screen, 2026-12-22)
+	var big := {"h": 4.2, "size": 1.5}
 	b.add_child(UIW.default_focus(MobileKit.btn(I18n.t("Resume"), "go", func() -> void: if session != null: session.toggle_pause(false), big.merged({"icon": "play"}))))
 	if session != null and session.replay.size() >= 40:
 		b.add_child(MobileKit.btn(I18n.t("Replay"), "dark", func() -> void:
