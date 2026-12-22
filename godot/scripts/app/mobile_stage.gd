@@ -384,7 +384,9 @@ func scan(s: float = 1.2) -> void:
 	_run_wash(1.0, MobileKit.GO, s)
 
 func _run_wash(grid: float, c: Color, s: float) -> void:
-	if _car == null:
+	# (nothing is drawn without a renderer, and the headless one cannot give an overlay its parameters: an engine error
+	# for each of the car's meshes in every headless test that buys an upgrade)
+	if _car == null or DisplayServer.get_name() == "headless":
 		return
 	MobileKit.wake(int(s * 1000.0) + 400)
 	if _wash == null:
