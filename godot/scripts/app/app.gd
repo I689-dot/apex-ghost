@@ -851,10 +851,8 @@ func set_pause(open: bool) -> void:
 	pause_ui.remove_meta("close")
 	b.add_child(UIW.muted(I18n.t("The race keeps running.")))
 	b.add_child(UIW.default_focus(UIKit.button(I18n.t("Resume"), func() -> void: if session != null: session.toggle_pause(false), true)))
-	if session != null and session.replay.size() >= 40:
-		b.add_child(UIKit.button(I18n.t("Replay"), func() -> void:
-			session.toggle_pause(false)
-			session.open_replay()))
+	if session != null and session.can_go_to_pits():
+		b.add_child(UIKit.button(_pits_words(), _return_to_pits))
 	b.add_child(UIKit.button(I18n.t("Reset to track (+5 s penalty)"), func() -> void:
 		if session != null:
 			session.toggle_pause(false)
@@ -875,10 +873,8 @@ func _phone_pause() -> void:
 	# (five of them in a race with a replay: at 5 rem they ran off a Pixel's screen, 2026-12-22)
 	var big := {"h": 4.2, "size": 1.5}
 	b.add_child(UIW.default_focus(MobileKit.btn(I18n.t("Resume"), "go", func() -> void: if session != null: session.toggle_pause(false), big.merged({"icon": "play"}))))
-	if session != null and session.replay.size() >= 40:
-		b.add_child(MobileKit.btn(I18n.t("Replay"), "dark", func() -> void:
-			session.toggle_pause(false)
-			session.open_replay(), big.merged({"icon": "video"})))
+	if session != null and session.can_go_to_pits():
+		b.add_child(MobileKit.btn(_pits_words(), "dark", _return_to_pits, big.merged({"icon": "wrench"})))
 	b.add_child(MobileKit.btn(I18n.t("Reset to track (+5 s penalty)"), "dark", func() -> void:
 		if session != null:
 			session.toggle_pause(false)
@@ -886,6 +882,18 @@ func _phone_pause() -> void:
 	b.add_child(MobileKit.btn(I18n.t("Settings"), "dark", open_settings, big.merged({"icon": "gear-six"})))
 	b.add_child(MobileKit.btn(I18n.t("Leave race"), "dark", leave, big.merged({"icon": "arrow-right"})))
 	UIW.focus_first.call_deferred(pause_ui)
+
+## The pause menu's Return to pits (the user, 2026-12-22, in the place of its Replay: the replays are in the menus now,
+## ReplayLog): the race says how long the tow takes (SessionPits.tow_wait_ms), practice and qualifying put you there
+## at once (the lap is lost, as at any pit in).
+func _pits_words() -> String:
+	var wait := session.tow_wait_ms() if session != null else 0
+	return I18n.t("Return to pits (tow: {s} s)", {"s": roundi(wait / 1000.0)}) if wait > 0 else I18n.t("Return to pits")
+
+func _return_to_pits() -> void:
+	if session != null:
+		session.toggle_pause(false)
+		session.request_pits()
 
 ## The replay's control bar (RaceSession.open_replay / close_replay).
 func set_replay(open: bool) -> void:

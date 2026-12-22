@@ -190,6 +190,13 @@ func update(x: float, z: float, off_main: float, speed: float) -> String:
 		_in_box_stop = false
 	return ""
 
+## The car was put in its box at lane point k (a tow: Return to pits): in the lane, stopped there already (no "box"
+## event: whoever towed it opens the service).
+func towed_to(k: int) -> void:
+	index = k
+	in_lane = true
+	_in_box_stop = true
+
 func limit_ms() -> float:
 	return lane.speedLimitKmh / 3.6
 
