@@ -264,7 +264,108 @@ func _screens() -> Array:
 			for b: Node in app.ui.find_children("*", "Button", true, false):
 				if b is MobileKit.Tap and b.find_children("*", "Label", true, false).any(func(l: Label) -> bool: return l.text == I18n.t("Shop")):
 					(b as Button).button_down.emit(), 0.07],
-	] + _modes_shots() + _shop_screens() + _driver_screens()
+	] + _modes_shots() + _shop_screens() + _driver_screens() + _room_shots()
+
+# ------------------------------------------------------------------ rooms ---
+
+const DRIVERS := ["Maximilian Obers", "Sem van Doorn", "Lucas Moreau", "WWWWWWWWWWWWWWWW", "Harry Ashdown"]
+var _fakes: Array = []
+
+## A room with other people on this phone's own RoomCore (LocalRoom under a code; `online`: shown as a room of the
+## game's server): `people` made-up drivers besides you, `bots` AI drivers; you host it, or the first of them does.
+## Each made-up driver takes a car; `ready` of them are ready, the last `away` have gone.
+func _room(people: int, bots: int, host: bool, ready: int = 0, away: int = 0, online: bool = true, watch: bool = false) -> void:
+	if app.conn != null:
+		app.teardown_connection()
+	_fakes.clear()
+	LocalRoom.create("K7P4Q")
+	var ids: Array = CarsDb.selectable().map(func(c: Dictionary) -> String: return c.id)
+	ids.erase(VANGUARD)
+	if not host and people > 0:
+		_fake(DRIVERS[0])
+	await app.join("K7P4Q", "Alex Moreno", watch)
+	for i in range(0 if host else 1, people):
+		_fake(DRIVERS[i % DRIVERS.size()])
+	for i in _fakes.size():
+		_say(_fakes[i], {"t": "selectCar", "carId": ids[i * 3 % ids.size()]})
+		_say(_fakes[i], {"t": "setTyre", "tyre": ["soft", "medium", "hard", "wet"][i % 4]})
+		if i < ready:
+			_say(_fakes[i], {"t": "ready", "ready": true})
+	var host_conn: Variant = null if host else _fakes[0]
+	for i in bots:
+		if host_conn == null:
+			app.send({"t": "addBot"})
+		else:
+			_say(host_conn, {"t": "addBot"})
+	if host_conn != null:
+		_say(host_conn, {"t": "setConditions", "trackId": "spa"})
+	else:
+		app.send({"t": "setConditions", "trackId": "spa"})
+	for i in away:
+		LocalRoom.room.on_close(_fakes[_fakes.size() - 1 - i])
+	if online:
+		# (the page is drawn again as a room of the server's: its code, the public room's switch)
+		LocalRoom.hosted_code = ""
+		app.set_ui(MobileLobby.build(app))
+	await get_tree().create_timer(0.8).timeout
+
+func _fake(nick: String) -> RoomConn:
+	# (no callables: the room, a static, outlives this script, and lambdas of a freed script in it crashed the exit)
+	var c := RoomConn.new("fake-%d" % _fakes.size())
+	LocalRoom.room.on_message(c, JSON.stringify({"t": "hello", "v": Const.PROTOCOL_VERSION, "nick": nick, "session": null}))
+	_fakes.append(c)
+	return c
+
+func _say(c: RoomConn, m: Dictionary) -> void:
+	LocalRoom.room.on_message(c, JSON.stringify(m))
+
+func _lobby() -> MobileLobby.Page:
+	return app.ui.get_child(-1) as MobileLobby.Page
+
+func _room_shots() -> Array:
+	return [
+		["room_1", func() -> void: await _room(0, 0, true), 1.4],
+		["room_4_host", func() -> void: await _room(3, 0, true, 1, 1), 1.4],
+		["room_4_guest", func() -> void:
+			await _room(3, 0, false, 2)
+			app.send({"t": "ready", "ready": true}), 1.4],
+		["room_12", func() -> void: await _room(4, 7, true, 3), 1.4],
+		["room_hosted", func() -> void: await _room(2, 1, true, 1, 0, false), 1.4],
+		["room_chat", func() -> void:
+			await _room(3, 0, false, 1)
+			_say(_fakes[1], {"t": "chat", "text": "Ready when you are. Spa in the wet would be fun."})
+			await get_tree().create_timer(0.1).timeout
+			_say(_fakes[0], {"t": "chat", "text": "Two minutes, I am changing the conditions"})
+			await get_tree().create_timer(0.8).timeout
+			app.send({"t": "chat", "text": "gg everyone"})
+			await get_tree().create_timer(0.2).timeout
+			_lobby()._open_chat(), 1.0],
+		["room_cars", func() -> void:
+			await _room(3, 0, true)
+			_lobby()._pick_car(), 2.0],
+		["room_session", func() -> void:
+			await _room(2, 0, true)
+			_lobby().show_view("settings"), 1.2],
+		["room_conditions", func() -> void:
+			_lobby()._section = "conditions"
+			_lobby().refresh(), 1.2],
+		["room_circuit", func() -> void:
+			_lobby()._section = "circuit"
+			_lobby().refresh(), 1.6],
+		["room_rules_guest", func() -> void:
+			await _room(2, 0, false)
+			_lobby().show_view("settings")
+			_lobby()._section = "rules"
+			_lobby().refresh(), 1.2],
+		["room_watch", func() -> void: await _room(3, 2, false, 2, 0, true, true), 1.4],
+		["briefing", func() -> void:
+			await _room(3, 2, true, 3)
+			app.send({"t": "setRules", "rules": {"fuel": true, "pitWindow": true}})
+			app.send({"t": "ready", "ready": true})
+			app.send({"t": "start"})
+			await get_tree().create_timer(0.5).timeout
+			_say(_fakes[0], {"t": "briefed"}), 1.4],
+	]
 
 ## The store, the pass, the rewards and their windows.
 func _shop_screens() -> Array:

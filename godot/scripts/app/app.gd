@@ -238,7 +238,7 @@ func set_ui(c: Control) -> void:
 			keep.insert(0, n.get_index())
 			n = n.get_parent()
 	# the phone: the page left fades back under the new one, whose parts come in on their own (MobileKit.enter)
-	var phone := mobile_layout() and (screen == "menu" or screen.begins_with("m_") or screen == "results" or c is MobileRaceSetup.Page or c is MobileLoading)
+	var phone := mobile_layout() and (screen == "menu" or screen.begins_with("m_") or screen == "results" or c is MobileRaceSetup.Page or c is MobileLoading or c is MobileLobby.Page or c is MobileBriefing.Page)
 	for ch in ui.get_children():
 		if phone and key != _ui_key and ch == old:
 			MobileKit.leave(old, leaving)
@@ -551,7 +551,7 @@ func show_lobby() -> void:
 		return
 	screen = "lobby"
 	_drop_session()
-	if not MobileRaceSetup.wanted(self):
+	if not MobileRaceSetup.wanted(self) and not MobileLobby.wanted(self):
 		set_backdrop("straight", room.get("conditions", {}).get("trackId", ""))
 	if room.get("phase", "") == "briefing":
 		render_briefing()
@@ -570,7 +570,7 @@ func _drop_session() -> void:
 func render_lobby() -> void:
 	if room.is_empty() or conn == null:
 		return
-	if screen == "lobby" and not MobileRaceSetup.wanted(self):
+	if screen == "lobby" and not MobileRaceSetup.wanted(self) and not MobileLobby.wanted(self):
 		set_backdrop("straight", room.conditions.trackId)
 	var mine := my_info()
 	# the room shows everyone's starting tyres: tell it ours (saved from last time)
@@ -583,10 +583,19 @@ func render_lobby() -> void:
 		if not MobileRaceSetup.refreshed(self):
 			set_ui(MobileRaceSetup.build(self))
 		return
+	# a phone's room with other people: its own page (MobileLobby), drawn again only where the room changed
+	if MobileLobby.wanted(self):
+		if not MobileLobby.refreshed(self):
+			set_ui(MobileLobby.build(self))
+		return
 	set_ui(LobbyScreen.build(self))
 
 func render_watch() -> void:
 	screen = "watch"
+	if MobileLobby.wanted(self):
+		if not MobileLobby.refreshed(self):
+			set_ui(MobileLobby.build(self))
+		return
 	set_ui(LobbyScreen.build_watch(self))
 
 func render_briefing() -> void:
@@ -608,6 +617,10 @@ func render_briefing() -> void:
 	if MobileRaceSetup.wanted(self):
 		if not mine.get("briefed", false):
 			send({"t": "briefed"})
+		return
+	if MobileBriefing.wanted(self):
+		if not MobileBriefing.refreshed(self):
+			set_ui(MobileBriefing.build(self))
 		return
 	set_backdrop("aerial", room.conditions.trackId)
 	set_ui(BriefingScreen.build_briefing(self))
@@ -1030,8 +1043,11 @@ func go_back() -> bool:
 		"career":
 			show_menu()
 			return true
-		"lobby":
-			if LobbyScreen.back_page():
+		"lobby", "watch":
+			# a phone's room: from its race settings to the room, from the room out (MobileLobby)
+			if MobileLobby.back(self):
+				return true
+			if screen == "lobby" and LobbyScreen.back_page():
 				render_lobby()
 				return true
 		"menu":
