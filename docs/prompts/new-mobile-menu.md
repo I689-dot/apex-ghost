@@ -57,7 +57,11 @@ not (more tabs, rules, states) is kept, in the same look.
 
 ## State (2026-12-22)
 
-Every phone screen is in the new look, with the user's pictures (`fotos_menu2.py`, DECISIONS.md): settings, the pause
-menu, the credits, an online room and its briefing included (2026-12-22). Not in it: the race's HUD and its layout
-editor, the briefing's advanced setup (a computer's only).
+Every phone screen is in the new look, with the user's pictures (`fotos_menu2.py`, DECISIONS.md): settings
+(`MobileSettings`), the pause menu, the credits, an online room and its briefing included. Not in it: the race's HUD and
+its layout editor. The online room on a phone (a room on the server, joined, hosted on the phone, a friend's invitation,
+watching) is `MobileLobby` and its briefing `MobileBriefing`; the race settings are one list for both looks
+(`RoomSettings`), the big action `LobbyScreen.main_state`. Their pictures: `room_*` and `briefing` in
+`tests/mobile_menu_shots.gd` (a room on the device's RoomCore with made-up drivers); their test:
+`tests/mobile_lobby_test.gd`. The deeper setup and the saved setups stay the computer's briefing pages.
 Phone tools (build from a clean copy, install keeping the saves, frame rate, pictures): `~/gridcorsa-wt/tools`.
