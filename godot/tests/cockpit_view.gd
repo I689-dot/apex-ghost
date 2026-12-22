@@ -3,6 +3,7 @@ extends Node
 ## material fixes, dash screens), a daylight sky, one PNG per view.
 ##   CAR_ID=<id> VIEWS="yaw,pitch;yaw,pitch" FOV=70 OUT=<dir> godot --path godot --resolution 1280x720 res://tests/runner.tscn -- res://tests/cockpit_view.gd
 ## yaw / pitch in degrees from straight ahead (yaw + = left, pitch - = down); a view "x,y,z,yaw,pitch" also moves the eye.
+## PAINT=1: the car in a driver's paint (CarPaint), as in a race.
 
 func _ready() -> void:
 	_run.call_deferred()
@@ -49,6 +50,9 @@ func _run() -> void:
 	world.add_child(car)
 	car.set_inside(true)
 	car.update_cockpit_glass(1.0)
+	# PAINT=1: in a driver's paint, as a race shows the car (CarPaint hides the decals, banners and makers' marks)
+	if OS.get_environment("PAINT") != "":
+		CarPaint.apply(car, CarPaint.livery_for(id))
 	var dash := DashDisplays.new(car)
 	add_child(dash)
 	print("dash screens: ", dash.count())

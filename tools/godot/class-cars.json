@@ -1,0 +1,1751 @@
+{
+ "_doc": [
+  "The cars of the classes beyond GT3 (docs/prompts/car-classes.md; the user, 2026-12-22: 30 cars in real classes, never two classes in one race, road-car races, every car with a real cockpit).",
+  "Built by tools/godot/build-class-cars.py from the Sketchfab downloads in ~/apex-ghost-sources/downloads/cars2/<src>/model.glb (credits.json there; CC Attribution, credited in godot/assets_credits.md).",
+  "Each car: src (the Sketchfab uid), class (CarsDb.CLASSES), realLengthM (the converter otherwise sizes a car from a GT3's 0.69 m tyre: 3-9 % off on these), prep (tools/godot/car_prep.py), eye / steering (hand-set when the converter's search fails), profile + specs (the physics, profile first, then the car's own values).",
+  "Physics from the class rules and lap-time ratios in reports/Mobile racing career and car classes.md (Monza: Hypercar 90.5 % of a GT3's lap, Trofeo 101.1 %, GT4 109.9 %; road sports coupe ~7:10-7:25 on the Nordschleife). Masses include driver and fuel, as the GT3s' do (a 1300 kg GT3 is 1415 kg here).",
+  "sound: the engine's voice (EngineProfiles: a profile key and any of its fields to change).",
+  "materials: what CarPaint cannot tell by name: {paint, hide, rim, plain, tyre: [material names]} (makers' marks and sponsors' logos hidden).",
+  "eye: the driver's eye set by hand (checked with tests/cockpit_view.gd), where the seat-reach rule from the steering wheel lands in the seat or the bodywork.",
+  "tyreRadiusM: the car's real tyre radius, where the converter measured a rim (the Cayman's rears came out 0.283 m: 233 km/h at the limiter).",
+  "Formula C / B / A: the Formula Regional, F2 and F1 rules' figures; the eye on the car's centre line under the halo.",
+  "flipFront: the converter took the car's back for its front (the A45-type: the cockpit looked backwards)."
+ ],
+ "profiles": {
+  "hypercar_lmdh": {
+   "_why": "LMDh / Hypercar: 1030 kg minimum (+ driver, fuel), 500 kW at most (BoP); rear-driven LMDh hybrid; drag from 500 kW at ~330 km/h (CdA = 2P / rho v^3 ~ 1.0); L/D ~4 against a GT3's 3.1",
+   "massKg": 1140,
+   "powerKw": 500,
+   "idleRpm": 1400,
+   "redlineRpm": 8000,
+   "limiterRpm": 8300,
+   "torqueCurve": [
+    [
+     1000,
+     380
+    ],
+    [
+     2500,
+     560
+    ],
+    [
+     4000,
+     660
+    ],
+    [
+     5500,
+     690
+    ],
+    [
+     6500,
+     660
+    ],
+    [
+     7500,
+     590
+    ],
+    [
+     8000,
+     540
+    ],
+    [
+     8400,
+     280
+    ]
+   ],
+   "gears": [
+    2.85,
+    2.2,
+    1.78,
+    1.49,
+    1.28,
+    1.12,
+    0.99
+   ],
+   "reverseRatio": 3.0,
+   "finalDrive": 3.05,
+   "shiftTimeMs": 40,
+   "drivetrain": "RWD",
+   "frontTorqueSplit": 0,
+   "weightFront": 0.46,
+   "comHeightM": 0.3,
+   "tyreGrip": 1.98,
+   "brakeTorqueNm": 15500,
+   "brakeBiasFront": 0.58,
+   "carbonBrakes": true,
+   "dragArea": 1.02,
+   "downforceArea": 3.85,
+   "aeroBalanceFront": 0.45,
+   "diffLock": 0.4,
+   "maxSteerDeg": 20,
+   "springRateFront": 190000,
+   "springRateRear": 180000,
+   "antiRollFront": 60000,
+   "antiRollRear": 42000,
+   "suspTravelM": 0.1,
+   "topSpeedKmh": 330,
+   "aspiration": "turbo"
+  },
+  "gt4": {
+   "_why": "SRO GT4: production-based, BoP ~1450-1500 kg (+ driver, fuel) and ~320-340 kW; small wing; narrower slicks; steel brakes; Monza 109.9 % of a GT3",
+   "massKg": 1560,
+   "powerKw": 330,
+   "idleRpm": 900,
+   "redlineRpm": 7000,
+   "limiterRpm": 7200,
+   "torqueCurve": [
+    [
+     1000,
+     380
+    ],
+    [
+     2000,
+     560
+    ],
+    [
+     3000,
+     600
+    ],
+    [
+     5000,
+     600
+    ],
+    [
+     6000,
+     560
+    ],
+    [
+     6800,
+     480
+    ],
+    [
+     7200,
+     420
+    ],
+    [
+     7400,
+     220
+    ]
+   ],
+   "gears": [
+    3.1,
+    2.3,
+    1.82,
+    1.49,
+    1.25,
+    1.07,
+    0.92
+   ],
+   "reverseRatio": 3.2,
+   "finalDrive": 3.3,
+   "shiftTimeMs": 90,
+   "drivetrain": "RWD",
+   "frontTorqueSplit": 0,
+   "weightFront": 0.52,
+   "comHeightM": 0.46,
+   "tyreGrip": 1.47,
+   "brakeTorqueNm": 11000,
+   "brakeBiasFront": 0.63,
+   "dragArea": 0.9,
+   "downforceArea": 2.4,
+   "aeroBalanceFront": 0.42,
+   "diffLock": 0.45,
+   "maxSteerDeg": 26,
+   "springRateFront": 130000,
+   "springRateRear": 125000,
+   "antiRollFront": 55000,
+   "antiRollRear": 36000,
+   "suspTravelM": 0.15,
+   "topSpeedKmh": 265,
+   "aspiration": "turbo"
+  },
+  "trofeo": {
+   "_why": "One-make V10 trofeo car: ~1270 kg dry (+ driver, fuel), 456 kW (620 hp), sequential 6-speed, more wing than a GT3, no BoP; Monza 101.1 % of a GT3",
+   "massKg": 1380,
+   "powerKw": 456,
+   "idleRpm": 1200,
+   "redlineRpm": 8500,
+   "limiterRpm": 8700,
+   "torqueCurve": [
+    [
+     1000,
+     300
+    ],
+    [
+     2500,
+     420
+    ],
+    [
+     4000,
+     500
+    ],
+    [
+     5500,
+     550
+    ],
+    [
+     6500,
+     570
+    ],
+    [
+     7500,
+     545
+    ],
+    [
+     8300,
+     500
+    ],
+    [
+     8800,
+     260
+    ]
+   ],
+   "gears": [
+    3.0,
+    2.25,
+    1.8,
+    1.5,
+    1.27,
+    1.1
+   ],
+   "reverseRatio": 3.1,
+   "finalDrive": 3.4,
+   "shiftTimeMs": 55,
+   "drivetrain": "RWD",
+   "frontTorqueSplit": 0,
+   "weightFront": 0.42,
+   "comHeightM": 0.4,
+   "tyreGrip": 1.9,
+   "brakeTorqueNm": 12500,
+   "brakeBiasFront": 0.6,
+   "dragArea": 1.0,
+   "downforceArea": 2.8,
+   "aeroBalanceFront": 0.41,
+   "diffLock": 0.45,
+   "maxSteerDeg": 24,
+   "springRateFront": 140000,
+   "springRateRear": 150000,
+   "antiRollFront": 42000,
+   "antiRollRear": 30000,
+   "suspTravelM": 0.13,
+   "topSpeedKmh": 290,
+   "aspiration": "na"
+  },
+  "road_sports": {
+   "_why": "Road sports coupe on road tyres (track-focused, e.g. a 4.0 NA flat-six mid-engine GT4-badged road car): ~1420 kg (+ driver), 309 kW, manual 6-speed, little downforce, road tyres (tyreType road); Nordschleife ~7:10-7:25",
+   "massKg": 1500,
+   "powerKw": 309,
+   "idleRpm": 900,
+   "redlineRpm": 7800,
+   "limiterRpm": 8000,
+   "torqueCurve": [
+    [
+     1000,
+     250
+    ],
+    [
+     2500,
+     330
+    ],
+    [
+     4000,
+     390
+    ],
+    [
+     5000,
+     420
+    ],
+    [
+     6800,
+     420
+    ],
+    [
+     7600,
+     380
+    ],
+    [
+     8000,
+     340
+    ],
+    [
+     8200,
+     180
+    ]
+   ],
+   "gears": [
+    3.31,
+    1.95,
+    1.41,
+    1.13,
+    0.95,
+    0.81
+   ],
+   "reverseRatio": 3.0,
+   "finalDrive": 3.89,
+   "shiftTimeMs": 250,
+   "drivetrain": "RWD",
+   "frontTorqueSplit": 0,
+   "weightFront": 0.45,
+   "comHeightM": 0.47,
+   "tyreGrip": 1.52,
+   "tyreType": "road",
+   "brakeTorqueNm": 10500,
+   "brakeBiasFront": 0.64,
+   "dragArea": 0.7,
+   "downforceArea": 0.35,
+   "aeroBalanceFront": 0.45,
+   "diffLock": 0.3,
+   "maxSteerDeg": 32,
+   "springRateFront": 70000,
+   "springRateRear": 80000,
+   "antiRollFront": 30000,
+   "antiRollRear": 22000,
+   "suspTravelM": 0.17,
+   "topSpeedKmh": 304,
+   "aspiration": "na"
+  },
+  "road_hatch": {
+   "_why": "Hot hatches on performance road tyres (~1.0-1.05 g): turbo four or three, front or all-wheel drive, Nordschleife ~7:45-8:15",
+   "massKg": 1500,
+   "powerKw": 309,
+   "idleRpm": 900,
+   "redlineRpm": 7800,
+   "limiterRpm": 8000,
+   "torqueCurve": [
+    [
+     1000,
+     250
+    ],
+    [
+     2500,
+     330
+    ],
+    [
+     4000,
+     390
+    ],
+    [
+     5000,
+     420
+    ],
+    [
+     6800,
+     420
+    ],
+    [
+     7600,
+     380
+    ],
+    [
+     8000,
+     340
+    ],
+    [
+     8200,
+     180
+    ]
+   ],
+   "gears": [
+    3.31,
+    1.95,
+    1.41,
+    1.13,
+    0.95,
+    0.81
+   ],
+   "reverseRatio": 3.0,
+   "finalDrive": 3.89,
+   "shiftTimeMs": 250,
+   "drivetrain": "RWD",
+   "frontTorqueSplit": 0,
+   "weightFront": 0.62,
+   "comHeightM": 0.52,
+   "tyreGrip": 1.38,
+   "tyreType": "road",
+   "brakeTorqueNm": 10500,
+   "brakeBiasFront": 0.7,
+   "dragArea": 0.72,
+   "downforceArea": 0.15,
+   "aeroBalanceFront": 0.45,
+   "diffLock": 0.35,
+   "maxSteerDeg": 34,
+   "springRateFront": 70000,
+   "springRateRear": 80000,
+   "antiRollFront": 30000,
+   "antiRollRear": 22000,
+   "suspTravelM": 0.17,
+   "topSpeedKmh": 304,
+   "aspiration": "na"
+  },
+  "road_muscle": {
+   "_why": "Front-engined V8 muscle on road tyres (~1.05-1.1 g): heavy, long braking, lots of torque, Nordschleife ~7:10-7:20",
+   "massKg": 1500,
+   "powerKw": 309,
+   "idleRpm": 900,
+   "redlineRpm": 7800,
+   "limiterRpm": 8000,
+   "torqueCurve": [
+    [
+     1000,
+     250
+    ],
+    [
+     2500,
+     330
+    ],
+    [
+     4000,
+     390
+    ],
+    [
+     5000,
+     420
+    ],
+    [
+     6800,
+     420
+    ],
+    [
+     7600,
+     380
+    ],
+    [
+     8000,
+     340
+    ],
+    [
+     8200,
+     180
+    ]
+   ],
+   "gears": [
+    3.31,
+    1.95,
+    1.41,
+    1.13,
+    0.95,
+    0.81
+   ],
+   "reverseRatio": 3.0,
+   "finalDrive": 3.89,
+   "shiftTimeMs": 250,
+   "drivetrain": "RWD",
+   "frontTorqueSplit": 0,
+   "weightFront": 0.56,
+   "comHeightM": 0.5,
+   "tyreGrip": 1.43,
+   "tyreType": "road",
+   "brakeTorqueNm": 12000,
+   "brakeBiasFront": 0.64,
+   "dragArea": 0.85,
+   "downforceArea": 0.3,
+   "aeroBalanceFront": 0.45,
+   "diffLock": 0.35,
+   "maxSteerDeg": 31,
+   "springRateFront": 70000,
+   "springRateRear": 80000,
+   "antiRollFront": 30000,
+   "antiRollRear": 22000,
+   "suspTravelM": 0.17,
+   "topSpeedKmh": 304,
+   "aspiration": "na"
+  },
+  "road_super": {
+   "_why": "Track-focused road supercars on semi-slick road tyres (~1.3-1.4 g) with real downforce, Nordschleife ~6:43-6:56",
+   "massKg": 1500,
+   "powerKw": 309,
+   "idleRpm": 900,
+   "redlineRpm": 7800,
+   "limiterRpm": 8000,
+   "torqueCurve": [
+    [
+     1000,
+     250
+    ],
+    [
+     2500,
+     330
+    ],
+    [
+     4000,
+     390
+    ],
+    [
+     5000,
+     420
+    ],
+    [
+     6800,
+     420
+    ],
+    [
+     7600,
+     380
+    ],
+    [
+     8000,
+     340
+    ],
+    [
+     8200,
+     180
+    ]
+   ],
+   "gears": [
+    3.31,
+    1.95,
+    1.41,
+    1.13,
+    0.95,
+    0.81
+   ],
+   "reverseRatio": 3.0,
+   "finalDrive": 3.89,
+   "shiftTimeMs": 250,
+   "drivetrain": "RWD",
+   "frontTorqueSplit": 0,
+   "weightFront": 0.45,
+   "comHeightM": 0.44,
+   "tyreGrip": 1.72,
+   "tyreType": "road",
+   "brakeTorqueNm": 13000,
+   "brakeBiasFront": 0.64,
+   "dragArea": 0.92,
+   "downforceArea": 2.1,
+   "aeroBalanceFront": 0.45,
+   "diffLock": 0.4,
+   "maxSteerDeg": 30,
+   "springRateFront": 70000,
+   "springRateRear": 80000,
+   "antiRollFront": 30000,
+   "antiRollRear": 22000,
+   "suspTravelM": 0.17,
+   "topSpeedKmh": 304,
+   "aspiration": "na",
+   "carbonBrakes": true
+  },
+  "formula_c": {
+   "_why": "Formula Regional (FIA FR, one-make Tatuus): 672 kg with driver, 1.8 L turbo four ~201 kW, 6-speed sequential paddles, narrow slicks, moderate downforce; Monza ~99.7 % of a GT3",
+   "massKg": 690,
+   "powerKw": 201,
+   "idleRpm": 1500,
+   "redlineRpm": 7000,
+   "limiterRpm": 7200,
+   "torqueCurve": [
+    [
+     1500,
+     200
+    ],
+    [
+     3000,
+     330
+    ],
+    [
+     4500,
+     360
+    ],
+    [
+     6000,
+     330
+    ],
+    [
+     6800,
+     300
+    ],
+    [
+     7300,
+     150
+    ]
+   ],
+   "gears": [
+    2.92,
+    2.13,
+    1.69,
+    1.42,
+    1.21,
+    1.06
+   ],
+   "reverseRatio": 3.0,
+   "finalDrive": 3.6,
+   "shiftTimeMs": 45,
+   "drivetrain": "RWD",
+   "frontTorqueSplit": 0,
+   "weightFront": 0.41,
+   "comHeightM": 0.27,
+   "tyreGrip": 1.85,
+   "brakeTorqueNm": 6500,
+   "brakeBiasFront": 0.58,
+   "dragArea": 0.62,
+   "downforceArea": 2.1,
+   "aeroBalanceFront": 0.4,
+   "diffLock": 0.4,
+   "maxSteerDeg": 18,
+   "springRateFront": 120000,
+   "springRateRear": 130000,
+   "antiRollFront": 40000,
+   "antiRollRear": 30000,
+   "suspTravelM": 0.06,
+   "topSpeedKmh": 260,
+   "aspiration": "turbo"
+  },
+  "formula_b": {
+   "_why": "F2-type (one-make): 795 kg with driver, 3.4 L turbo V6 ~462 kW, 6-speed sequential, 18-inch slicks, high downforce, carbon brakes; Monza ~88.9 % of a GT3",
+   "massKg": 810,
+   "powerKw": 462,
+   "idleRpm": 2500,
+   "redlineRpm": 8750,
+   "limiterRpm": 9000,
+   "torqueCurve": [
+    [
+     2500,
+     320
+    ],
+    [
+     4500,
+     520
+    ],
+    [
+     6000,
+     600
+    ],
+    [
+     7500,
+     580
+    ],
+    [
+     8500,
+     520
+    ],
+    [
+     9100,
+     260
+    ]
+   ],
+   "gears": [
+    2.9,
+    2.15,
+    1.74,
+    1.45,
+    1.24,
+    1.08
+   ],
+   "reverseRatio": 3.0,
+   "finalDrive": 3.4,
+   "shiftTimeMs": 40,
+   "drivetrain": "RWD",
+   "frontTorqueSplit": 0,
+   "weightFront": 0.42,
+   "comHeightM": 0.27,
+   "tyreGrip": 1.95,
+   "brakeTorqueNm": 10000,
+   "brakeBiasFront": 0.57,
+   "carbonBrakes": true,
+   "dragArea": 1.05,
+   "downforceArea": 3.9,
+   "aeroBalanceFront": 0.41,
+   "diffLock": 0.4,
+   "maxSteerDeg": 17,
+   "springRateFront": 180000,
+   "springRateRear": 190000,
+   "antiRollFront": 60000,
+   "antiRollRear": 45000,
+   "suspTravelM": 0.05,
+   "topSpeedKmh": 330,
+   "aspiration": "turbo"
+  },
+  "formula_a": {
+   "_why": "F1-type (2022+ rules): ~800 kg minimum + fuel, 1.6 L turbo V6 hybrid ~750 kW, 8-speed, 18-inch slicks, ground-effect downforce, carbon brakes; Monza ~77.5 % of a GT3 (lap records)",
+   "massKg": 880,
+   "powerKw": 740,
+   "idleRpm": 4000,
+   "redlineRpm": 12000,
+   "limiterRpm": 12500,
+   "torqueCurve": [
+    [
+     4000,
+     420
+    ],
+    [
+     7000,
+     560
+    ],
+    [
+     9500,
+     600
+    ],
+    [
+     10500,
+     590
+    ],
+    [
+     11500,
+     540
+    ],
+    [
+     12600,
+     260
+    ]
+   ],
+   "gears": [
+    3.2,
+    2.55,
+    2.1,
+    1.78,
+    1.55,
+    1.37,
+    1.23,
+    1.11
+   ],
+   "reverseRatio": 3.0,
+   "finalDrive": 2.55,
+   "shiftTimeMs": 30,
+   "drivetrain": "RWD",
+   "frontTorqueSplit": 0,
+   "weightFront": 0.45,
+   "comHeightM": 0.25,
+   "tyreGrip": 2.05,
+   "brakeTorqueNm": 14000,
+   "brakeBiasFront": 0.56,
+   "carbonBrakes": true,
+   "dragArea": 1.35,
+   "downforceArea": 5.4,
+   "aeroBalanceFront": 0.42,
+   "diffLock": 0.35,
+   "maxSteerDeg": 16,
+   "springRateFront": 240000,
+   "springRateRear": 230000,
+   "antiRollFront": 80000,
+   "antiRollRear": 60000,
+   "suspTravelM": 0.04,
+   "topSpeedKmh": 345,
+   "aspiration": "turbo"
+  }
+ },
+ "cars": {
+  "lmdh_963": {
+   "src": "9a47eed3da184201b6279a663129f9f5",
+   "class": "hypercar",
+   "realLengthM": 5.1,
+   "year": 2024,
+   "name": "Wrenfeld 96H",
+   "maker": "Wrenfeld",
+   "engine": "4.6 L twin-turbo V8 hybrid",
+   "gearbox": "7-speed sequential",
+   "team": "Works team",
+   "color": "#e9ecef",
+   "profile": "hypercar_lmdh",
+   "specs": {},
+   "prep": {
+    "rename": true
+   },
+   "sound": {
+    "key": "mclarenV8",
+    "pitch": 1.06,
+    "hybrid": true,
+    "pops": 0.4
+   },
+   "materials": {
+    "paint": [
+     "Main_Body.001",
+     "Main_Body.002"
+    ],
+    "hide": [
+     "Porsche",
+     "Porsche.001",
+     "1200px-Porsche_Wappen.svg",
+     "291-TAGHeuer1_500x500_96ppi",
+     "291-TAGHeuer1_500x500_96ppi.001",
+     "raf360x360075tfafafa_ca443f4786",
+     "raf360x360075tfafafa_ca443f4786.001",
+     "raf360x360075tfafafa_ca443f4786.002",
+     "raf360x360075tfafafa_ca443f4786.003",
+     "Work_Case_HB_Header_1920x1080",
+     "Work_Case_HB_Header_1920x1080.001",
+     "Work_Case_HB_Header_1920x1080.002",
+     "Work_Case_HB_Header_1920x1080.003",
+     "porsche-normal",
+     "porsche-normal.001"
+    ]
+   },
+   "eye": [
+    0.1748,
+    0.858,
+    0.3435
+   ]
+  },
+  "lmdh_v_series_r": {
+   "src": "22ebef7c361b4082959de91bf17b2566",
+   "class": "hypercar",
+   "realLengthM": 5.1,
+   "year": 2023,
+   "name": "Bellcourt VR-H",
+   "maker": "Bellcourt",
+   "engine": "5.5 L V8 hybrid, naturally aspirated",
+   "gearbox": "7-speed sequential",
+   "team": "Works team",
+   "color": "#b3122a",
+   "profile": "hypercar_lmdh",
+   "specs": {
+    "aspiration": "na",
+    "redlineRpm": 8500,
+    "limiterRpm": 8800,
+    "torqueCurve": [
+     [
+      1000,
+      320
+     ],
+     [
+      3000,
+      520
+     ],
+     [
+      4500,
+      600
+     ],
+     [
+      6000,
+      640
+     ],
+     [
+      7000,
+      630
+     ],
+     [
+      8000,
+      580
+     ],
+     [
+      8600,
+      530
+     ],
+     [
+      8900,
+      280
+     ]
+    ]
+   },
+   "prep": {
+    "rename": true
+   },
+   "sound": {
+    "key": "amgV8",
+    "pitch": 1.12,
+    "hybrid": true,
+    "tone": [
+     1.0,
+     1.5,
+     1.5
+    ]
+   },
+   "eye": [
+    0.1745,
+    0.9075,
+    0.413
+   ]
+  },
+  "gt4_m4_evo": {
+   "src": "a2d8c9f47a2f4e2aa462755e2f8c1222",
+   "class": "gt4",
+   "realLengthM": 4.8,
+   "year": 2025,
+   "name": "Vogt R6 GT4",
+   "maker": "Vogt",
+   "engine": "3.0 L twin-turbo straight-six",
+   "gearbox": "7-speed dual-clutch",
+   "team": "Customer racing",
+   "color": "#2b4c9b",
+   "profile": "gt4",
+   "specs": {},
+   "prep": {
+    "rename": true
+   },
+   "sound": {
+    "key": "bmwI6",
+    "pitch": 0.97
+   },
+   "eye": [
+    0.3323,
+    1.0856,
+    -0.427
+   ]
+  },
+  "trofeo_huracan_evo2": {
+   "src": "9b9305754f644509ac7d8913fc5707a3",
+   "class": "trofeo",
+   "realLengthM": 4.55,
+   "year": 2022,
+   "name": "Kessler Trofeo V10",
+   "maker": "Kessler",
+   "engine": "5.2 L V10, naturally aspirated",
+   "gearbox": "6-speed sequential",
+   "team": "One-make series",
+   "color": "#6b7480",
+   "profile": "trofeo",
+   "specs": {},
+   "prep": {
+    "rename": true
+   },
+   "sound": {
+    "key": "v10",
+    "pitch": 1.02,
+    "pops": 0.9,
+    "tone": [
+     0.0,
+     0.5,
+     2.0
+    ]
+   },
+   "materials": {
+    "keep": [
+     "INT_DECALS_Flat_Alfa",
+     "INT_DECALS_Metal",
+     "INT_DECALS_Metal_Alfa",
+     "INT_DECALS_Reflect_Alfa",
+     "INT_DECALS_Flat",
+     "INT_DECALS_Plastic",
+     "INT_DECALS_Plastic_reflective",
+     "INT_DECALS_Chrome",
+     "INT_DECALS_Metal_Alu",
+     "INT_DECALS_Cables",
+     "INT_OCC_Carpaint"
+    ]
+   }
+  },
+  "road_cayman_gt4": {
+   "src": "0b210ff1ee3e4f75acf3fd31e6b1b298",
+   "class": "road_sports",
+   "realLengthM": 4.456,
+   "year": 2020,
+   "name": "Wrenfeld F6 Clubsport",
+   "maker": "Wrenfeld",
+   "engine": "4.0 L flat-six, naturally aspirated",
+   "gearbox": "6-speed manual",
+   "team": "Road car",
+   "color": "#c9ccd2",
+   "profile": "road_sports",
+   "specs": {},
+   "prep": {
+    "rename": true
+   },
+   "sound": {
+    "key": "boxer6",
+    "pitch": 0.98,
+    "pops": 0.3,
+    "tone": [
+     0.0,
+     0.5,
+     1.0
+    ]
+   },
+   "materials": {
+    "paint": [
+     "Porsche_718CaymanGT4_2020Paint_Material"
+    ],
+    "hide": [
+     "Porsche_718CaymanGT4_2020ManufacturerPlateA_Material"
+    ]
+   },
+   "tyreRadiusM": 0.342
+  },
+  "hatch_civic_fl5": {
+   "src": "2881ec9c483c439db1c5cb92b890d91d",
+   "class": "road_hatch",
+   "realLengthM": 4.594,
+   "year": 2023,
+   "name": "Kaito Type-RS",
+   "maker": "Kaito",
+   "engine": "2.0 L turbo four",
+   "gearbox": "6-speed manual",
+   "team": "Road car",
+   "color": "#e8e8ea",
+   "profile": "road_hatch",
+   "specs": {
+    "massKg": 1510,
+    "powerKw": 235,
+    "idleRpm": 800,
+    "redlineRpm": 7000,
+    "limiterRpm": 7200,
+    "torqueCurve": [
+     [
+      1000,
+      231
+     ],
+     [
+      2600,
+      420
+     ],
+     [
+      4000,
+      420
+     ],
+     [
+      6510,
+      361
+     ],
+     [
+      7000,
+      328
+     ],
+     [
+      7300,
+      168
+     ]
+    ],
+    "gears": [
+     3.625,
+     2.115,
+     1.529,
+     1.125,
+     0.911,
+     0.734
+    ],
+    "finalDrive": 4.105,
+    "drivetrain": "FWD",
+    "topSpeedKmh": 275,
+    "aspiration": "turbo"
+   },
+   "prep": {
+    "rename": true
+   },
+   "sound": {
+    "key": "bmwI6",
+    "pitch": 1.28,
+    "turbo": true,
+    "pops": 0.5,
+    "tone": [
+     -1.0,
+     1.0,
+     2.0
+    ]
+   },
+   "eye": [
+    0.28,
+    1.0807,
+    -0.0939
+   ]
+  },
+  "hatch_gr_yaris": {
+   "src": "42b33c55714145e5a5f6b49cec1c76d0",
+   "class": "road_hatch",
+   "realLengthM": 3.995,
+   "year": 2023,
+   "name": "Tenra GR-4",
+   "maker": "Tenra",
+   "engine": "1.6 L turbo three",
+   "gearbox": "6-speed manual",
+   "team": "Road car",
+   "color": "#c8102e",
+   "profile": "road_hatch",
+   "specs": {
+    "massKg": 1360,
+    "powerKw": 200,
+    "idleRpm": 850,
+    "redlineRpm": 7000,
+    "limiterRpm": 7200,
+    "torqueCurve": [
+     [
+      1000,
+      204
+     ],
+     [
+      3000,
+      370
+     ],
+     [
+      4600,
+      370
+     ],
+     [
+      6510,
+      318
+     ],
+     [
+      7000,
+      289
+     ],
+     [
+      7300,
+      148
+     ]
+    ],
+    "gears": [
+     3.538,
+     2.238,
+     1.535,
+     1.162,
+     0.928,
+     0.775
+    ],
+    "finalDrive": 3.941,
+    "drivetrain": "AWD",
+    "frontTorqueSplit": 0.6,
+    "weightFront": 0.6,
+    "topSpeedKmh": 230,
+    "aspiration": "turbo"
+   },
+   "prep": {
+    "rename": true
+   },
+   "sound": {
+    "key": "bmwI6",
+    "pitch": 1.35,
+    "turbo": true,
+    "pops": 0.8,
+    "tone": [
+     -1.5,
+     1.0,
+     2.5
+    ]
+   }
+  },
+  "sports_gr86": {
+   "src": "ffa77c13d09f4e58b69c2964b3941d79",
+   "class": "road_sports",
+   "realLengthM": 4.265,
+   "year": 2022,
+   "name": "Tenra 86R",
+   "maker": "Tenra",
+   "engine": "2.4 L flat-four, naturally aspirated",
+   "gearbox": "6-speed manual",
+   "team": "Road car",
+   "color": "#1f4fbf",
+   "profile": "road_sports",
+   "specs": {
+    "massKg": 1355,
+    "powerKw": 173,
+    "idleRpm": 800,
+    "redlineRpm": 7400,
+    "limiterRpm": 7500,
+    "torqueCurve": [
+     [
+      1000,
+      138
+     ],
+     [
+      3700,
+      250
+     ],
+     [
+      5000,
+      250
+     ],
+     [
+      6882,
+      215
+     ],
+     [
+      7400,
+      195
+     ],
+     [
+      7700,
+      100
+     ]
+    ],
+    "gears": [
+     3.626,
+     2.188,
+     1.541,
+     1.213,
+     1.0,
+     0.767
+    ],
+    "finalDrive": 4.1,
+    "tyreGrip": 1.32,
+    "weightFront": 0.53,
+    "topSpeedKmh": 226,
+    "brakeTorqueNm": 8000,
+    "dragArea": 0.66
+   },
+   "prep": {
+    "rename": true
+   },
+   "sound": {
+    "key": "boxer6",
+    "pitch": 1.22,
+    "pops": 0.4,
+    "tone": [
+     1.0,
+     1.0,
+     0.0
+    ]
+   },
+   "eye": [
+    0.36,
+    1.0871,
+    0.0199
+   ]
+  },
+  "sports_m2": {
+   "src": "125412579b244790b27b2a7839527c6e",
+   "class": "road_sports",
+   "realLengthM": 4.58,
+   "year": 2023,
+   "name": "Vogt C2 Competition",
+   "maker": "Vogt",
+   "engine": "3.0 L twin-turbo straight-six",
+   "gearbox": "8-speed automatic",
+   "team": "Road car",
+   "color": "#5b6b7a",
+   "profile": "road_sports",
+   "specs": {
+    "massKg": 1805,
+    "powerKw": 338,
+    "idleRpm": 750,
+    "redlineRpm": 7200,
+    "limiterRpm": 7300,
+    "torqueCurve": [
+     [
+      1000,
+      302
+     ],
+     [
+      2650,
+      550
+     ],
+     [
+      5870,
+      550
+     ],
+     [
+      6696,
+      473
+     ],
+     [
+      7200,
+      429
+     ],
+     [
+      7500,
+      220
+     ]
+    ],
+    "gears": [
+     5.0,
+     3.2,
+     2.14,
+     1.72,
+     1.31,
+     1.0,
+     0.82,
+     0.64
+    ],
+    "finalDrive": 3.15,
+    "shiftTimeMs": 150,
+    "tyreGrip": 1.4,
+    "weightFront": 0.52,
+    "topSpeedKmh": 285,
+    "aspiration": "turbo",
+    "brakeTorqueNm": 11500,
+    "dragArea": 0.78
+   },
+   "prep": {
+    "rename": true
+   },
+   "sound": {
+    "key": "bmwI6",
+    "pitch": 1.0,
+    "turbo": true
+   },
+   "eye": [
+    0.3796,
+    1.118,
+    -0.29
+   ]
+  },
+  "muscle_gt500": {
+   "src": "5f243c45766c47bd9a01e44be1cca88b",
+   "class": "road_muscle",
+   "realLengthM": 4.818,
+   "year": 2022,
+   "name": "Ardent Stallion 500",
+   "maker": "Ardent",
+   "engine": "5.2 L supercharged V8",
+   "gearbox": "7-speed dual-clutch",
+   "team": "Road car",
+   "color": "#0f2a5c",
+   "profile": "road_muscle",
+   "specs": {
+    "massKg": 1980,
+    "powerKw": 567,
+    "idleRpm": 750,
+    "redlineRpm": 7500,
+    "limiterRpm": 7600,
+    "torqueCurve": [
+     [
+      1000,
+      466
+     ],
+     [
+      3500,
+      847
+     ],
+     [
+      5000,
+      847
+     ],
+     [
+      6975,
+      728
+     ],
+     [
+      7500,
+      661
+     ],
+     [
+      7800,
+      339
+     ]
+    ],
+    "gears": [
+     3.04,
+     2.2,
+     1.65,
+     1.26,
+     1.0,
+     0.81,
+     0.63
+    ],
+    "finalDrive": 3.73,
+    "shiftTimeMs": 100,
+    "topSpeedKmh": 290,
+    "aspiration": "supercharged"
+   },
+   "prep": {
+    "rename": true
+   },
+   "sound": {
+    "key": "muscleV8",
+    "pitch": 1.02,
+    "pops": 1.2
+   }
+  },
+  "muscle_c8": {
+   "src": "790c40ccff6843eab0b7b4bd18421ff8",
+   "class": "road_muscle",
+   "realLengthM": 4.63,
+   "year": 2020,
+   "name": "Brigham Vector V8",
+   "maker": "Brigham",
+   "engine": "6.2 L V8, naturally aspirated",
+   "gearbox": "8-speed dual-clutch",
+   "team": "Road car",
+   "color": "#d1501d",
+   "profile": "road_muscle",
+   "specs": {
+    "massKg": 1610,
+    "powerKw": 369,
+    "idleRpm": 700,
+    "redlineRpm": 6500,
+    "limiterRpm": 6600,
+    "torqueCurve": [
+     [
+      1000,
+      350
+     ],
+     [
+      4600,
+      637
+     ],
+     [
+      5200,
+      637
+     ],
+     [
+      6045,
+      548
+     ],
+     [
+      6500,
+      497
+     ],
+     [
+      6800,
+      255
+     ]
+    ],
+    "gears": [
+     2.91,
+     1.76,
+     1.22,
+     0.93,
+     0.69,
+     0.55,
+     0.46,
+     0.37
+    ],
+    "finalDrive": 5.17,
+    "shiftTimeMs": 120,
+    "weightFront": 0.4,
+    "tyreGrip": 1.38,
+    "topSpeedKmh": 312,
+    "aspiration": "na",
+    "comHeightM": 0.46
+   },
+   "prep": {
+    "rename": true
+   },
+   "sound": {
+    "key": "muscleV8",
+    "pitch": 0.98,
+    "pops": 1.0,
+    "tone": [
+     3.0,
+     1.0,
+     -1.0
+    ]
+   }
+  },
+  "super_gt3_rs": {
+   "src": "09ccead93fb34944bde812d4b4684eff",
+   "class": "road_super",
+   "realLengthM": 4.572,
+   "year": 2023,
+   "name": "Wrenfeld F6 RS",
+   "maker": "Wrenfeld",
+   "engine": "4.0 L flat-six, naturally aspirated",
+   "gearbox": "7-speed dual-clutch",
+   "team": "Road car",
+   "color": "#1c2026",
+   "profile": "road_super",
+   "specs": {
+    "massKg": 1530,
+    "powerKw": 386,
+    "idleRpm": 900,
+    "redlineRpm": 9000,
+    "limiterRpm": 9100,
+    "torqueCurve": [
+     [
+      1000,
+      256
+     ],
+     [
+      6300,
+      465
+     ],
+     [
+      6300,
+      465
+     ],
+     [
+      8370,
+      400
+     ],
+     [
+      9000,
+      363
+     ],
+     [
+      9300,
+      186
+     ]
+    ],
+    "gears": [
+     3.75,
+     2.38,
+     1.72,
+     1.34,
+     1.11,
+     0.96,
+     0.84
+    ],
+    "finalDrive": 4.3,
+    "shiftTimeMs": 90,
+    "weightFront": 0.39,
+    "topSpeedKmh": 296,
+    "aspiration": "na",
+    "downforceArea": 2.2
+   },
+   "prep": {
+    "rename": true
+   },
+   "sound": {
+    "key": "boxer6",
+    "pitch": 1.12,
+    "pops": 0.6,
+    "tone": [
+     0.0,
+     1.0,
+     2.5
+    ]
+   },
+   "eye": [
+    0.3436,
+    0.9161,
+    -0.2316
+   ]
+  },
+  "super_gtd": {
+   "src": "9e3ac32b67594e078da516e38205f979",
+   "class": "road_super",
+   "realLengthM": 4.84,
+   "year": 2025,
+   "name": "Ardent GTX",
+   "maker": "Ardent",
+   "engine": "5.2 L supercharged V8",
+   "gearbox": "8-speed dual-clutch transaxle",
+   "team": "Road car",
+   "color": "#2b3540",
+   "profile": "road_super",
+   "specs": {
+    "massKg": 1990,
+    "powerKw": 609,
+    "idleRpm": 750,
+    "redlineRpm": 7500,
+    "limiterRpm": 7600,
+    "torqueCurve": [
+     [
+      1000,
+      495
+     ],
+     [
+      3500,
+      900
+     ],
+     [
+      5500,
+      900
+     ],
+     [
+      6975,
+      774
+     ],
+     [
+      7500,
+      702
+     ],
+     [
+      7800,
+      360
+     ]
+    ],
+    "gears": [
+     3.2,
+     2.4,
+     1.8,
+     1.42,
+     1.16,
+     0.97,
+     0.82,
+     0.67
+    ],
+    "finalDrive": 3.55,
+    "shiftTimeMs": 80,
+    "weightFront": 0.5,
+    "topSpeedKmh": 325,
+    "aspiration": "supercharged",
+    "downforceArea": 2.0,
+    "dragArea": 1.0
+   },
+   "prep": {
+    "rename": true
+   },
+   "sound": {
+    "key": "muscleV8",
+    "pitch": 1.06,
+    "pops": 1.3
+   }
+  },
+  "gt4_a110": {
+   "src": "7dc988bfd038404c849566364a79b03c",
+   "class": "gt4",
+   "realLengthM": 4.24,
+   "year": 2024,
+   "name": "Valcourt A1 GT4",
+   "maker": "Valcourt",
+   "engine": "1.8 L turbo four",
+   "gearbox": "6-speed sequential",
+   "team": "Customer racing",
+   "color": "#e94e77",
+   "profile": "gt4",
+   "specs": {
+    "massKg": 1330,
+    "powerKw": 270,
+    "idleRpm": 1000,
+    "redlineRpm": 6800,
+    "limiterRpm": 7000,
+    "torqueCurve": [
+     [
+      1000,
+      231
+     ],
+     [
+      2500,
+      420
+     ],
+     [
+      5000,
+      420
+     ],
+     [
+      6324,
+      361
+     ],
+     [
+      6800,
+      328
+     ],
+     [
+      7100,
+      168
+     ]
+    ],
+    "gears": [
+     3.0,
+     2.2,
+     1.72,
+     1.4,
+     1.17,
+     1.0
+    ],
+    "finalDrive": 3.7,
+    "weightFront": 0.44,
+    "topSpeedKmh": 250
+   },
+   "prep": {
+    "rename": true
+   },
+   "sound": {
+    "key": "bmwI6",
+    "pitch": 1.28,
+    "turbo": true,
+    "pops": 0.9
+   }
+  },
+  "gt4_r8": {
+   "src": "72e3857e50e04bb0b4d4e443495917f9",
+   "class": "gt4",
+   "realLengthM": 4.48,
+   "year": 2021,
+   "name": "Kessler RS10 GT4",
+   "maker": "Kessler",
+   "engine": "5.2 L V10, naturally aspirated",
+   "gearbox": "7-speed dual-clutch",
+   "team": "Customer racing",
+   "color": "#d9dde2",
+   "profile": "gt4",
+   "specs": {
+    "massKg": 1520,
+    "powerKw": 365,
+    "aspiration": "na",
+    "idleRpm": 1100,
+    "redlineRpm": 8250,
+    "limiterRpm": 8500,
+    "torqueCurve": [
+     [
+      1000,
+      280
+     ],
+     [
+      3000,
+      430
+     ],
+     [
+      5000,
+      520
+     ],
+     [
+      6500,
+      540
+     ],
+     [
+      7500,
+      520
+     ],
+     [
+      8250,
+      480
+     ],
+     [
+      8550,
+      250
+     ]
+    ],
+    "gears": [
+     3.13,
+     2.38,
+     1.82,
+     1.46,
+     1.2,
+     1.0,
+     0.86
+    ],
+    "finalDrive": 3.3,
+    "weightFront": 0.42
+   },
+   "prep": {
+    "rename": true
+   },
+   "sound": {
+    "key": "v10",
+    "pitch": 0.98,
+    "tone": [
+     1.5,
+     0.0,
+     -0.5
+    ]
+   },
+   "flipFront": true,
+   "eye": [
+    0.3481,
+    0.896,
+    -0.1085
+   ]
+  },
+  "fc_ft60": {
+   "src": "41c932d44ed94b1cb19100580e440aba",
+   "class": "formula_c",
+   "realLengthM": 4.97,
+   "year": 2020,
+   "name": "Corsa FR-60",
+   "maker": "Corsa Formula",
+   "engine": "1.8 L turbo four",
+   "gearbox": "6-speed sequential",
+   "team": "One-make series",
+   "color": "#f2f2f2",
+   "profile": "formula_c",
+   "specs": {},
+   "prep": {
+    "rename": true
+   },
+   "sound": {
+    "key": "bmwI6",
+    "pitch": 1.35,
+    "turbo": true,
+    "pops": 0.6
+   },
+   "eye": [
+    0.0,
+    0.78,
+    0.05
+   ]
+  },
+  "fb_f2": {
+   "src": "fbbdb04afa7a437281e2e4055d6b64cd",
+   "class": "formula_b",
+   "realLengthM": 5.224,
+   "year": 2024,
+   "name": "Corsa FB-24",
+   "maker": "Corsa Formula",
+   "engine": "3.4 L turbo V6",
+   "gearbox": "6-speed sequential",
+   "team": "One-make series",
+   "color": "#1b1f3a",
+   "profile": "formula_b",
+   "specs": {},
+   "prep": {
+    "rename": true
+   },
+   "sound": {
+    "key": "ferrariV6",
+    "pitch": 1.15,
+    "pops": 0.5
+   },
+   "eye": [
+    0.0,
+    0.73,
+    0.25
+   ]
+  }
+ }
+}

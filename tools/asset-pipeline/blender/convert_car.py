@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import re
 import sys
 from pathlib import Path
@@ -35,6 +36,9 @@ CONFIG_PATH = Path(__file__).resolve().parents[1] / "cars.config.json"
 CFG = {}
 if CAR_ID and CONFIG_PATH.exists():
     CFG = json.loads(CONFIG_PATH.read_text()).get("cars", {}).get(CAR_ID, {}).get("pipeline", {})
+# hints for a car the config does not list (the Godot app's class cars: tools/godot/build-class-cars.py)
+if os.environ.get("CAR_PIPELINE"):
+    CFG = {**CFG, **json.loads(os.environ["CAR_PIPELINE"])}
 
 TARGET_TYRE_DIAMETER = 0.69  # m, typical GT3 18" wheel (30/68 front, 31/71 rear)
 
@@ -463,9 +467,16 @@ mean_d = 2 * np.mean([w["R"] for w in wheels.values()])
 if "realLengthM" in CFG:
     scale = CFG["realLengthM"] / L
     log("scale from real length", CFG["realLengthM"], "-> tyre diameter %.3f m" % (mean_d * scale))
-    # re-derive suspicious wheel radii from the known scale
+    # re-derive suspicious wheel radii from the known scale (or every one, from the car's real tyre: "tyreRadiusM",
+    # where the detection found a rim that is still a plausible size)
     for w in wheels.values():
-        if not (0.27 < w["R"] * scale < 0.42):
+        if "tyreRadiusM" in CFG and abs(w["R"] * scale - CFG["tyreRadiusM"]) > 0.01:
+            log("tyre radius %.3f m, the car's real %.3f m" % (w["R"] * scale, CFG["tyreRadiusM"]))
+            w["R"] = CFG["tyreRadiusM"] / scale
+            half = 0.17 / scale
+            w["latMin"], w["latMax"] = w["c"][LAT] - half, w["c"][LAT] + half
+            w["src"] += "+cfg"
+        elif not (0.27 < w["R"] * scale < 0.42):
             log("implausible tyre radius %.3f m, using 0.345" % (w["R"] * scale))
             w["R"] = 0.345 / scale
             # the detection probably found the rim: widen the tyre band outwards too

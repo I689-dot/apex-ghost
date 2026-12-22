@@ -102,6 +102,9 @@ func setup_car(car_entry: Dictionary, ground_query: GroundQuery, assist_set: Dic
 	com_z = zr + (zf - zr) * float(specs.weightFront)
 	com_y = float(specs.comHeightM)
 	drivetrain = Drivetrain.new(specs)
+	# the road classes run road tyres (the class cars, tools/godot/class-cars.json); every other car a slick
+	tire = TireModel.new(TireModel.ROAD if str(specs.get("tyreType", "slick")) == "road" else TireModel.SLICK)
+	compound = _own_compound(compound)
 
 	can_sleep = false
 	linear_damp_mode = RigidBody3D.DAMP_MODE_REPLACE
@@ -167,8 +170,14 @@ func set_air(air_c: float, track_temp_c: float, density: float) -> void:
 	air_density = density
 	drivetrain.air_scale = C.engine_air_scale(specs, density)
 
+## The compound a car runs when it is fitted `comp`: a road car keeps its road tyres (Tyres.ROAD), whatever a menu or a bot
+## asked for.
+func _own_compound(comp: Dictionary) -> Dictionary:
+	return Tyres.ROAD if str(specs.get("tyreType", "slick")) == "road" else comp
+
 ## A new set of tyres (pit stop): new tread, garage temperature, pressures set now.
-func fit_tyres(comp: Dictionary, temp_c: float) -> void:
+func fit_tyres(comp_in: Dictionary, temp_c: float) -> void:
+	var comp := _own_compound(comp_in)
 	compound = comp
 	for w in wheels:
 		w.wear = 0.0
@@ -180,7 +189,8 @@ func fit_tyres(comp: Dictionary, temp_c: float) -> void:
 		w.pressure = w.cold_psi
 
 ## One new tyre (the pit crew fits them one at a time).
-func fit_wheel(i: int, comp: Dictionary, temp_c: float) -> void:
+func fit_wheel(i: int, comp_in: Dictionary, temp_c: float) -> void:
+	var comp := _own_compound(comp_in)
 	compound = comp
 	var w := wheels[i]
 	w.wear = 0.0

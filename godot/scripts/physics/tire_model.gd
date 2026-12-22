@@ -17,6 +17,10 @@ const ALPHA_MAX := PI / 2.0 - 0.05
 
 ## A GT3 slick: the force past the peak falls ~15 % (the slide is progressive, as the sims' newer tyre models), not 20 %.
 static var SLICK := TireParams.new(0.1, 0.115, 0.85, 0.84, 0.12)
+## A road car's tyre (a track-day road tyre, the road classes': specs.tyreType "road"): a softer carcass and tread
+## blocks peak later than a slick (about 8 degrees of slip angle against 6.6, 13 % slip ratio against 10 %) and slide
+## more gently past the peak; less grip comes from its specs' tyreGrip (~1.25 against a slick's ~1.9).
+static var ROAD := TireParams.new(0.13, 0.14, 0.88, 0.87, 0.14)
 
 var p: TireParams
 var cx: float
