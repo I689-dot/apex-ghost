@@ -2269,3 +2269,14 @@ the checks: `docs/prompts/new-mobile-menu.md`. The PC's menus are unchanged.
   rain Ultra 17.8 -> 19.65 ms, heavy rain High 13.45 -> 14.75 ms (with reflections it had not). Rain only, so kept.
 - Rain streaks: a drop's light spread over its streak (at 280 km/h the streaks were 1.4 m of full white).
 - Pictures (before / after, 13 circuits, rain, evening, overcast) and the speed runs: ~/apex-ghost-sources/photoreal.
+
+## Godot: the best-lap ghost smooth on a phone, the racing line drawn smooth (2026-12-22)
+
+- The ghost "goes by teleporting" on a phone (the user). Cause: its samples (20 Hz, one every 3 physics steps at a
+  phone's 60 Hz) were stamped with the clock of the frame that ran the step, up to a frame late; at 30 fps two samples
+  of one frame shared a stamp, so the ghost stood still, then jumped 2-3 m. A kept lap's stamps are now put back on the
+  simulated clock (evenly spaced, the ends where least late: BestLapGhost.regularise), the pose between samples is a
+  cubic in time, and the lap is drawn from the line (the first sample extrapolated back). Nothing is allocated per
+  frame (BestLapGhost.at fills pose_pos / pose_rot). tests/ghost_smooth_test.gd (a phone's recording replayed): the
+  speed's frame-to-frame jerk at 30 / 60 / 120 fps 36 / 38 / 31 % -> 0.02 / 0.01 / 0.00 %, the largest step 3.9 / 5.7 /
+  7.1 -> 1.00 x the frames round it.
