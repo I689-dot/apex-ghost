@@ -555,7 +555,7 @@ func _settings_screens() -> Array:
 	return out
 
 ## The replays' log (the driver page's last tab), filled with made-up sessions, and empty; the results with the
-## session's replay beside Full results.
+## session's replay beside Full results; a claim's pass XP and blueprints popping up.
 func _replay_shots() -> Array:
 	var fill := func() -> void:
 		for e: Dictionary in ReplayLog.entries():
@@ -592,4 +592,11 @@ func _replay_shots() -> Array:
 			fill.call()
 			app.last_replay = str(ReplayLog.entries()[0].id)
 			_show_results(3, 2), 4.0],
+		["claim_pop", func() -> void:
+			app.show_menu()
+			await get_tree().create_timer(2.0).timeout
+			MobileKit.press_at = MobileKit.v(30.0, 20.0)
+			MobileHome.claim(app, func() -> Array:
+				Progression.add_credits(5000)
+				return MobileHome.other_lines([5000, 150, ["2020_audi_r8_lms_evo", 2, false]])), 0.75],
 	]

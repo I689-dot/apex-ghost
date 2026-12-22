@@ -544,6 +544,29 @@ static func fly(app: App, kind: String, from: Vector2, n: int = 12) -> void:
 		t.parallel().tween_property(c, "scale", Vector2(0.5, 0.5), 0.42)
 		t.finished.connect(c.queue_free)
 
+## Something won that has no wallet (pass XP, blueprints, a chest, a paint): its icon and words pop up where it was
+## claimed, rise and fade (1.3 s, over the page: nothing waits for it). `delay`: one after the other.
+static func pop(app: App, kind: String, from: Vector2, words: String, delay: float = 0.0) -> void:
+	var chip := panel(row([icon(kind, 2.4, GO), text(words, 1.4, Color.WHITE, 800)], 0.6), Vector2(1.0, 0.5), Color(INK, 0.92), 0.8)
+	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chip.modulate.a = 0.0
+	app.overlay_layer.add_child(chip)
+	chip.reset_size()
+	chip.pivot_offset = chip.size * 0.5
+	# on the screen whatever the place pressed (a button at the edge)
+	var at := Vector2(clampf(from.x - chip.size.x * 0.5, r(0.5), screen.x * rem - chip.size.x - r(0.5)), clampf(from.y - chip.size.y - r(1.0), r(4.0), screen.y * rem - chip.size.y))
+	chip.position = at
+	chip.scale = Vector2(0.6, 0.6)
+	wake(int((delay + 1.4) * 1000.0))
+	var t := chip.create_tween()
+	t.tween_interval(delay)
+	t.tween_property(chip, "modulate:a", 1.0, 0.12)
+	t.parallel().tween_property(chip, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	t.tween_interval(0.5)
+	t.tween_property(chip, "position:y", at.y - r(4.0), 0.55).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	t.parallel().tween_property(chip, "modulate:a", 0.0, 0.55)
+	t.finished.connect(chip.queue_free)
+
 # --------------------------------------------------------------- buttons ---
 
 ## A plain button: "white", "dark", "go" (yellow), "buy" (green). A green one spends: a double tap's second press does

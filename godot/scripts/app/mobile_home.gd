@@ -159,32 +159,39 @@ static func nick() -> String:
 	var n := str(Settings.data.get("nickname", ""))
 	return n if n != "" else I18n.t("Driver")
 
-## Claims something and shows it: credits and coins fly from the button pressed to the wallet, the rest is said in a short note; a
-## car it unlocked gets a window. `give` claims, draws again what changed, and returns the lines of what it gave beside
-## credits and coins (none: []).
+## Claims something and shows it: credits and coins fly from the button pressed to the wallet, the rest pops up there
+## (MobileKit.pop: pass XP, blueprints, a paint); a car it unlocked gets a window. `give` claims, draws again what
+## changed, and returns the lines of what it gave beside credits and coins: [icon, words] each (or the words alone),
+## none: [].
 static func claim(app: App, give: Callable) -> void:
 	var credits := Progression.credits()
 	var coins := StoreScreen.coins()
 	var cars := Garage.owned().size()
 	var from := MobileKit.press_at
-	var lines: Array = give.call()
+	var lines: Array = give.call().map(func(l: Variant) -> Array: return l if l is Array else ["gift", str(l)])
 	if Progression.credits() > credits:
 		MobileKit.earn(app, "credit", from, credits)
 	if StoreScreen.coins() > coins:
 		MobileKit.earn(app, "coin", from, coins)
 	if Garage.owned().size() > cars:
-		MobileUI.reward_popup(app, I18n.t("New car"), lines.map(func(l: String) -> Array: return ["car-profile", l]))
-	elif not lines.is_empty():
-		app.toast(", ".join(PackedStringArray(lines)))
+		MobileUI.reward_popup(app, I18n.t("New car"), lines.map(func(l: Array) -> Array: return ["car-profile", l[1]]))
+		return
+	for i in lines.size():
+		# (one above the other)
+		MobileKit.pop(app, str(lines[i][0]), from - Vector2(0.0, i * MobileKit.r(3.6)), str(lines[i][1]), 0.15 + i * 0.18)
 
-## The lines beside the credits of [credits, pass XP, (blueprints)]: a goal's, the free bonus's.
+## The lines beside the credits of [credits, pass XP, (blueprints)]: a goal's, the free bonus's, a chest's.
 static func other_lines(r: Array) -> Array:
 	if r.is_empty():
 		return []
-	var out: Array = [I18n.t("{n} pass XP", {"n": r[1]})]
+	var out: Array = [["star", I18n.t("{n} pass XP", {"n": r[1]})]]
 	if r.size() > 2:
-		out.append(blueprint_text(r[2]))
+		out.append(["blueprint", blueprint_text(r[2])])
 	return out
+
+## A reward's icon by its kind (Progression's and Shop's [kind, n]).
+static func reward_icon(kind: String) -> String:
+	return {"credits": "credit", "coins": "coin", "blueprints": "blueprint", "passXp": "star", "paint": "paint-brush"}.get(kind, "gift")
 
 ## The free bonus: a rewarded ad placeholder, then credits and pass XP (every few hours).
 static func free_bonus(app: App, rerender: Callable) -> void:

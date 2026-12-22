@@ -222,6 +222,8 @@ static func _again(app: App, pos: int, race: bool, career: bool, ev: Dictionary,
 ## After the page: the rival beaten for the first time, then a cup completed or fully starred (phone polish item 27),
 ## else the rate-us prompt after a three-star race, or an interstitial when one is due (never after an ad).
 static func _after(app: App, ev: Dictionary, st: Dictionary, then: Callable) -> void:
+	# a cup's prize is paid with the race: its credits fly to the wallet with the race's (home)
+	st.credits = int(st.credits) + int(ev.get("cupDone", 0))
 	var cup := func() -> void:
 		if ev.has("cupDone") or ev.has("cupFull"):
 			MobileHome.cup_complete(app, ev, then)
