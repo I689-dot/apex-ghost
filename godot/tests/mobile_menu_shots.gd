@@ -402,7 +402,7 @@ func _booth() -> MobilePaint.Booth:
 func _tab(key: String) -> void:
 	_booth()._pick_cat(key)
 
-## The settings over the home (each page, some scrolled down to their foot), and the race's pause menu with the
+## The settings over the home (each page, some scrolled down to their foot, the account's dialogs), and the race's pause menu with the
 ## settings over it (a screen that is not the home: the veil in place of the studio).
 func _settings_screens() -> Array:
 	var ana := {"token": "x", "user": {"id": "me", "nick": "Ana Torres", "country": "ES", "abbr": "ANA", "kind": "guest"}}
@@ -428,6 +428,10 @@ func _settings_screens() -> Array:
 		["settings_account_offline", func() -> void: Account.current = null; await open.call("account"), 1.2],
 		["settings_account", func() -> void: Account.current = ana; await open.call("account"), 1.2],
 		["settings_account_foot", func() -> void: Account.current = ana; await open.call("account", 1.0), 0.5],
+		["settings_rename", func() -> void: Account.current = ana; await open.call("account"); SettingsPages._rename_modal(app, func() -> void: pass), 1.0],
+		["settings_password", func() -> void: Account.current = ana; await open.call("account"); SettingsPages._password_modal(app), 1.0],
+		["settings_delete", func() -> void: Account.current = ana; await open.call("account"); SettingsPages._delete_modal(app), 1.0],
+		["settings_profile", func() -> void: Account.current = ana; await open.call("account"); SocialUI.profile_modal(app, func() -> void: pass), 1.0],
 		["pause", func() -> void:
 			app.show_menu()
 			await get_tree().create_timer(2.0).timeout

@@ -363,30 +363,46 @@ class Pick:
 			step(1)
 			accept_event()
 
-## A PC widget shown on a phone's page (the controller's live view and button setup, the wheel's bindings): its words
-## in the menus' face and at least 1.25 rem, its buttons the menus' dark ones in sentence case, answering a press.
+## A PC widget shown on a phone's page (the controller's live view and button setup, the wheel's bindings, the
+## driver profile's fields): its words in the menus' face, at least 1.25 rem and in sentence case, its buttons and
+## lines the menus' dark ones, answering a press.
 static func skin(c: Control) -> Control:
+	var look := MobileKit.box(MobileKit.DARK, 0.6, Vector2(1.1, 0.0))
+	var size := roundi(MobileKit.r(1.3))
 	for n: Node in c.find_children("*", "", true, false) + [c]:
-		if n is Button:
+		if n is LineEdit:
+			var e := n as LineEdit
+			e.add_theme_stylebox_override("normal", MobileKit.box(Color(1, 1, 1, 0.1), 0.6, Vector2(1.0, 0.0)))
+			e.add_theme_stylebox_override("focus", MobileKit.box(Color(1, 1, 1, 0.0), 0.6, Vector2(1.0, 0.0), 0.2, MobileKit.GO))
+			e.add_theme_font_override("font", MobileKit.font(700))
+			e.add_theme_font_size_override("font_size", size)
+			e.custom_minimum_size.y = MobileKit.r(3.9)
+		elif n is Button:
 			var b := n as Button
-			var look := MobileKit.box(MobileKit.DARK, 0.6, Vector2(1.1, 0.0))
 			for st: String in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
 				b.add_theme_stylebox_override(st, look)
 			b.add_theme_stylebox_override("focus", MobileKit.ring(look))
 			b.add_theme_font_override("font", MobileKit.font(700))
-			b.add_theme_font_size_override("font_size", roundi(MobileKit.r(1.3)))
+			b.add_theme_font_size_override("font_size", size)
 			for k: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
 				b.add_theme_color_override(k, Color.WHITE)
-			b.custom_minimum_size.y = MobileKit.r(3.4)
-			# (UIKit.button wrote its words in capitals)
-			b.text = b.text.substr(0, 1) + b.text.substr(1).to_lower()
+			b.custom_minimum_size.y = MobileKit.r(3.9 if b is OptionButton or b is ColorPickerButton else 3.4)
+			# (UIKit.button wrote its words in capitals; a list's choice or a colour keeps its own)
+			if b.get_class() == "Button":
+				b.text = _sentence(b.text)
 			MobileKit.feel(b, look)
 		elif n is Label:
 			var l := n as Label
 			var px := l.get_theme_font_size("font_size")
 			l.add_theme_font_override("font", MobileKit.font(600))
 			l.add_theme_font_size_override("font_size", roundi(MobileKit.r(1.45 if px >= 18 else 1.25)))
+			# (a PC heading in capitals: UIW.h3, UIW.field; a code of three letters stays as it is)
+			if l.text.length() > 3 and l.text == l.text.to_upper():
+				l.text = _sentence(l.text)
 	return c
+
+static func _sentence(t: String) -> String:
+	return t.substr(0, 1) + t.substr(1).to_lower()
 
 # --------------------------------------------------------------- account ---
 

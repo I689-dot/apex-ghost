@@ -246,19 +246,61 @@ static func _sign_in(col: Control, app: App, u: Dictionary, refresh: Callable) -
 		await Account.logout()
 		app.show_start()), I18n.t("Back to the sign-in screen (Continue as {nick} brings you back).", {"nick": str(u.nick)}) if kind != "password" else I18n.t("Back to the sign-in screen.")))
 
-static func _rename_modal(app: App, refresh: Callable) -> void:
-	var m := UIW.modal(app.overlay_layer, 460)
-	var body: VBoxContainer = m.body
+# ---------------------------------------------------------------- dialogs ---
+
+## A dialog of the account page: the phone menus' window, or the PC's with its head. {root, body, close}.
+static func _dialog(app: App, title: String, width: int, kicker: String = "", phone_w: float = 44.0) -> Dictionary:
+	if app.mobile_layout():
+		var k := MobileKit.modal(app, title, Callable(), phone_w)
+		if kicker != "":
+			(k.body as VBoxContainer).add_child(MobileKit.text(kicker, 1.4, MobileKit.SOFT, 700))
+		return k
+	var m := UIW.modal(app.overlay_layer, width)
 	var close := func() -> void: m.root.queue_free()
-	UIW.modal_head(body, I18n.t("Driver name"), close)
-	var nick := LineEdit.new()
-	nick.max_length = 16
-	nick.text = str(Account.account().user.nick)
-	body.add_child(UIW.field(I18n.t("2 to 16 letters, numbers, spaces, _ . -"), nick))
+	UIW.modal_head(m.body, title, close, kicker)
+	return {"root": m.root, "body": m.body, "close": close}
+
+## A line to type in, in the dialog's look.
+static func _line(phone: bool, most: int, secret: bool = false) -> LineEdit:
+	var l: LineEdit = MobileKit.Edit.new("", most, 1.5) if phone else LineEdit.new()
+	l.secret = secret
+	l.max_length = most
+	return l
+
+## A line with its name over it.
+static func _field(phone: bool, label: String, c: Control) -> Control:
+	if not phone:
+		return UIW.field(label, c)
+	var f := MobileKit.col([MobileKit.wrap(MobileKit.text(label, 1.3, MobileKit.SOFT, 700)), c], 0.4)
+	# (two side by side: their lines level whatever their names take)
+	f.alignment = BoxContainer.ALIGNMENT_END
+	f.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return f
+
+## Where the server's answer is told when it says no.
+static func _error(phone: bool, wrap: bool = true) -> Label:
+	if phone:
+		return MobileKit.wrap(MobileKit.text("", 1.3, MobileProfile.BAD, 600))
 	var err := UIKit.label("", 15, UIKit.BAD)
-	err.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if wrap:
+		err.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	return err
+
+## The dialog's main button.
+static func _go(phone: bool, text: String) -> Button:
+	return MobileKit.btn(text, "go", Callable(), {"h": 4.6}) if phone else UIKit.button(text, Callable(), true)
+
+static func _rename_modal(app: App, refresh: Callable) -> void:
+	var phone := app.mobile_layout()
+	var m := _dialog(app, I18n.t("Driver name"), 460)
+	var body: VBoxContainer = m.body
+	var close: Callable = m.close
+	var nick := _line(phone, 16)
+	nick.text = str(Account.account().user.nick)
+	body.add_child(_field(phone, I18n.t("2 to 16 letters, numbers, spaces, _ . -"), nick))
+	var err := _error(phone)
 	body.add_child(err)
-	var go := UIKit.button(I18n.t("Save"), Callable(), true)
+	var go := _go(phone, I18n.t("Save"))
 	var save := func() -> void:
 		go.disabled = true
 		var r: Dictionary = await Account.rename(nick.text)
@@ -277,26 +319,24 @@ static func _rename_modal(app: App, refresh: Callable) -> void:
 		nick.grab_focus.call_deferred()
 
 static func _password_modal(app: App) -> void:
-	var m := UIW.modal(app.overlay_layer, 460)
+	var phone := app.mobile_layout()
+	var m := _dialog(app, I18n.t("New password"), 460, "", 54.0)
 	var body: VBoxContainer = m.body
-	var close := func() -> void: m.root.queue_free()
-	UIW.modal_head(body, I18n.t("New password"), close)
-	var old := LineEdit.new()
-	old.secret = true
-	old.max_length = 72
-	var nw := LineEdit.new()
-	nw.secret = true
-	nw.max_length = 72
-	var again := LineEdit.new()
-	again.secret = true
-	again.max_length = 72
-	body.add_child(UIW.field(I18n.t("Current password"), old))
-	body.add_child(UIW.field(I18n.t("New password") + "  (" + I18n.t("4 to 72 characters") + ")", nw))
-	body.add_child(UIW.field(I18n.t("New password again"), again))
-	var err := UIKit.label("", 15, UIKit.BAD)
-	err.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var close: Callable = m.close
+	var old := _line(phone, 72, true)
+	var nw := _line(phone, 72, true)
+	var again := _line(phone, 72, true)
+	body.add_child(_field(phone, I18n.t("Current password"), old))
+	var fields := [_field(phone, I18n.t("New password") + "  (" + I18n.t("4 to 72 characters") + ")", nw), _field(phone, I18n.t("New password again"), again)]
+	# (a phone: the new one and again side by side, the window within its height)
+	if phone:
+		body.add_child(MobileKit.row(fields, 1.0))
+	else:
+		for f: Control in fields:
+			body.add_child(f)
+	var err := _error(phone)
 	body.add_child(err)
-	var go := UIKit.button(I18n.t("Change password"), Callable(), true)
+	var go := _go(phone, I18n.t("Change password"))
 	go.pressed.connect(func() -> void:
 		if nw.text != again.text:
 			err.text = I18n.t("The new passwords are not the same.")
@@ -315,28 +355,32 @@ static func _password_modal(app: App) -> void:
 	old.grab_focus.call_deferred()
 
 static func _delete_modal(app: App) -> void:
-	var m := UIW.modal(app.overlay_layer, 480)
+	var phone := app.mobile_layout()
+	var m := _dialog(app, I18n.t("Delete account"), 480, str(Account.account().user.nick))
 	var body: VBoxContainer = m.body
-	var close := func() -> void: m.root.queue_free()
-	UIW.modal_head(body, I18n.t("Delete account"), close, str(Account.account().user.nick))
-	var t := UIW.muted(I18n.t("Your account, your laps and results on the leaderboards and your friends list are deleted from the server for good. This cannot be undone."))
+	var close: Callable = m.close
+	var t := MobileKit.wrap(MobileKit.text("", 1.35, MobileKit.SOFT, 500)) if phone else UIW.muted("")
+	t.text = I18n.t("Your account, your laps and results on the leaderboards and your friends list are deleted from the server for good. This cannot be undone.")
 	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body.add_child(t)
-	var pw := LineEdit.new()
-	pw.secret = true
-	pw.max_length = 72
+	var pw := _line(phone, 72, true)
 	# (a guest's proof is its device key, a Play Games player's the Play Games sign-in: only the first accounts type it)
 	if Account.kind() == "password":
-		body.add_child(UIW.field(I18n.t("Your password"), pw))
-	var sure := UIW.row(I18n.t("I understand it cannot be undone"), UIW.switch(false, func(_on: bool) -> void: pass))
-	body.add_child(sure)
-	var err := UIKit.label("", 15, UIKit.BAD)
+		body.add_child(_field(phone, I18n.t("Your password"), pw))
+	var sure := {"on": false}
+	var tick := func(on: bool) -> void: sure.on = on
+	body.add_child(_tick(I18n.t("I understand it cannot be undone"), tick) if phone else UIW.row(I18n.t("I understand it cannot be undone"), UIW.switch(false, tick)))
+	var err := _error(phone, false)
 	body.add_child(err)
-	var go := UIKit.button(I18n.t("Delete my account"), Callable(), false)
-	go.add_theme_color_override("font_color", UIKit.BAD)
+	var go: Button
+	if phone:
+		go = MobileKit.btn(I18n.t("Delete my account"), "dark", Callable(), {"h": 4.6})
+		(go.find_children("*", "Label", true, false)[0] as Label).add_theme_color_override("font_color", MobileKit.HOT)
+	else:
+		go = UIKit.button(I18n.t("Delete my account"), Callable(), false)
+		go.add_theme_color_override("font_color", UIKit.BAD)
 	go.pressed.connect(func() -> void:
-		var sw: UIW.Switch = sure.find_children("*", "", true, false).filter(func(n: Node) -> bool: return n is UIW.Switch).front()
-		if not sw.button_pressed:
+		if not sure.on:
 			err.text = I18n.t("Tick the box first.")
 			return
 		go.disabled = true
@@ -353,3 +397,23 @@ static func _delete_modal(app: App) -> void:
 		else:
 			err.text = ErrorText.plain(I18n.t(str(r.error))))
 	body.add_child(go)
+
+## A box to tick with what it says beside it, on a phone: a press ticks it or not.
+static func _tick(words: String, on: Callable) -> Control:
+	var st := {"on": false}
+	var mark := MobileKit.icon("check", 1.8, MobileKit.INK)
+	mark.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var box := MobileKit.panel(mark, Vector2.ZERO, Color(1, 1, 1, 0.12), 0.5)
+	box.custom_minimum_size = MobileKit.v(2.8, 2.8)
+	box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mark.visible = false
+	var l := MobileKit.wrap(MobileKit.text(words, 1.4, Color.WHITE, 700))
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var b := MobileKit.Tap.new(MobileKit.box(Color(1, 1, 1, 0.06), 0.7, Vector2(1.0, 0.6)), MobileKit.row([box, l], 1.0), MobileKit.v(0.0, 4.6))
+	b.pressed.connect(func() -> void:
+		st.on = not st.on
+		mark.visible = st.on
+		box.add_theme_stylebox_override("panel", MobileKit.box(MobileKit.GO if st.on else Color(1, 1, 1, 0.12), 0.5))
+		on.call(st.on))
+	return b
