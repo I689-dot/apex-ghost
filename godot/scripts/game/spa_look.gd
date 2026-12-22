@@ -11,7 +11,7 @@ extends RefCounted
 ## is a detail mask of Assetto Corsa's multi-layer shader, not transparency.
 
 ## The same treatment for another circuit (the user, 2026-11-18: the Nürburgring as Spa): a profile overrides the
-## tables below by key (NurburgringLook.PROFILE, SilverstoneLook.PROFILE, ZandvoortLook.PROFILE, NordschleifeLook, BarcelonaLook.PROFILE, ShanghaiLook.PROFILE); Spa's profile is empty, so Spa reads these constants as before.
+## tables below by key (NurburgringLook.PROFILE, SilverstoneLook.PROFILE, ZandvoortLook.PROFILE, BarcelonaLook.PROFILE, ShanghaiLook.PROFILE); Spa's profile is empty, so Spa reads these constants as before.
 ## use() picks the profile for a track. What a surface looks like is not a profile's: the light and every kind of
 ## surface's colour are the whole game's (WorldColours), a profile says which material is which surface.
 static var profile: Dictionary = {}
@@ -22,7 +22,7 @@ static func use(track_data: Dictionary) -> bool:
 	if id == "spa":
 		profile = {}
 		return true
-	if map == "nurburgring" or id.begins_with("nurburgring_gp") or id == "nurburgring_short":
+	if map == "nurburgring" or id.begins_with("nurburgring_gp"):
 		profile = NurburgringLook.PROFILE
 		return true
 	if map == "silverstone":
@@ -30,9 +30,6 @@ static func use(track_data: Dictionary) -> bool:
 		return true
 	if map == "zandvoort":
 		profile = ZandvoortLook.PROFILE
-		return true
-	if map == "nordschleife":
-		profile = NordschleifeLook.profile()
 		return true
 	if map == "barcelona":
 		profile = BarcelonaLook.PROFILE

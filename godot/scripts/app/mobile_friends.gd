@@ -75,7 +75,7 @@ static func fill(app: App, list: ScrollContainer, got: Dictionary, refresh: Call
 	# race invitations first (the user, 2026-11-24: "allow users to send invitations to races to other friends")
 	for inv: Dictionary in got.invites:
 		var room := str(inv.room)
-		col.add_child(_row(_helmet(str(inv.get("from_id", inv.nick))), str(inv.nick), I18n.t("invites you to race"), MobileKit.GO, [MobileKit.btn(I18n.t("Join"), "go", func() -> void: go(app, room), _size())], true))
+		col.add_child(_row(helmet(str(inv.get("from_id", inv.nick))), str(inv.nick), I18n.t("invites you to race"), MobileKit.GO, [MobileKit.btn(I18n.t("Join"), "go", func() -> void: go(app, room), _size())], true))
 	var all := (got.friends as Array).duplicate()
 	all.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return _rank(a) < _rank(b) or (_rank(a) == _rank(b) and str(a.nick).naturalnocasecmp_to(str(b.nick)) < 0))
 	if all.is_empty():
@@ -100,7 +100,7 @@ static func _size() -> Dictionary:
 
 ## A driver's helmet, always the same one for their id: from its MD5 (stable across runs, never the engine's object
 ## ids; String.hash() mod 8 is only the sum of the letters: most names fell on the same two helmets).
-static func _helmet(id: String) -> Control:
+static func helmet(id: String) -> Control:
 	var h := MobileKit.picture("helmet_%d" % (1 + id.md5_buffer()[0] % HELMETS), 4.2, 4.2)
 	h.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	return h
@@ -145,10 +145,10 @@ static func _friend(app: App, f: Dictionary, refresh: Callable) -> Control:
 	if f.status == "incoming":
 		act.call(I18n.t("Accept"), "go", Account.accept_friend.bind(id), _size())
 		act.call("", "dark", Account.remove_friend.bind(id), close.merged({"tip": I18n.t("Decline")}))
-		return _row(_helmet(id), nick, I18n.t("wants to be your friend"), MobileKit.HOT, actions, true)
+		return _row(helmet(id), nick, I18n.t("wants to be your friend"), MobileKit.HOT, actions, true)
 	if f.status == "outgoing":
 		act.call(I18n.t("Cancel"), "dark", Account.remove_friend.bind(id), _size())
-		return _row(_helmet(id), nick, I18n.t("Request sent"), AWAY, actions)
+		return _row(helmet(id), nick, I18n.t("Request sent"), AWAY, actions)
 	var room: Variant = p.get("room") if p != null else null
 	if room != null and p.state == "lobby":
 		actions.append(MobileKit.btn(I18n.t("Join"), "white", func() -> void: go(app, str(room)), _size()))
@@ -157,7 +157,7 @@ static func _friend(app: App, f: Dictionary, refresh: Callable) -> Control:
 	elif p != null and p.state == "menu":
 		actions.append(MobileKit.btn(I18n.t("Invite"), "white", func() -> void: create(app, id, nick), _size()))
 	actions.append(MobileKit.square("x", I18n.t("Remove friend"), func() -> void: _remove(app, id, nick, refresh), false, Color(1, 1, 1, 0.0), MobileKit.SOFT))
-	var out := _row(_helmet(id), nick, SocialUI.where(p, app) if p != null else I18n.t("Offline") + ago(f.get("lastSeen")),
+	var out := _row(helmet(id), nick, SocialUI.where(p, app) if p != null else I18n.t("Offline") + ago(f.get("lastSeen")),
 		AWAY if p == null else (MobileKit.GO if p.state == "racing" else MobileKit.BUY), actions)
 	if p == null:
 		out.modulate.a = 0.8

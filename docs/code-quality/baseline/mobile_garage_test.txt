@@ -1,0 +1,42 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+[boot] settings
+[boot] settings loaded
+[boot] packs
+[boot] app
+[boot] layers
+[boot] data
+[boot] audio
+[boot] graphics
+[boot] input
+[boot] start screen
+ok   the garage opens on the car you drive
+ok   another car chosen: the same page, the car in the studio changed
+ok   there is a "Drive this car"
+ok   driven now, in its own paint
+ok   a locked car cannot be driven or upgraded
+ok   there is a "Buy"
+ok   30,000 credits for 120,000: not sold
+ok   and it says 90,000 are missing
+ok   back closes it
+ok   Owned: 2 cars
+ok   Epic: 2 cars
+ok   "vogt": 2 cars
+ok   there is a "Upgrade"
+ok   Upgrade opens the parts' page
+ok   back: the garage, on the same car
+ok   opened from the home: back to it (menu)
+ok   opened from the results: they come back as they were
+ok   gone home from there: the results are freed
+ok   a car not shown yet: its entrance over the garage
+ok   a tap goes to its end
+ok   there is a "Drive it"
+ok   Drive it: your car, on the home
+ok   shown once
+ok   painted: that car, not the one you drive
+ok   a locked design: on the car, not saved; what wins it is shown
+ok   the number goes round after 99
+ok   there is a "Done"
+ok   Done: back to the garage it was opened from
+0 failures
+exit=0 seconds=18

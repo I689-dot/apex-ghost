@@ -19,7 +19,7 @@ func _run() -> void:
 	var cam := vp.get_node("cam") as Camera3D
 	for i in cars.size():
 		var e: Dictionary = cars[i]
-		var v := CarStudio._car(e, CarStudio.my_livery(), true)
+		var v := CarStudio._car(e, CarStudio.my_livery(), CarStudio.NEAR)
 		if v == null:
 			continue
 		vp.add_child(v)

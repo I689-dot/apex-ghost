@@ -53,6 +53,7 @@ var graphics: Graphics = null
 var _ui_key := ""
 
 func _ready() -> void:
+	_show_boot_logo()
 	# a phone's CPU: the vehicle model runs at 60 Hz (the lap time holds within 0.3 % of 120 Hz)
 	if OS.has_feature("mobile"):
 		Engine.physics_ticks_per_second = 60
@@ -93,6 +94,8 @@ func _ready() -> void:
 	if auto == "intro" or (auto == "" and Settings.data.get("introCinematic", true)):
 		_play_intro()
 		print("[boot] intro")
+	else:
+		_end_boot_logo()
 	# the dev tours (DevTours): run once the app has started
 	if auto == "intro":
 		(func() -> void: DevTours.intro_shots(self)).call_deferred()
@@ -100,6 +103,41 @@ func _ready() -> void:
 		(func() -> void: DevTours.ui(self)).call_deferred()
 	elif auto != "":
 		(func() -> void: DevTours.solo(self)).call_deferred()
+
+## The game's logo from the launch until there is something to see: the engine's own splash shows the same picture
+## (project.godot boot_splash), and this one takes over from it. Before, the splash was black, then the window's grey
+## showed while the opening's car loaded with the menus hidden (the user, 2026-12-22).
+const BOOT_LOGO := "res://assets_static/ui/boot.png"
+const BOOT_BG := Color(0.0196, 0.0196, 0.0235)
+var _boot_logo: CanvasLayer = null
+
+func _show_boot_logo() -> void:
+	_boot_logo = CanvasLayer.new()
+	_boot_logo.layer = 120
+	var cover := ColorRect.new()
+	cover.color = BOOT_BG
+	UIKit.full(cover)
+	var logo := TextureRect.new()
+	logo.texture = load(BOOT_LOGO) as Texture2D
+	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	UIKit.full(logo)
+	cover.add_child(logo)
+	_boot_logo.add_child(cover)
+	add_child(_boot_logo)
+
+## It fades off what is ready under it.
+func _end_boot_logo() -> void:
+	if _boot_logo == null:
+		return
+	var layer := _boot_logo
+	_boot_logo = null
+	var cover := layer.get_child(0) as Control
+	cover.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	(cover.get_child(0) as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var t := cover.create_tween()
+	t.tween_property(cover, "modulate:a", 0.0, 0.3)
+	t.tween_callback(layer.queue_free)
 
 func _build_layers() -> void:
 	bg = CanvasLayer.new()
@@ -238,7 +276,7 @@ func set_ui(c: Control) -> void:
 			keep.insert(0, n.get_index())
 			n = n.get_parent()
 	# the phone: the page left fades back under the new one, whose parts come in on their own (MobileKit.enter)
-	var phone := mobile_layout() and (screen == "menu" or screen.begins_with("m_") or screen == "results" or c is MobileRaceSetup.Page or c is MobileLoading)
+	var phone := mobile_layout() and (screen == "menu" or screen.begins_with("m_") or screen == "results" or c is MobileRaceSetup.Page or c is MobileLoading or c is MobileLobby.Page or c is MobileBriefing.Page)
 	for ch in ui.get_children():
 		if phone and key != _ui_key and ch == old:
 			MobileKit.leave(old, leaving)
@@ -264,7 +302,7 @@ func _restore_focus(root: Control, path: PackedInt32Array, hidden: bool) -> void
 			n = null
 			break
 		n = n.get_child(i)
-	if n != null and n != root and n is Control and (n as Control).focus_mode != Control.FOCUS_NONE and (n as Control).is_visible_in_tree():
+	if n != null and n != root and n is Control and (n as Control).get_focus_mode_with_override() != Control.FOCUS_NONE and (n as Control).is_visible_in_tree():
 		(n as Control).grab_focus(hidden)
 	elif get_viewport().gui_get_focus_owner() == null or not root.is_ancestor_of(get_viewport().gui_get_focus_owner()):
 		UIW.focus_first(root)
@@ -526,12 +564,14 @@ func _auto_fill() -> void:
 	if _alone_since == 0.0:
 		_alone_since = Time.get_ticks_msec()
 		var t := get_tree().create_timer(15.0)
-		var for_conn := conn
+		# (the connection by its id: held itself, it was freed when the room was left within 15 s, and the timer read
+		# a freed capture)
+		var for_conn := conn.get_instance_id()
 		_fill_timer = t
 		t.timeout.connect(func() -> void:
 			# only for the room it was started in: a room left within 15 s had its timer fill the next one (a solo
 			# lobby got 7 AI cars: the audit, A-APP-3)
-			if _fill_timer != t or conn != for_conn or room.is_empty() or room.phase != "lobby" or _filled:
+			if _fill_timer != t or conn == null or conn.get_instance_id() != for_conn or room.is_empty() or room.phase != "lobby" or _filled:
 				return
 			if room.players.filter(func(p: Dictionary) -> bool: return not p.bot).size() > 1 or room.players.any(func(p: Dictionary) -> bool: return p.bot):
 				return
@@ -551,7 +591,7 @@ func show_lobby() -> void:
 		return
 	screen = "lobby"
 	_drop_session()
-	if not MobileRaceSetup.wanted(self):
+	if not MobileRaceSetup.wanted(self) and not MobileLobby.wanted(self):
 		set_backdrop("straight", room.get("conditions", {}).get("trackId", ""))
 	if room.get("phase", "") == "briefing":
 		render_briefing()
@@ -570,7 +610,7 @@ func _drop_session() -> void:
 func render_lobby() -> void:
 	if room.is_empty() or conn == null:
 		return
-	if screen == "lobby" and not MobileRaceSetup.wanted(self):
+	if screen == "lobby" and not MobileRaceSetup.wanted(self) and not MobileLobby.wanted(self):
 		set_backdrop("straight", room.conditions.trackId)
 	var mine := my_info()
 	# the room shows everyone's starting tyres: tell it ours (saved from last time)
@@ -583,10 +623,19 @@ func render_lobby() -> void:
 		if not MobileRaceSetup.refreshed(self):
 			set_ui(MobileRaceSetup.build(self))
 		return
+	# a phone's room with other people: its own page (MobileLobby), drawn again only where the room changed
+	if MobileLobby.wanted(self):
+		if not MobileLobby.refreshed(self):
+			set_ui(MobileLobby.build(self))
+		return
 	set_ui(LobbyScreen.build(self))
 
 func render_watch() -> void:
 	screen = "watch"
+	if MobileLobby.wanted(self):
+		if not MobileLobby.refreshed(self):
+			set_ui(MobileLobby.build(self))
+		return
 	set_ui(LobbyScreen.build_watch(self))
 
 func render_briefing() -> void:
@@ -608,6 +657,10 @@ func render_briefing() -> void:
 	if MobileRaceSetup.wanted(self):
 		if not mine.get("briefed", false):
 			send({"t": "briefed"})
+		return
+	if MobileBriefing.wanted(self):
+		if not MobileBriefing.refreshed(self):
+			set_ui(MobileBriefing.build(self))
 		return
 	set_backdrop("aerial", room.conditions.trackId)
 	set_ui(BriefingScreen.build_briefing(self))
@@ -824,6 +877,9 @@ func set_pause(open: bool) -> void:
 		pause_ui = null
 	if not open:
 		return
+	if mobile_layout():
+		_phone_pause()
+		return
 	var m := UIW.modal(overlay_layer, 440)
 	pause_ui = m.root
 	var b: VBoxContainer = m.body
@@ -843,6 +899,31 @@ func set_pause(open: bool) -> void:
 			session.request_reset()))
 	b.add_child(UIKit.button(I18n.t("Settings"), open_settings))
 	b.add_child(UIKit.button(I18n.t("Leave race"), leave))
+
+## The pause menu on a phone: the menus' window and buttons (MobileKit), each button doing what the PC's does. Built
+## when it opens, nothing in it runs per frame.
+func _phone_pause() -> void:
+	var m := MobileKit.modal(self, I18n.t("Paused"), func() -> void: if session != null: session.toggle_pause(false), 36.0)
+	pause_ui = m.root
+	# the session's own Esc closes the pause menu: App.go_back leaves it alone
+	pause_ui.remove_meta("modal")
+	pause_ui.remove_meta("close")
+	var b: VBoxContainer = m.body
+	b.add_child(MobileKit.wrap(MobileKit.text(I18n.t("The race keeps running."), 1.4, MobileKit.SOFT, 500)))
+	# (five of them in a race with a replay: at 5 rem they ran off a Pixel's screen, 2026-12-22)
+	var big := {"h": 4.2, "size": 1.5}
+	b.add_child(UIW.default_focus(MobileKit.btn(I18n.t("Resume"), "go", func() -> void: if session != null: session.toggle_pause(false), big.merged({"icon": "play"}))))
+	if session != null and session.replay.size() >= 40:
+		b.add_child(MobileKit.btn(I18n.t("Replay"), "dark", func() -> void:
+			session.toggle_pause(false)
+			session.open_replay(), big.merged({"icon": "video"})))
+	b.add_child(MobileKit.btn(I18n.t("Reset to track (+5 s penalty)"), "dark", func() -> void:
+		if session != null:
+			session.toggle_pause(false)
+			session.request_reset(), big.merged({"icon": "arrows-clockwise"})))
+	b.add_child(MobileKit.btn(I18n.t("Settings"), "dark", open_settings, big.merged({"icon": "gear-six"})))
+	b.add_child(MobileKit.btn(I18n.t("Leave race"), "dark", leave, big.merged({"icon": "arrow-right"})))
+	UIW.focus_first.call_deferred(pause_ui)
 
 ## The replay's control bar (RaceSession.open_replay / close_replay).
 func set_replay(open: bool) -> void:
@@ -956,6 +1037,7 @@ func _play_intro() -> void:
 	# A-HEALTH-1)
 	var pool: Array = cars.cars.filter(func(c: Dictionary) -> bool: return c.get("role", "") != "safety")
 	if pool.is_empty():
+		_end_boot_logo()
 		return
 	var entry: Dictionary = pool[randi() % pool.size()]
 	# the studio is drawn by itself: the menu and its backdrop wait under it
@@ -972,6 +1054,7 @@ func _play_intro() -> void:
 		print("[boot] intro: %s not loaded after 8 s, skipped" % entry.id)
 		bg.visible = true
 		ui.visible = true
+		_end_boot_logo()
 		return
 	# (held, not read: the threaded load's result must stay referenced until the intro loads it from the cache, else
 	# it is freed at once and loaded again on the main thread)
@@ -992,6 +1075,7 @@ func _play_intro() -> void:
 		intro.queue_free()
 		Assets.forget_car_model(entry, 1, false))
 	intro.play()
+	_end_boot_logo()
 
 ## A finger on the menus: they draw at the display's rate for a while (MobileKit.lively).
 func _input(e: InputEvent) -> void:
@@ -1030,8 +1114,11 @@ func go_back() -> bool:
 		"career":
 			show_menu()
 			return true
-		"lobby":
-			if LobbyScreen.back_page():
+		"lobby", "watch":
+			# a phone's room: from its race settings to the room, from the room out (MobileLobby)
+			if MobileLobby.back(self):
+				return true
+			if screen == "lobby" and LobbyScreen.back_page():
 				render_lobby()
 				return true
 		"menu":

@@ -146,7 +146,7 @@ func _modes_shots() -> Array:
 				Championship.save(c)
 			MobileChampionship.show(app), 1.4],
 		["quick", func() -> void: MobileModes.quick(app, "spa"), 2.0],
-		["quick_long", func() -> void: MobileModes.quick(app, "nurburgring_short"), 2.0],
+		["quick_long", func() -> void: MobileModes.quick(app, "valle_serena"), 2.0],
 		["car_picker", func() -> void: MobileRaceSetup._car_picker(app), 2.0],
 		["setup_cup", func() -> void:
 			Progression.set_event("d_trophy", 3)
@@ -155,7 +155,7 @@ func _modes_shots() -> Array:
 			Progression.clear_event()
 			await MobileModes.time_trial(app), 2.0],
 		["loading", func() -> void: await _loading({"trackId": "monza", "kind": "race", "laps": 3}, false), 3.0],
-		["loading_quali", func() -> void: await _loading({"trackId": "nurburgring_short", "kind": "qualifying"}, false), 1.5],
+		["loading_quali", func() -> void: await _loading({"trackId": "nurburgring_gp_2022", "kind": "qualifying"}, false), 1.5],
 		["loading_rival", func() -> void: await _loading({"trackId": "shanghai", "kind": "race", "laps": 2}, true), 1.5],
 		["won", func() -> void:
 			Progression.clear_event()
@@ -264,7 +264,108 @@ func _screens() -> Array:
 			for b: Node in app.ui.find_children("*", "Button", true, false):
 				if b is MobileKit.Tap and b.find_children("*", "Label", true, false).any(func(l: Label) -> bool: return l.text == I18n.t("Shop")):
 					(b as Button).button_down.emit(), 0.07],
-	] + _modes_shots() + _shop_screens() + _driver_screens()
+	] + _modes_shots() + _shop_screens() + _driver_screens() + _settings_screens() + _room_shots()
+
+# ------------------------------------------------------------------ rooms ---
+
+const DRIVERS := ["Maximilian Obers", "Sem van Doorn", "Lucas Moreau", "WWWWWWWWWWWWWWWW", "Harry Ashdown"]
+var _fakes: Array = []
+
+## A room with other people on this phone's own RoomCore (LocalRoom under a code; `online`: shown as a room of the
+## game's server): `people` made-up drivers besides you, `bots` AI drivers; you host it, or the first of them does.
+## Each made-up driver takes a car; `ready` of them are ready, the last `away` have gone.
+func _room(people: int, bots: int, host: bool, ready: int = 0, away: int = 0, online: bool = true, watch: bool = false) -> void:
+	if app.conn != null:
+		app.teardown_connection()
+	_fakes.clear()
+	LocalRoom.create("K7P4Q")
+	var ids: Array = CarsDb.selectable().map(func(c: Dictionary) -> String: return c.id)
+	ids.erase(VANGUARD)
+	if not host and people > 0:
+		_fake(DRIVERS[0])
+	await app.join("K7P4Q", "Alex Moreno", watch)
+	for i in range(0 if host else 1, people):
+		_fake(DRIVERS[i % DRIVERS.size()])
+	for i in _fakes.size():
+		_say(_fakes[i], {"t": "selectCar", "carId": ids[i * 3 % ids.size()]})
+		_say(_fakes[i], {"t": "setTyre", "tyre": ["soft", "medium", "hard", "wet"][i % 4]})
+		if i < ready:
+			_say(_fakes[i], {"t": "ready", "ready": true})
+	var host_conn: Variant = null if host else _fakes[0]
+	for i in bots:
+		if host_conn == null:
+			app.send({"t": "addBot"})
+		else:
+			_say(host_conn, {"t": "addBot"})
+	if host_conn != null:
+		_say(host_conn, {"t": "setConditions", "trackId": "spa"})
+	else:
+		app.send({"t": "setConditions", "trackId": "spa"})
+	for i in away:
+		LocalRoom.room.on_close(_fakes[_fakes.size() - 1 - i])
+	if online:
+		# (the page is drawn again as a room of the server's: its code, the public room's switch)
+		LocalRoom.hosted_code = ""
+		app.set_ui(MobileLobby.build(app))
+	await get_tree().create_timer(0.8).timeout
+
+func _fake(nick: String) -> RoomConn:
+	# (no callables: the room, a static, outlives this script, and lambdas of a freed script in it crashed the exit)
+	var c := RoomConn.new("fake-%d" % _fakes.size())
+	LocalRoom.room.on_message(c, JSON.stringify({"t": "hello", "v": Const.PROTOCOL_VERSION, "nick": nick, "session": null}))
+	_fakes.append(c)
+	return c
+
+func _say(c: RoomConn, m: Dictionary) -> void:
+	LocalRoom.room.on_message(c, JSON.stringify(m))
+
+func _lobby() -> MobileLobby.Page:
+	return app.ui.get_child(-1) as MobileLobby.Page
+
+func _room_shots() -> Array:
+	return [
+		["room_1", func() -> void: await _room(0, 0, true), 1.4],
+		["room_4_host", func() -> void: await _room(3, 0, true, 1, 1), 1.4],
+		["room_4_guest", func() -> void:
+			await _room(3, 0, false, 2)
+			app.send({"t": "ready", "ready": true}), 1.4],
+		["room_12", func() -> void: await _room(4, 7, true, 3), 1.4],
+		["room_hosted", func() -> void: await _room(2, 1, true, 1, 0, false), 1.4],
+		["room_chat", func() -> void:
+			await _room(3, 0, false, 1)
+			_say(_fakes[1], {"t": "chat", "text": "Ready when you are. Spa in the wet would be fun."})
+			await get_tree().create_timer(0.1).timeout
+			_say(_fakes[0], {"t": "chat", "text": "Two minutes, I am changing the conditions"})
+			await get_tree().create_timer(0.8).timeout
+			app.send({"t": "chat", "text": "gg everyone"})
+			await get_tree().create_timer(0.2).timeout
+			_lobby()._open_chat(), 1.0],
+		["room_cars", func() -> void:
+			await _room(3, 0, true)
+			_lobby()._pick_car(), 2.0],
+		["room_session", func() -> void:
+			await _room(2, 0, true)
+			_lobby().show_view("settings"), 1.2],
+		["room_conditions", func() -> void:
+			_lobby()._section = "conditions"
+			_lobby().refresh(), 1.2],
+		["room_circuit", func() -> void:
+			_lobby()._section = "circuit"
+			_lobby().refresh(), 1.6],
+		["room_rules_guest", func() -> void:
+			await _room(2, 0, false)
+			_lobby().show_view("settings")
+			_lobby()._section = "rules"
+			_lobby().refresh(), 1.2],
+		["room_watch", func() -> void: await _room(3, 2, false, 2, 0, true, true), 1.4],
+		["briefing", func() -> void:
+			await _room(3, 2, true, 3)
+			app.send({"t": "setRules", "rules": {"fuel": true, "pitWindow": true}})
+			app.send({"t": "ready", "ready": true})
+			app.send({"t": "start"})
+			await get_tree().create_timer(0.5).timeout
+			_say(_fakes[0], {"t": "briefed"}), 1.4],
+	]
 
 ## The store, the pass, the rewards and their windows.
 func _shop_screens() -> Array:
@@ -401,3 +502,54 @@ func _booth() -> MobilePaint.Booth:
 
 func _tab(key: String) -> void:
 	_booth()._pick_cat(key)
+
+## The settings over the home (each page, some scrolled down to their foot, the account's dialogs), and the race's pause menu with the
+## settings over it (a screen that is not the home: the veil in place of the studio).
+func _settings_screens() -> Array:
+	var ana := {"token": "x", "user": {"id": "me", "nick": "Ana Torres", "country": "ES", "abbr": "ANA", "kind": "guest"}}
+	var open := func(page: String, down: float = 0.0) -> void:
+		if app.screen != "menu":
+			app.show_menu()
+			await get_tree().create_timer(2.0).timeout
+		SettingsPanel._tab = page
+		app.open_settings()
+		if down > 0.0:
+			await get_tree().create_timer(0.8).timeout
+			for sc: Node in app.overlay_layer.find_children("*", "ScrollContainer", true, false):
+				var s := sc as ScrollContainer
+				s.scroll_vertical = int(down * s.get_v_scroll_bar().max_value)
+	var out: Array = []
+	for pg: String in ["graphics", "display", "view", "driving", "interface", "audio", "controls", "controller", "presets", "about"]:
+		out.append(["settings_" + pg, open.bind(pg), 1.2])
+	out.append_array([
+		["settings_graphics_foot", open.bind("graphics", 1.0), 0.5],
+		["settings_display_foot", open.bind("display", 1.0), 0.5],
+		["settings_interface_mid", open.bind("interface", 0.5), 0.5],
+		["settings_controller_mid", open.bind("controller", 0.4), 0.5],
+		["settings_account_offline", func() -> void: Account.current = null; await open.call("account"), 1.2],
+		["settings_account", func() -> void: Account.current = ana; await open.call("account"), 1.2],
+		["settings_account_foot", func() -> void: Account.current = ana; await open.call("account", 1.0), 0.5],
+		["settings_rename", func() -> void: Account.current = ana; await open.call("account"); SettingsPages._rename_modal(app, func() -> void: pass), 1.0],
+		["settings_password", func() -> void: Account.current = ana; await open.call("account"); SettingsPages._password_modal(app), 1.0],
+		["settings_delete", func() -> void: Account.current = ana; await open.call("account"); SettingsPages._delete_modal(app), 1.0],
+		["settings_profile", func() -> void: Account.current = ana; await open.call("account"); SocialUI.profile_modal(app, func() -> void: pass), 1.0],
+		["settings_closed", func() -> void:
+			await open.call("audio")
+			await get_tree().create_timer(1.0).timeout
+			app.go_back(), 2.5],
+		["credits", func() -> void: await open.call("about"); CreditsScreen.open(app), 1.2],
+		["credits_text", func() -> void: CreditsScreen.open_text(app, "Godot Engine", func() -> String: return Engine.get_license_text()), 1.2],
+		["pause", func() -> void:
+			app.show_menu()
+			await get_tree().create_timer(2.0).timeout
+			app.screen = "m_shot"
+			app.set_pause(true), 0.8],
+		["pause_settings", func() -> void:
+			# (the last one was freed by _clear, not closed)
+			app.pause_ui = null
+			app.screen = "m_shot"
+			app.set_pause(true)
+			SettingsPanel._tab = "driving"
+			app.open_settings(), 1.2],
+	])
+	return out

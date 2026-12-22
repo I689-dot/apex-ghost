@@ -3,20 +3,22 @@ Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
 [boot] settings
 [boot] settings loaded
 [boot] packs
-▶ AI lap: Wrenfeld F6 GT3 R on Valle Serena
-  racing line built in 2 ms
-  quasi-steady-state lap on the racing line: 1:25.203
-    t=  0 s  lap distance   -12 m    0 km/h
-    t= 20 s  lap distance   774 m  139 km/h
-    t= 40 s  lap distance  1764 m  199 km/h
-    t= 60 s  lap distance  2643 m  136 km/h
-    t= 80 s  lap distance  3558 m  213 km/h
-  lap 1: 1:34.758 (out)
-    t=100 s  lap distance  4557 m  238 km/h
-    t=120 s  lap distance  5556 m  138 km/h
-    t=140 s  lap distance  6539 m  203 km/h
-    t=160 s  lap distance  7333 m  170 km/h
-    t=180 s  lap distance  8275 m  156 km/h
-  lap 2: 1:29.095
-skill 0.97: lap 1:29.095, resets 0, top 252 km/h, finished=true, off the track 0 times
-exit=0 seconds=7
+▶ AI lap: Wrenfeld F6 GT3 R on Autodromo Enzo e Dino Ferrari
+  racing line built in 4 ms
+  quasi-steady-state lap on the racing line: 1:43.189
+    t=  0 s  lap distance   -10 m    0 km/h
+    t= 20 s  lap distance   697 m  137 km/h
+    t= 40 s  lap distance  1566 m   83 km/h
+    t= 60 s  lap distance  2466 m  202 km/h
+    t= 80 s  lap distance  3263 m   96 km/h
+    t=100 s  lap distance  4143 m  114 km/h
+  lap 1: 1:53.791 (out)
+    t=120 s  lap distance  5283 m  244 km/h
+    t=140 s  lap distance  6167 m  113 km/h
+    t=160 s  lap distance  7027 m  157 km/h
+    t=180 s  lap distance  7874 m  187 km/h
+    t=200 s  lap distance  8805 m  176 km/h
+    t=220 s  lap distance  9706 m  212 km/h
+  lap 2: 1:47.219
+skill 0.97: lap 1:47.219, resets 0, top 245 km/h, finished=true, off the track 1 times
+exit=0 seconds=12

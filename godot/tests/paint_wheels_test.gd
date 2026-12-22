@@ -69,12 +69,12 @@ func _run() -> void:
 	var red := "#7a3e91"
 	var green := "#3a9e6b"
 	for c: Dictionary in CarsDb.selectable():
-		var model := CarStudio._car(c, {}, true)
+		var model := CarStudio._car(c, {}, CarStudio.NEAR)
 		if model == null:
 			print("skip ", c.id, " (no model)")
 			continue
 		add_child(model)
-		var other := CarStudio._car(c, {}, true)
+		var other := CarStudio._car(c, {}, CarStudio.NEAR)
 		add_child(other)
 		var lv := {"base": "#202020", "accent": "#f2f2f2", "rims": red, "calipers": green}
 		CarPaint.apply(model, lv)

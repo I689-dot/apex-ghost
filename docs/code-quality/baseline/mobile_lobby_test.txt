@@ -1,0 +1,74 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+[boot] settings
+[boot] settings loaded
+[boot] packs
+[boot] app
+[boot] layers
+[boot] data
+[boot] audio
+[boot] graphics
+[boot] input
+[boot] start screen
+ok   joined the room hosted on this device
+ok   a phone's room with other people is MobileLobby's page
+ok   you host it, with a car of yours already chosen (ensure_car)
+ok   the room's code shows, as a race hosted on this phone
+ok   every button of the page is a Tap
+ok   alone, the host's action is Start race
+ok   a driver joins: their row comes in, the page stays
+ok   they are ready: their row is drawn again
+ok   your row and your car are not drawn again
+ok   there is a button "Add AI driver" to press
+ok   Add AI driver: one more on the grid
+ok   there is a button "Remove" to press
+ok   and its x takes it out, its row with it
+ok   there is a button "Race settings" to press
+ok   the circuit's card opens the race settings, on the same page
+ok   the host's race length has arrows
+ok   a longer race: the room has it (5 -> 10 laps), the page stays
+ok   the four rules, each on or off
+ok   Car contact switched in the room
+ok   there is a button "Spa" to press
+ok   another circuit chosen: the room is there (spa)
+ok   back: from the settings to the room
+ok   your car opens the cars
+ok   the car Leo has cannot be chosen
+ok   a free car to choose (Vogt R6 GT3)
+ok   there is a button "Vogt R6 GT3" to press
+ok   another car chosen: the room has it, the window closed
+ok   a line comes: the chat's button waits with a dot
+ok   opened, the line is there
+ok   there is a button "Send" to press
+ok   yours goes to the room and comes back to everyone
+ok   everyone is ready: Start race can be pressed
+ok   a driver not ready yet: Start waits, and says why
+ok   a driver gone shows as offline
+ok   there is a button "Start race" to press
+ok   Start race: the phone's briefing
+ok   there is a button "Soft" to press
+ok   a tyre chosen: kept, and the room knows it; the page stays
+ok   there is a button "Ready to go" to press
+ok   Ready to go: briefed
+ok   everyone ready: on to the loading (loading)
+ok   a guest in someone's room
+ok   there is a button "See all" to press
+ok   a guest sees the settings, without arrows
+ok   back: to the room
+ok   back again: out of the room, on the online page (the modes while it is shut: m_modes)
+ok   watching: the room's page, with Leave
+ok   there is a button "Leave" to press
+ok   Leave: out
+ok   a computer's layout: the PC's lobby
+0 failures
+WARNING: 4 RIDs of type "CanvasItem" were leaked.
+   at: _free_rids (servers/rendering/renderer_canvas_cull.cpp:2735)
+ERROR: 11 RID allocations of type 'PN13RendererDummy14TextureStorage12DummyTextureE' were leaked at exit.
+ERROR: 3 RID allocations of type 'N17RendererSceneCull6CameraE' were leaked at exit.
+ERROR: 1 RID allocations of type 'PN18TextServerAdvanced22ShapedTextDataAdvancedE' were leaked at exit.
+ERROR: 2 RID allocations of type 'PN18TextServerAdvanced12FontAdvancedE' were leaked at exit.
+WARNING: 124 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+ERROR: 9 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:822)
+exit=0 seconds=15

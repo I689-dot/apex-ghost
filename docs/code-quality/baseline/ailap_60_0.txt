@@ -4,7 +4,7 @@ Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
 [boot] settings loaded
 [boot] packs
 ▶ AI lap: Wrenfeld F6 GT3 R on Nürburgring GP
-  racing line built in 3 ms
+  racing line built in 4 ms
   quasi-steady-state lap on the racing line: 1:55.410
     t=  0 s  lap distance   248 m    0 km/h
     t= 20 s  lap distance   843 m   99 km/h
@@ -22,4 +22,4 @@ Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
     t=240 s  lap distance 10058 m  129 km/h
   lap 2: 2:03.792
 skill 0.97: lap 2:03.792, resets 0, top 250 km/h, finished=true, off the track 0 times
-exit=0 seconds=11
+exit=0 seconds=18

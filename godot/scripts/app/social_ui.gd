@@ -410,10 +410,16 @@ static func records_modal(app: App) -> void:
 
 static func profile_modal(app: App, on_done: Callable) -> void:
 	var me: Dictionary = Account.account().user
-	var m := UIW.modal(app.overlay_layer, 480)
+	# a phone: the menus' window, the same fields in its letters (MobileSettings.skin), Save in yellow
+	var phone := app.mobile_layout()
+	var m := MobileKit.modal(app, I18n.t("Driver profile"), on_done, 56.0) if phone else UIW.modal(app.overlay_layer, 480)
 	var body: VBoxContainer = m.body
-	var close := func() -> void: m.root.queue_free(); on_done.call()
-	UIW.modal_head(body, I18n.t("Driver profile"), close, str(me.nick))
+	var close: Callable = func() -> void: m.root.queue_free(); on_done.call()
+	var fields: Array = []
+	if phone:
+		close = m.close
+	else:
+		UIW.modal_head(body, I18n.t("Driver profile"), close, str(me.nick))
 	body.add_child(UIW.muted(I18n.t("How you appear on the timing screens: your flag, your number and your three-letter code.")))
 	var opts: Array = [["", I18n.t("Not set")]]
 	for c in COUNTRIES.split(" "):
@@ -421,24 +427,37 @@ static func profile_modal(app: App, on_done: Callable) -> void:
 	var country := UIW.select(me.get("country", ""), opts, func(_v: Variant) -> void: pass)
 	var row := UIW.hbox(8)
 	row.add_child(country)
-	body.add_child(UIW.field(I18n.t("Country"), row))
+	fields.append(UIW.field(I18n.t("Country"), row))
 	var num := SpinBox.new()
 	num.min_value = 0
 	num.max_value = 999
 	num.value = me.get("num", 0) if me.get("num") != null else 0
-	body.add_child(UIW.field(I18n.t("Car number") + " (1 - 999)", num))
+	fields.append(UIW.field(I18n.t("Car number") + " (1 - 999)", num))
 	var abbr := LineEdit.new()
 	abbr.max_length = 3
 	abbr.text = me.get("abbr", "") if me.get("abbr") != null else ""
 	abbr.text_changed.connect(func(t: String) -> void: abbr.text = t.to_upper(); abbr.caret_column = abbr.text.length())
-	body.add_child(UIW.field(I18n.t("Code"), abbr))
+	fields.append(UIW.field(I18n.t("Code"), abbr))
 	var colour := ColorPickerButton.new()
 	colour.color = Color(me.get("colour", "#ff2d3d") if me.get("colour") != null else "#ff2d3d")
 	colour.custom_minimum_size = Vector2(0, 40)
-	body.add_child(UIW.field(I18n.t("Helmet colour"), colour))
+	fields.append(UIW.field(I18n.t("Helmet colour"), colour))
+	if phone:
+		# (two by two, the window within the phone's height)
+		var grid := GridContainer.new()
+		grid.columns = 2
+		for k: String in ["h_separation", "v_separation"]:
+			grid.add_theme_constant_override(k, roundi(MobileKit.r(1.0)))
+		for f: Control in fields:
+			f.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			grid.add_child(f)
+		body.add_child(grid)
+	else:
+		for f: Control in fields:
+			body.add_child(f)
 	var err := UIKit.label("", 15, UIKit.BAD)
 	body.add_child(err)
-	body.add_child(UIKit.button(I18n.t("Save"), func() -> void:
+	var save := UIKit.button(I18n.t("Save"), func() -> void:
 		err.text = ""
 		var n: Variant = int(num.value) if num.value > 0 else null
 		var a: Variant = abbr.text if abbr.text != "" else null
@@ -455,7 +474,19 @@ static func profile_modal(app: App, on_done: Callable) -> void:
 		if r.ok:
 			close.call()
 		else:
-			err.text = ErrorText.plain(str(r.error)), true))
+			err.text = ErrorText.plain(str(r.error)), true)
+	body.add_child(save)
+	if phone:
+		# (the fields, not the window's own head)
+		for i in range(1, body.get_child_count()):
+			MobileSettings.skin(body.get_child(i))
+		var go := MobileKit.box(MobileKit.GO, 0.6, Vector2(1.1, 0.0))
+		for st: String in ["normal", "hover", "pressed", "hover_pressed"]:
+			save.add_theme_stylebox_override(st, go)
+		for k: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
+			save.add_theme_color_override(k, MobileKit.INK)
+		save.custom_minimum_size.y = MobileKit.r(4.6)
+		save.add_theme_font_size_override("font_size", roundi(MobileKit.r(1.6)))
 
 static func country_value(sel: OptionButton, opts: Array) -> Variant:
 	var v: String = opts[sel.selected][0]

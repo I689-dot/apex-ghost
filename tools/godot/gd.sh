@@ -12,7 +12,8 @@ script="$1"; shift
 if [ -z "${GD_REAL_USER:-}" ]; then
   export XDG_DATA_HOME="$(mktemp -d "${TMPDIR:-/tmp}/gridcorsa-test-user.XXXXXX")"
 fi
-"$godot" --headless --path "$here/godot" --import >/dev/null 2>&1 || true
+# (GD_NO_IMPORT=1: the caller has just done it; several tests at once must not import over each other)
+[ -n "${GD_NO_IMPORT:-}" ] || "$godot" --headless --path "$here/godot" --import >/dev/null 2>&1 || true
 if head -1 "$here/godot/$script" | grep -q '^extends Node'; then
   # godot args before "--", the test's own after it; runner.gd loads the first user arg, so the script goes first
   pre=(); post=(); seen=0

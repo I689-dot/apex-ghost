@@ -30,10 +30,10 @@ ERROR: Parse JSON failed. Error at line 0: Unterminated string
    GDScript backtrace (most recent call first):
        [0] _parse (res://scripts/game/json_file.gd:23)
        [1] read (res://scripts/game/json_file.gd:15)
-       [2] data (res://scripts/game/progression.gd:169)
+       [2] data (res://scripts/game/progression.gd:173)
        [3] _restart (res://tests/purchase_test.gd:31)
        [4] _lost_files (res://tests/purchase_test.gd:210)
        [5] _run (res://tests/purchase_test.gd:101)
 ok   the progression read from its backup: the car (false) and its price agree (1000000 credits)
 0 failures
-exit=0 seconds=9
+exit=0 seconds=5
