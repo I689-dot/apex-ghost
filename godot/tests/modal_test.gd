@@ -123,7 +123,7 @@ func _run() -> void:
 	SettingsPanel._tab = "interface"
 	app.open_settings()
 	await _frames()
-	_button(app.overlay_layer, func(b: Button) -> bool: return b.text.to_upper() == I18n.t("Edit layout").to_upper()).grab_focus()
+	_button(app.overlay_layer, func(b: Button) -> bool: return _words(b).to_upper() == I18n.t("Edit layout").to_upper()).grab_focus()
 	_press(KEY_ENTER)
 	await _frames()
 	_press(KEY_ENTER)

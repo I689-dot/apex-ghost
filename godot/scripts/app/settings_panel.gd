@@ -46,6 +46,9 @@ const GROUPS := [["graphics", "Graphics", ["graphics", "display", "view"]], ["ga
 static var _help_title: Label = null
 static var _help_text: Label = null
 static var _inline_hints := true
+## Which look builds the rows: the phone's (MobileSettings) while its page draws, else the PC's. The page builders
+## below are the one list of settings; the row helpers draw them in either look.
+static var _phone := false
 
 static func _pct(v: float) -> String:
 	return "%d %%" % roundi(v * 100.0)
@@ -59,6 +62,8 @@ static func _group_of(page: String) -> Array:
 ## The settings, over whatever is on screen (menu, lobby or the pause menu): a page of its own with the top bar, the
 ## rows in the middle and the help on the right. Closes with Done, ‹, Esc or the pad's B.
 static func build(app: App, on_change: Callable) -> Control:
+	if app.mobile_layout():
+		return MobileSettings.build(app, on_change)
 	var touch := UIKit.touch()
 	var vp := app.get_viewport().get_visible_rect().size
 	var wide := not touch and vp.x >= 1180.0
@@ -82,11 +87,7 @@ static func build(app: App, on_change: Callable) -> Control:
 		Settings.save()
 		on_change.call()
 	var is_touch := DisplayServer.is_touchscreen_available()
-	var page_label := {
-		"graphics": I18n.t("Quality"), "display": I18n.t("Display"), "view": I18n.t("View"), "driving": I18n.t("Driving"), "interface": I18n.t("Interface"),
-		"audio": I18n.t("Audio"), "controls": I18n.t("Touch") if is_touch else I18n.t("Keyboard"), "controller": I18n.t("Controller"),
-		"account": I18n.t("Account"), "presets": I18n.t("Presets"), "about": I18n.t("About"),
-	}
+	var page_label := _page_names(is_touch)
 	var holder := MarginContainer.new()
 	holder.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	holder.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -113,6 +114,7 @@ static func build(app: App, on_change: Callable) -> Control:
 	var _self := {}
 	_self.show = func(key: String) -> void:
 		_tab = key
+		_phone = false
 		var grp := _group_of(key)
 		for b: UIW.TabButton in (bar.tabs.get_children() if bar.has("tabs") and bar.tabs != null else []):
 			b.set_active(b.get_meta("key") == grp[0])
@@ -134,32 +136,7 @@ static func build(app: App, on_change: Callable) -> Control:
 			for d in pads:
 				devices.add_child(UIKit.label(Input.get_joy_name(d), 14, UIKit.SOFT))
 		var col := UIW.vbox(0)
-		match key:
-			"graphics":
-				_graphics(col, changed, _self.show)
-			"display":
-				_display(col, changed)
-			"view":
-				_view(col, changed)
-			"driving":
-				_driving(col, changed, func() -> void: _self.show.call("driving"))
-			"interface":
-				_interface(col, changed, app)
-			"audio":
-				_sound(col, changed)
-			"controls":
-				if is_touch:
-					_touch(col)
-				else:
-					_controls(col, changed, _self.show)
-			"controller":
-				_controller(col, changed, app)
-			"account":
-				SettingsPages.account(col, app, changed, func() -> void: _self.show.call("account"))
-			"presets":
-				SettingsPages.presets(col, app, changed, func() -> void: _self.show.call("presets"))
-			"about":
-				SettingsPages.about(col, app)
+		_fill(col, key, app, changed, _self.show, is_touch)
 		col.add_child(UIW.spacer(false))
 		var sc := UIW.scroll(UIW.margins(col, 0, 0, 14, 12))
 		holder.add_child(sc)
@@ -190,17 +167,57 @@ static func build(app: App, on_change: Callable) -> Control:
 	var scr := UIW.screen(col, body, UIW.action_bar(null, [done]))
 	UIKit.full(scr)
 	root.add_child(scr)
-	var start: String = RENAMED.get(_tab, _tab)
-	var ok := false
-	for g: Array in GROUPS:
-		if (g[2] as Array).has(start):
-			ok = true
-	_self.show.call(start if ok else "graphics")
+	_self.show.call(_start_page())
 	UIW.open_modal(app.overlay_layer, root, "settings")
 	root.modulate.a = 0.0
 	root.create_tween().tween_property(root, "modulate:a", 1.0, 0.15)
 	UIW.focus_first.call_deferred(holder)
 	return root
+
+## The pages' names on their tabs.
+static func _page_names(is_touch: bool) -> Dictionary:
+	return {
+		"graphics": I18n.t("Quality"), "display": I18n.t("Display"), "view": I18n.t("View"), "driving": I18n.t("Driving"), "interface": I18n.t("Interface"),
+		"audio": I18n.t("Audio"), "controls": I18n.t("Touch") if is_touch else I18n.t("Keyboard"), "controller": I18n.t("Controller"),
+		"account": I18n.t("Account"), "presets": I18n.t("Presets"), "about": I18n.t("About"),
+	}
+
+## The page the settings open on: the one last shown (an old name: its new one), else Quality.
+static func _start_page() -> String:
+	var start: String = RENAMED.get(_tab, _tab)
+	for g: Array in GROUPS:
+		if (g[2] as Array).has(start):
+			return start
+	return "graphics"
+
+## A page's rows into `col`; `show` draws a page (this one again after a change that moves other rows).
+static func _fill(col: Control, key: String, app: App, changed: Callable, show: Callable, is_touch: bool) -> void:
+	match key:
+		"graphics":
+			_graphics(col, changed, show)
+		"display":
+			_display(col, changed)
+		"view":
+			_view(col, changed)
+		"driving":
+			_driving(col, changed, func() -> void: show.call("driving"))
+		"interface":
+			_interface(col, changed, app)
+		"audio":
+			_sound(col, changed)
+		"controls":
+			if is_touch:
+				_touch(col)
+			else:
+				_controls(col, changed, show)
+		"controller":
+			_controller(col, changed, app)
+		"account":
+			SettingsPages.account(col, app, changed, func() -> void: show.call("account"))
+		"presets":
+			SettingsPages.presets(col, app, changed, func() -> void: show.call("presets"))
+		"about":
+			SettingsPages.about(col, app)
 
 static func _find_tabs(n: Node) -> HBoxContainer:
 	for c in n.get_children():
@@ -216,6 +233,8 @@ static func _find_tabs(n: Node) -> HBoxContainer:
 ## A row: the label on the left, the control on the right, a hairline under it; the pointer or the focus lights it and
 ## puts its help in the help column (or under the label on a phone).
 static func _row(label: String, ctrl: Control, hint: String = "") -> Control:
+	if _phone:
+		return MobileSettings.row(label, ctrl, hint)
 	var touch := UIKit.touch()
 	var p := PanelContainer.new()
 	var normal := UIKit.box(Color(0, 0, 0, 0), Color(0, 0, 0, 0), 0, 0, Vector2(10, 6 if touch else 4))
@@ -266,10 +285,13 @@ static func _focusables(c: Control) -> Array:
 	return out
 
 static func _toggle(col: Control, label: String, hint: String, d: Dictionary, key: String, changed: Callable) -> void:
-	var sw := UIW.switch(d[key], func(v: bool) -> void: d[key] = v; changed.call())
+	var sw := _switch(d[key], func(v: bool) -> void: d[key] = v; changed.call())
 	col.add_child(_row(label, sw, hint))
 
 static func _range(col: Control, label: String, hint: String, d: Dictionary, key: String, lo: float, hi: float, step: float, fmt: Callable, changed: Callable) -> void:
+	if _phone:
+		col.add_child(_row(label, MobileSettings.slider(d[key], lo, hi, step, fmt, func(v: float) -> void: d[key] = v; changed.call()), hint))
+		return
 	var out := UIKit.label(fmt.call(d[key]), 16, UIKit.TEXT, false, 600)
 	out.custom_minimum_size = Vector2(76, 0)
 	out.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -282,11 +304,14 @@ static func _range(col: Control, label: String, hint: String, d: Dictionary, key
 
 static func _select(col: Control, label: String, hint: String, d: Dictionary, key: String, options: Array, changed: Callable, cast: Callable = Callable()) -> void:
 	var cur: Variant = d[key]
-	var o := UIW.stepper(str(cur), options, func(v: Variant) -> void: d[key] = cast.call(v) if cast.is_valid() else v; changed.call())
+	var o := _stepper(str(cur), options, func(v: Variant) -> void: d[key] = cast.call(v) if cast.is_valid() else v; changed.call())
 	col.add_child(_row(label, o, hint))
 
 ## A section's heading (a gap above all but the first).
 static func _head(col: Control, text: String) -> void:
+	if _phone:
+		MobileSettings.head(col, text)
+		return
 	if col.get_child_count() > 0:
 		var gap := Control.new()
 		gap.custom_minimum_size = Vector2(0, 22)
@@ -295,10 +320,58 @@ static func _head(col: Control, text: String) -> void:
 
 ## Buttons under a section, on the left.
 static func _buttons(col: Control, buttons: Array) -> void:
+	if _phone:
+		MobileSettings.buttons(col, buttons)
+		return
 	var row := UIW.hbox(8)
 	for b: Control in buttons:
 		row.add_child(b)
 	col.add_child(UIW.margins(row, 0, 10, 0, 4))
+
+## The controls a row holds, in the look that draws (see _phone).
+static func _switch(value: bool, on: Variant) -> Control:
+	return MobileSettings.toggle(value, on) if _phone else UIW.switch(value, on)
+
+static func _stepper(current: Variant, options: Array, on: Callable) -> Control:
+	return MobileSettings.choice(current, options, on) if _phone else UIW.stepper(current, options, on)
+
+## A slider; with `fmt`, its value beside it.
+static func _slide(value: float, lo: float, hi: float, step: float, on: Callable, fmt: Callable = Callable()) -> Control:
+	if _phone:
+		return MobileSettings.slider(value, lo, hi, step, fmt if fmt.is_valid() else _pct, on)
+	if not fmt.is_valid():
+		return UIW.slider(value, lo, hi, step, on)
+	var out := UIKit.label(fmt.call(value), 15, UIKit.MUTED)
+	var s := UIW.slider(value, lo, hi, step, func(v: float) -> void: on.call(v); out.text = fmt.call(v))
+	var r := UIW.hbox(8)
+	r.add_child(s)
+	r.add_child(out)
+	return r
+
+static func _button(text: String, cb: Callable = Callable(), primary: bool = false) -> Button:
+	return MobileSettings.button(text, cb, primary) if _phone else UIKit.button(text, cb, primary)
+
+## A button's words, changed after it was made.
+static func _words(b: Button, text: String) -> void:
+	if b is MobileKit.Tap:
+		MobileSettings.words(b, text)
+	else:
+		b.text = text
+
+## A line of explanation between the rows, and the margins round it.
+static func _note(text: String, size: int = 15) -> Label:
+	return MobileSettings.note(text) if _phone else UIW.muted(text, size)
+
+static func _margins(c: Control, l: int, t: int, r: int, b: int) -> Control:
+	return MobileSettings.margins(c) if _phone else UIW.margins(c, l, t, r, b)
+
+## A PC widget on the page (the controller's and the wheel's setups): the phone's letters and buttons on it.
+static func _skin(c: Control) -> Control:
+	return MobileSettings.skin(c) if _phone else c
+
+## A value shown in a row (not a control).
+static func _value(text: String, size: int = 16, colour: Color = UIKit.SOFT, display: bool = false, weight: int = 500) -> Label:
+	return MobileSettings.value(text) if _phone else UIKit.label(text, size, colour, display, weight)
 
 # ------------------------------------------------------------------- tabs ---
 
@@ -308,7 +381,7 @@ static func _levels() -> Array:
 ## A graphics override row: "Preset" follows the preset; any other level takes that preset's values for the group.
 static func _override(col: Control, label: String, hint: String, key: String, options: Array, cast: Callable, changed: Callable) -> void:
 	var g: Dictionary = Settings.data.graphics
-	col.add_child(_row(label, UIW.stepper(str(g.get(key, "")), options, func(v: Variant) -> void:
+	col.add_child(_row(label, _stepper(str(g.get(key, "")), options, func(v: Variant) -> void:
 		if v == "":
 			g.erase(key)
 		else:
@@ -318,7 +391,7 @@ static func _override(col: Control, label: String, hint: String, key: String, op
 static func _graphics(col: Control, changed: Callable, show: Callable) -> void:
 	var S: Dictionary = Settings.data
 	_head(col, I18n.t("Presets"))
-	var note := UIW.muted("", 13)
+	var note := _note("", 13)
 	var refresh := func() -> void:
 		var n := (S.graphics as Dictionary).size()
 		note.text = I18n.t(PRESET_NOTE[S.quality]) + ("" if n == 0 else "\n" + I18n.t("Custom: {n} settings differ from the preset.", {"n": n}))
@@ -330,12 +403,12 @@ static func _graphics(col: Control, changed: Callable, show: Callable) -> void:
 		S.qualityAuto = false
 		changed.call()
 		show.call("graphics"))
-	col.add_child(UIW.margins(note, 10, 8, 10, 0))
+	col.add_child(_margins(note, 10, 8, 10, 0))
 	refresh.call()
-	_buttons(col, [UIKit.button(I18n.t("Back to the preset"), func() -> void:
+	_buttons(col, [_button(I18n.t("Back to the preset"), func() -> void:
 		S.graphics = {}
 		changed.call()
-		show.call("graphics")), UIKit.button(I18n.t("Detect for this device"), func() -> void:
+		show.call("graphics")), _button(I18n.t("Detect for this device"), func() -> void:
 		S.quality = Settings.detect_quality()
 		S.graphics = {}
 		changed.call()
@@ -416,7 +489,7 @@ static func _display(col: Control, changed: Callable) -> void:
 				Graphics.apply_hdr()
 				changed.call())
 		else:
-			col.add_child(_row(I18n.t("HDR output"), UIW.switch(false, null), I18n.t("Needs an HDR screen with HDR on in the system (Windows, macOS, or Linux on Wayland)")))
+			col.add_child(_row(I18n.t("HDR output"), _switch(false, null), I18n.t("Needs an HDR screen with HDR on in the system (Windows, macOS, or Linux on Wayland)")))
 
 static func _view(col: Control, changed: Callable) -> void:
 	var S: Dictionary = Settings.data
@@ -429,7 +502,7 @@ static func _view(col: Control, changed: Callable) -> void:
 	_range(col, I18n.t("Field of view"), I18n.t("Vertical, as iRacing and ACC count it: lower is more realistic on a desk monitor"), S, "fov", 25, 95, 1, func(v: float) -> String: return "%d°" % int(v), changed)
 	# the calculator: the vertical angle the screen really covers from the eyes (16:9 assumed from its width)
 	var sc: Dictionary = S.screen
-	var result := UIW.muted("", 13)
+	var result := _note("", 13)
 	var calc := func() -> float:
 		var aspect := maxf(1.0, float(DisplayServer.window_get_size().x) / maxf(1.0, float(DisplayServer.window_get_size().y)))
 		var h := float(sc.widthCm) / aspect
@@ -439,9 +512,9 @@ static func _view(col: Control, changed: Callable) -> void:
 	var cm := func(v: float) -> String: return "%d cm" % int(v)
 	_range(col, I18n.t("Screen width"), I18n.t("The picture's visible width"), sc, "widthCm", 20, 200, 1, cm, func() -> void: changed.call(); upd.call())
 	_range(col, I18n.t("Eyes to screen"), "", sc, "distanceCm", 30, 200, 1, cm, func() -> void: changed.call(); upd.call())
-	col.add_child(UIW.margins(result, 10, 8, 10, 0))
+	col.add_child(_margins(result, 10, 8, 10, 0))
 	upd.call()
-	_buttons(col, [UIKit.button(I18n.t("Use this field of view"), func() -> void:
+	_buttons(col, [_button(I18n.t("Use this field of view"), func() -> void:
 		S.fov = clampf(roundf(calc.call()), 25.0, 95.0)
 		changed.call()
 		result.text = I18n.t("Field of view set to {v}°.", {"v": "%d" % int(S.fov)}))])
@@ -478,7 +551,7 @@ static func _interface(col: Control, changed: Callable, app: App = null) -> void
 	_toggle(col, I18n.t("Opening titles"), I18n.t("The studio cinematic when the game starts"), S, "introCinematic", changed)
 	_head(col, I18n.t("HUD"))
 	var h: Dictionary = S.hud
-	var edit := UIKit.button(I18n.t("Edit layout"), func() -> void:
+	var edit := _button(I18n.t("Edit layout"), func() -> void:
 		var ed := HudEditor.new()
 		UIW.open_modal(app.overlay_layer if app != null else col.get_tree().root, ed, "hud_editor")
 		ed.closed.connect(changed), true)
@@ -520,7 +593,7 @@ static func _key_name(code: String) -> String:
 static func _controls(col: Control, changed: Callable, show: Callable) -> void:
 	var S: Dictionary = Settings.data
 	_head(col, I18n.t("Controls"))
-	col.add_child(UIW.margins(UIW.muted(I18n.t("Click a key, then press the new one. Two keys per action.")), 10, 8, 10, 6))
+	col.add_child(_margins(_note(I18n.t("Click a key, then press the new one. Two keys per action.")), 10, 8, 10, 6))
 	for a: String in ACTION_LABEL:
 		var keys := UIW.hbox(6)
 		var codes: Array = S.bindings[a]
@@ -529,7 +602,7 @@ static func _controls(col: Control, changed: Callable, show: Callable) -> void:
 		if codes.size() < 2:
 			keys.add_child(_key_button(a, codes.size(), "+", S, changed, show))
 		col.add_child(_row(I18n.t(ACTION_LABEL[a]), keys))
-	_buttons(col, [UIKit.button(I18n.t("Reset keys"), func() -> void:
+	_buttons(col, [_button(I18n.t("Reset keys"), func() -> void:
 		S.bindings = Settings.DEFAULT_BINDINGS.duplicate(true)
 		changed.call()
 		show.call("controls"))])
@@ -568,33 +641,29 @@ class KeyCapture:
 static func _touch(col: Control) -> void:
 	_head(col, I18n.t("Touch"))
 	var steer: Dictionary = {"steer": TouchPrefs.get_pref("steer")}
-	col.add_child(_row(I18n.t("Steering"), UIW.stepper(steer.steer, [["buttons", I18n.t("Arrow buttons")], ["slider", I18n.t("Slider")], ["tilt", I18n.t("Tilt the phone")]], func(v: Variant) -> void: TouchPrefs.set_pref("steer", v))))
+	col.add_child(_row(I18n.t("Steering"), _stepper(steer.steer, [["buttons", I18n.t("Arrow buttons")], ["slider", I18n.t("Slider")], ["tilt", I18n.t("Tilt the phone")]], func(v: Variant) -> void: TouchPrefs.set_pref("steer", v))))
 	var tr := {"v": TouchPrefs.get_pref("tiltRange")}
-	var out := UIKit.label("%d°" % int(tr.v), 15, UIKit.MUTED)
-	var s := UIW.slider(tr.v, 10, 50, 1, func(v: float) -> void: TouchPrefs.set_pref("tiltRange", v); out.text = "%d°" % int(v))
-	var r := UIW.hbox(8)
-	r.add_child(s)
-	r.add_child(out)
+	var r := _slide(tr.v, 10, 50, 1, func(v: float) -> void: TouchPrefs.set_pref("tiltRange", v), func(v: float) -> String: return "%d°" % int(v))
 	col.add_child(_row(I18n.t("Tilt range"), r, I18n.t("Tilt angle that gives full steering")))
-	var inv := UIW.switch(TouchPrefs.get_pref("tiltInvert"), func(v: bool) -> void: TouchPrefs.set_pref("tiltInvert", v))
+	var inv := _switch(TouchPrefs.get_pref("tiltInvert"), func(v: bool) -> void: TouchPrefs.set_pref("tiltInvert", v))
 	col.add_child(_row(I18n.t("Invert tilt"), inv, I18n.t("Swap the tilt direction")))
-	var sz := UIW.slider(TouchPrefs.get_pref("size"), 0.8, 1.3, 0.05, func(v: float) -> void: TouchPrefs.set_pref("size", v))
+	var sz := _slide(TouchPrefs.get_pref("size"), 0.8, 1.3, 0.05, func(v: float) -> void: TouchPrefs.set_pref("size", v))
 	col.add_child(_row(I18n.t("Pedal size"), sz))
-	var op := UIW.slider(TouchPrefs.get_pref("opacity"), 0.25, 1.0, 0.05, func(v: float) -> void: TouchPrefs.set_pref("opacity", v))
+	var op := _slide(TouchPrefs.get_pref("opacity"), 0.25, 1.0, 0.05, func(v: float) -> void: TouchPrefs.set_pref("opacity", v))
 	col.add_child(_row(I18n.t("Controls opacity"), op))
-	var hp := UIW.switch(TouchPrefs.get_pref("haptics"), func(v: bool) -> void: TouchPrefs.set_pref("haptics", v))
+	var hp := _switch(TouchPrefs.get_pref("haptics"), func(v: bool) -> void: TouchPrefs.set_pref("haptics", v))
 	col.add_child(_row(I18n.t("Vibration"), hp, I18n.t("Short vibration on gear shifts and button presses")))
 
 static func _controller(col: Control, changed: Callable, app: App = null) -> void:
 	var S: Dictionary = Settings.data
 	_head(col, I18n.t("Controller"))
 	if app != null and app.gamepad != null:
-		col.add_child(UIW.margins(PadSetup.new(app.gamepad), 10, 8, 10, 4))
+		col.add_child(_margins(_skin(PadSetup.new(app.gamepad)), 10, 8, 10, 4))
 	_head(col, I18n.t("Wheel, pedals and shifter"))
-	col.add_child(UIW.margins(UIW.muted(I18n.t("Bind each function to any connected device: a wheel base, separate pedals, an H-pattern or sequential shifter, a handbrake. Bound devices drive the car directly; nothing bound, a wheel is read as a gamepad."), 13), 10, 8, 10, 6))
-	col.add_child(UIW.margins(DeviceSetup.new(changed), 10, 4, 10, 8))
+	col.add_child(_margins(_note(I18n.t("Bind each function to any connected device: a wheel base, separate pedals, an H-pattern or sequential shifter, a handbrake. Bound devices drive the car directly; nothing bound, a wheel is read as a gamepad."), 13), 10, 8, 10, 6))
+	col.add_child(_margins(_skin(DeviceSetup.new(changed)), 10, 4, 10, 8))
 	_head(col, I18n.t("Steering wheel"))
-	col.add_child(UIW.margins(UIW.muted(I18n.t("Logitech, Thrustmaster, Fanatec, Moza, Simucube and Simagic wheels are recognised. Set the wheel to 900° in its own software and the same here: each car then turns as its real lock allows."), 13), 10, 8, 10, 6))
+	col.add_child(_margins(_note(I18n.t("Logitech, Thrustmaster, Fanatec, Moza, Simucube and Simagic wheels are recognised. Set the wheel to 900° in its own software and the same here: each car then turns as its real lock allows."), 13), 10, 8, 10, 6))
 	_select(col, I18n.t("Device"), "", S.wheel, "mode", [["auto", I18n.t("Recognise wheels automatically")], ["wheel", I18n.t("Always a steering wheel")], ["pad", I18n.t("Always a gamepad")]], changed)
 	_range(col, I18n.t("Wheel rotation"), I18n.t("Lock to lock, as set on the wheel base: the car's own lock is used within it"), S.wheel, "rotationDeg", 180, 1080, 10, func(v: float) -> String: return "%d°" % int(v), changed)
 	_range(col, I18n.t("Brake pedal curve"), I18n.t("1 = linear; higher = more travel near the locking point (load-cell pedals: about 1)"), S.wheel, "brakeCurve", 0.6, 2.4, 0.1, func(v: float) -> String: return "%.1f" % v, changed)
@@ -620,7 +689,7 @@ static func _controller(col: Control, changed: Callable, app: App = null) -> voi
 	_range(col, I18n.t("Throttle ramp"), I18n.t("Time from nothing to full throttle: longer, a tap gives part throttle"), k, "throttleRamp", 0.05, 1.5, 0.05, func(v: float) -> String: return "%.2f s" % v, changed)
 	_range(col, I18n.t("Brake ramp"), I18n.t("Time from nothing to full brake"), k, "brakeRamp", 0.05, 1.5, 0.05, func(v: float) -> String: return "%.2f s" % v, changed)
 	_range(col, I18n.t("Steering speed"), "", k, "steerSpeed", 0.5, 1.6, 0.05, _pct, changed)
-	_buttons(col, [UIKit.button(I18n.t("Reset the controller settings"), func() -> void:
+	_buttons(col, [_button(I18n.t("Reset the controller settings"), func() -> void:
 		var layouts: Dictionary = S.pad.layouts
 		S.pad = Settings.default_settings().pad
 		S.pad.layouts = layouts
@@ -633,9 +702,9 @@ static func _packs(col: Control) -> void:
 	if Packs.manifest.is_empty():
 		Packs.refresh()
 	for id: String in Packs.PROBES:
-		var status := UIKit.label("", 15, UIKit.SOFT)
-		var btn := UIKit.button("")
-		var rm := UIKit.button(I18n.t("Remove"))
+		var status := _value("", 15, UIKit.SOFT)
+		var btn := _button("")
+		var rm := _button(I18n.t("Remove"))
 		var line := UIW.hbox(10)
 		line.add_child(status)
 		line.add_child(btn)
@@ -655,17 +724,17 @@ static func _packs(col: Control) -> void:
 			if not j.is_empty() and j.phase != "failed":
 				var pct := int(100.0 * float(j.done) / maxf(1.0, float(j.total)))
 				status.text = I18n.t("Checking {p} %", {"p": pct}) if j.phase == "checking" else I18n.t("Downloading {p} %", {"p": pct})
-				btn.text = I18n.t("Cancel")
+				_words(btn, I18n.t("Cancel"))
 			elif installed:
 				status.text = I18n.t("Installed · {n} MB · version {v}", {"n": "%.0f" % (float(Packs.state[id].size) / 1e6), "v": str(Packs.state[id].version)})
-				btn.text = I18n.t("Update ({n} MB)", {"n": "%.0f" % mb})
+				_words(btn, I18n.t("Update ({n} MB)", {"n": "%.0f" % mb}))
 				btn.visible = Packs.update_available(id)
 			elif Packs.present(id):
 				status.text = I18n.t("Included in this version of the app")
 				btn.visible = false
 			else:
 				status.text = ErrorText.plain(I18n.t(str(j.error))) if not j.is_empty() else (I18n.t("Not installed") if mb > 0.0 else I18n.t("Not installed: no connection"))
-				btn.text = I18n.t("Download ({n} MB)", {"n": "%.0f" % mb})
+				_words(btn, I18n.t("Download ({n} MB)", {"n": "%.0f" % mb}))
 				btn.disabled = mb <= 0.0
 		btn.pressed.connect(func() -> void:
 			if Packs.jobs.has(id) and Packs.jobs[id].phase != "failed":

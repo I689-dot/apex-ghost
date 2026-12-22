@@ -33,9 +33,9 @@ const NOT_IN_PRESETS := ["profiles", "nickname", "livery", "liveries", "lastCar"
 
 static func about(col: Control, app: App) -> void:
 	SettingsPanel._head(col, I18n.t("About"))
-	col.add_child(SettingsPanel._row(I18n.t("Credits and licences"), UIKit.button(I18n.t("Open"), func() -> void: CreditsScreen.open(app)),
+	col.add_child(SettingsPanel._row(I18n.t("Credits and licences"), SettingsPanel._button(I18n.t("Open"), func() -> void: CreditsScreen.open(app)),
 		I18n.t("The people whose models, sounds, data and software are in the game, and the licences in full.")))
-	col.add_child(SettingsPanel._row(I18n.t("Game engine"), UIKit.label("Godot %s" % Engine.get_version_info().string, 16, UIKit.SOFT), I18n.t("Free and open source, under the MIT licence.")))
+	col.add_child(SettingsPanel._row(I18n.t("Game engine"), SettingsPanel._value("Godot %s" % Engine.get_version_info().string, 16, UIKit.SOFT), I18n.t("Free and open source, under the MIT licence.")))
 
 # ---------------------------------------------------------------- assists ---
 
@@ -61,12 +61,15 @@ static func assist_row(changed: Callable, refresh: Callable) -> Control:
 	var cur := assist_level()
 	if cur == "custom":
 		opts.append(["custom", I18n.t("Custom")])
-	var c := UIW.chips(cur, opts, func(v: Variant) -> void:
+	var pick := func(v: Variant) -> void:
 		if v == "custom":
 			return
 		apply_assist_level(v)
 		changed.call()
-		refresh.call())
+		refresh.call()
+	if SettingsPanel._phone:
+		return MobileSettings.seg(cur, opts, pick)
+	var c := UIW.chips(cur, opts, pick)
 	# side by side (a row's control shrinks to its narrowest: the chips stacked one per line)
 	c.custom_minimum_size = Vector2(130.0 * opts.size(), 0)
 	return c
@@ -93,10 +96,15 @@ static func load_profile(p: Dictionary) -> void:
 
 static func presets(col: Control, app: App, changed: Callable, refresh: Callable) -> void:
 	SettingsPanel._head(col, I18n.t("Your presets"))
-	var name_box := LineEdit.new()
-	name_box.max_length = 24
-	name_box.placeholder_text = I18n.t("Name, e.g. Wheel · night races")
-	name_box.custom_minimum_size = Vector2(320, 0)
+	var name_box: LineEdit
+	if SettingsPanel._phone:
+		name_box = MobileKit.Edit.new(I18n.t("Name, e.g. Wheel · night races"), 24, 1.4)
+		name_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	else:
+		name_box = LineEdit.new()
+		name_box.max_length = 24
+		name_box.placeholder_text = I18n.t("Name, e.g. Wheel · night races")
+		name_box.custom_minimum_size = Vector2(320, 0)
 	var save := func() -> void:
 		var n := name_box.text.strip_edges()
 		if n == "":
@@ -109,25 +117,30 @@ static func presets(col: Control, app: App, changed: Callable, refresh: Callable
 	name_box.text_submitted.connect(func(_t: String) -> void: save.call())
 	var save_row := UIW.hbox(8)
 	save_row.add_child(name_box)
-	save_row.add_child(UIKit.button(I18n.t("Save current settings"), save, true))
+	save_row.add_child(SettingsPanel._button(I18n.t("Save current settings"), save, true))
+	if SettingsPanel._phone:
+		# (the name and its button under the row's name: a name typed needs the room; the pad lands on the button, not
+		# in the name with the phone's keyboard up)
+		save_row.set_meta("below", true)
+		UIW.default_focus(save_row.get_child(1))
 	col.add_child(SettingsPanel._row(I18n.t("New preset"), save_row, I18n.t("Everything in the settings: graphics, view, assists, HUD, audio, keys and devices. Not your car or its paint.")))
 	var names: Array = profiles().keys()
 	names.sort()
 	if names.is_empty():
-		col.add_child(UIW.margins(UIW.muted(I18n.t("No presets yet: set things up as you like them and save them here."), 15), 10, 8, 0, 8))
+		col.add_child(SettingsPanel._margins(SettingsPanel._note(I18n.t("No presets yet: set things up as you like them and save them here."), 15), 10, 8, 0, 8))
 	for n: String in names:
 		var r := UIW.hbox(8)
 		var nn: String = n
-		r.add_child(UIKit.button(I18n.t("Load"), func() -> void:
+		r.add_child(SettingsPanel._button(I18n.t("Load"), func() -> void:
 			load_profile(profiles()[nn])
 			changed.call()
 			app.toast(I18n.t("Loaded: {n}", {"n": nn}))
 			refresh.call(), true))
-		r.add_child(UIKit.button(I18n.t("Update"), func() -> void:
+		r.add_child(SettingsPanel._button(I18n.t("Update"), func() -> void:
 			profiles()[nn] = snapshot()
 			changed.call()
 			app.toast(I18n.t("Saved: {n}", {"n": nn}))))
-		r.add_child(UIKit.button(I18n.t("Delete"), func() -> void:
+		r.add_child(SettingsPanel._button(I18n.t("Delete"), func() -> void:
 			profiles().erase(nn)
 			changed.call()
 			refresh.call()))
@@ -135,13 +148,13 @@ static func presets(col: Control, app: App, changed: Callable, refresh: Callable
 	SettingsPanel._head(col, I18n.t("Starting points"))
 	for st: Array in STARTERS:
 		var s: Array = st
-		col.add_child(SettingsPanel._row(I18n.t(s[0]), UIKit.button(I18n.t("Use"), func() -> void:
+		col.add_child(SettingsPanel._row(I18n.t(s[0]), SettingsPanel._button(I18n.t("Use"), func() -> void:
 			load_profile(s[2])
 			changed.call()
 			app.toast(I18n.t("Set: {n}", {"n": I18n.t(s[0])}))
 			refresh.call()), I18n.t(s[1])))
 	SettingsPanel._head(col, I18n.t("Graphics"))
-	col.add_child(UIW.margins(UIW.muted(I18n.t("The graphics presets (Low to Ultra) are on Graphics › Quality."), 15), 10, 8, 0, 8))
+	col.add_child(SettingsPanel._margins(SettingsPanel._note(I18n.t("The graphics presets (Low to Ultra) are on Graphics › Quality."), 15), 10, 8, 0, 8))
 
 # ---------------------------------------------------------------- account ---
 
@@ -149,8 +162,8 @@ static func account(col: Control, app: App, changed: Callable, refresh: Callable
 	var a: Variant = Account.account()
 	if a == null:
 		SettingsPanel._head(col, I18n.t("Account"))
-		col.add_child(UIW.margins(UIW.muted(I18n.t("You are playing offline: no account is signed in."), 15), 10, 8, 0, 8))
-		SettingsPanel._buttons(col, [UIKit.button(I18n.t("Connect again"), func() -> void:
+		col.add_child(SettingsPanel._margins(SettingsPanel._note(I18n.t("You are playing offline: no account is signed in."), 15), 10, 8, 0, 8))
+		SettingsPanel._buttons(col, [SettingsPanel._button(I18n.t("Connect again"), func() -> void:
 			var close: Callable = app.overlay_layer.get_children().filter(func(c: Node) -> bool: return c.has_meta("close")).back().get_meta("close")
 			close.call()
 			app.offline = false
@@ -162,47 +175,14 @@ static func account(col: Control, app: App, changed: Callable, refresh: Callable
 	var lv: int = CareerData.level_of(career.xp).level
 	var rk := CareerData.rank_of(lv)
 	# the driver card
-	var card := UIW.hbox(18)
-	var who := UIW.vbox(2)
-	who.add_child(UIKit.label(str(u.nick).to_upper(), 40, UIKit.TEXT, true, 700))
-	var line := UIW.hbox(8)
-	line.add_child(UIW.tag("%s %.2f" % [career.licence, career.sr], Color(CareerData.LICENCE_COLOUR[career.licence])))
-	line.add_child(UIKit.label("%s · %s" % [I18n.t(rk.name).to_upper(), I18n.t("Lv {n}", {"n": lv})], 16, rk.colour, true, 600))
-	if u.get("abbr"):
-		line.add_child(UIW.tag(str(u.abbr), Color(1, 1, 1, 0.5), false))
-	if u.get("country"):
-		line.add_child(UIKit.label(str(u.country), 16, UIKit.SOFT, true, 600))
-	who.add_child(line)
-	card.add_child(who)
-	col.add_child(UIW.margins(card, 10, 6, 0, 10))
+	if SettingsPanel._phone:
+		col.add_child(MobileSettings.driver(u, career, lv, rk))
+	else:
+		_driver_card(col, u, career, lv, rk)
 	SettingsPanel._head(col, I18n.t("Driver profile"))
-	col.add_child(SettingsPanel._row(I18n.t("Flag, number, code, helmet"), UIKit.button(I18n.t("Edit"), func() -> void: SocialUI.profile_modal(app, refresh)), I18n.t("How you appear on the timing screens.")))
-	col.add_child(SettingsPanel._row(I18n.t("Driver name"), UIKit.button(I18n.t("Change"), func() -> void: _rename_modal(app, refresh)), I18n.t("The name on the timing screens and in friends' lists.")))
-	SettingsPanel._head(col, I18n.t("Sign-in"))
-	var kind := Account.kind()
-	var how: String = {"playGames": I18n.t("Google Play Games"), "guest": I18n.t("Guest on this device")}.get(kind, I18n.t("Nickname and password"))
-	var how_tip: String = {"playGames": I18n.t("Sign in with Google Play Games on any phone to race as this driver."), "guest": I18n.t("Kept on this device only: deleting the game's data or a new phone loses it.") + (" " + I18n.t("Link Google Play Games to keep it.") if PlayGames.available() else "")}.get(kind, "")
-	col.add_child(SettingsPanel._row(I18n.t("Signed in as"), UIKit.label(how, 16, UIKit.TEXT, true, 600), how_tip))
-	if kind != "playGames" and PlayGames.available():
-		var link := UIKit.button(I18n.t("Link"), Callable(), true)
-		link.pressed.connect(func() -> void:
-			link.disabled = true
-			var code: String = await PlayGames.auth_code()
-			var r: Dictionary = await Account.play_games(code) if code != "" else {"ok": false, "error": "Google Play Games did not sign you in."}
-			if not is_instance_valid(link):
-				return
-			link.disabled = false
-			app.toast(I18n.t("Linked to Google Play Games") if r.ok else ErrorText.plain(I18n.t(str(r.error))))
-			if r.ok:
-				refresh.call())
-		col.add_child(SettingsPanel._row(I18n.t("Google Play Games"), link, I18n.t("Your driver, coins and records on any phone you sign in to Play Games with.")))
-	if kind == "password":
-		col.add_child(SettingsPanel._row(I18n.t("Password"), UIKit.button(I18n.t("Change"), func() -> void: _password_modal(app)), I18n.t("Your other devices are signed out when it changes.")))
-	col.add_child(SettingsPanel._row(I18n.t("Sign out"), UIKit.button(I18n.t("Sign out"), func() -> void:
-		var close: Callable = app.overlay_layer.get_children().filter(func(c: Node) -> bool: return c.has_meta("close")).back().get_meta("close")
-		close.call()
-		await Account.logout()
-		app.show_start()), I18n.t("Back to the sign-in screen (Continue as {nick} brings you back).", {"nick": str(u.nick)}) if kind != "password" else I18n.t("Back to the sign-in screen.")))
+	col.add_child(SettingsPanel._row(I18n.t("Flag, number, code, helmet"), SettingsPanel._button(I18n.t("Edit"), func() -> void: SocialUI.profile_modal(app, refresh)), I18n.t("How you appear on the timing screens.")))
+	col.add_child(SettingsPanel._row(I18n.t("Driver name"), SettingsPanel._button(I18n.t("Change"), func() -> void: _rename_modal(app, refresh)), I18n.t("The name on the timing screens and in friends' lists.")))
+	_sign_in(col, app, u, refresh)
 	SettingsPanel._head(col, I18n.t("Online"))
 	if not S.has("online"):
 		S["online"] = {"region": "auto"}
@@ -217,10 +197,54 @@ static func account(col: Control, app: App, changed: Callable, refresh: Callable
 	# purchases made on another phone or before reinstalling (the stores require the button; docs/prompts/mobile-f2p-pass.md
 	# 31): Google Play Billing will be asked for them once payments are switched on; until then nothing is ever bought
 	SettingsPanel._head(col, I18n.t("Purchases"))
-	col.add_child(SettingsPanel._row(I18n.t("Restore my purchases"), UIKit.button(I18n.t("Restore"), func() -> void:
+	col.add_child(SettingsPanel._row(I18n.t("Restore my purchases"), SettingsPanel._button(I18n.t("Restore"), func() -> void:
 		app.toast(I18n.t("Nothing to restore: payments are not switched on yet."))), I18n.t("Brings back what you bought on another phone or before reinstalling.")))
 	SettingsPanel._head(col, I18n.t("Delete account"))
-	col.add_child(SettingsPanel._row(I18n.t("Delete my account"), UIKit.button(I18n.t("Delete…"), func() -> void: _delete_modal(app)), I18n.t("Your account, laps, results and friends are deleted for good.")))
+	col.add_child(SettingsPanel._row(I18n.t("Delete my account"), SettingsPanel._button(I18n.t("Delete…"), func() -> void: _delete_modal(app)), I18n.t("Your account, laps, results and friends are deleted for good.")))
+
+## The PC's driver card: the name in capitals, the licence, the rank and level, the code and the country.
+static func _driver_card(col: Control, u: Dictionary, career: Dictionary, lv: int, rk: Dictionary) -> void:
+	var card := UIW.hbox(18)
+	var who := UIW.vbox(2)
+	who.add_child(UIKit.label(str(u.nick).to_upper(), 40, UIKit.TEXT, true, 700))
+	var line := UIW.hbox(8)
+	line.add_child(UIW.tag("%s %.2f" % [career.licence, career.sr], Color(CareerData.LICENCE_COLOUR[career.licence])))
+	line.add_child(UIKit.label("%s · %s" % [I18n.t(rk.name).to_upper(), I18n.t("Lv {n}", {"n": lv})], 16, rk.colour, true, 600))
+	if u.get("abbr"):
+		line.add_child(UIW.tag(str(u.abbr), Color(1, 1, 1, 0.5), false))
+	if u.get("country"):
+		line.add_child(UIKit.label(str(u.country), 16, UIKit.SOFT, true, 600))
+	who.add_child(line)
+	card.add_child(who)
+	col.add_child(UIW.margins(card, 10, 6, 0, 10))
+
+## How you sign in: the kind of account, linking Google Play Games, the password, signing out.
+static func _sign_in(col: Control, app: App, u: Dictionary, refresh: Callable) -> void:
+	SettingsPanel._head(col, I18n.t("Sign-in"))
+	var kind := Account.kind()
+	var how: String = {"playGames": I18n.t("Google Play Games"), "guest": I18n.t("Guest on this device")}.get(kind, I18n.t("Nickname and password"))
+	var how_tip: String = {"playGames": I18n.t("Sign in with Google Play Games on any phone to race as this driver."), "guest": I18n.t("Kept on this device only: deleting the game's data or a new phone loses it.") + (" " + I18n.t("Link Google Play Games to keep it.") if PlayGames.available() else "")}.get(kind, "")
+	col.add_child(SettingsPanel._row(I18n.t("Signed in as"), SettingsPanel._value(how, 16, UIKit.TEXT, true, 600), how_tip))
+	if kind != "playGames" and PlayGames.available():
+		var link := SettingsPanel._button(I18n.t("Link"), Callable(), true)
+		link.pressed.connect(func() -> void:
+			link.disabled = true
+			var code: String = await PlayGames.auth_code()
+			var r: Dictionary = await Account.play_games(code) if code != "" else {"ok": false, "error": "Google Play Games did not sign you in."}
+			if not is_instance_valid(link):
+				return
+			link.disabled = false
+			app.toast(I18n.t("Linked to Google Play Games") if r.ok else ErrorText.plain(I18n.t(str(r.error))))
+			if r.ok:
+				refresh.call())
+		col.add_child(SettingsPanel._row(I18n.t("Google Play Games"), link, I18n.t("Your driver, coins and records on any phone you sign in to Play Games with.")))
+	if kind == "password":
+		col.add_child(SettingsPanel._row(I18n.t("Password"), SettingsPanel._button(I18n.t("Change"), func() -> void: _password_modal(app)), I18n.t("Your other devices are signed out when it changes.")))
+	col.add_child(SettingsPanel._row(I18n.t("Sign out"), SettingsPanel._button(I18n.t("Sign out"), func() -> void:
+		var close: Callable = app.overlay_layer.get_children().filter(func(c: Node) -> bool: return c.has_meta("close")).back().get_meta("close")
+		close.call()
+		await Account.logout()
+		app.show_start()), I18n.t("Back to the sign-in screen (Continue as {nick} brings you back).", {"nick": str(u.nick)}) if kind != "password" else I18n.t("Back to the sign-in screen.")))
 
 static func _rename_modal(app: App, refresh: Callable) -> void:
 	var m := UIW.modal(app.overlay_layer, 460)

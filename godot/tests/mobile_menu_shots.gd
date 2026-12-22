@@ -264,7 +264,7 @@ func _screens() -> Array:
 			for b: Node in app.ui.find_children("*", "Button", true, false):
 				if b is MobileKit.Tap and b.find_children("*", "Label", true, false).any(func(l: Label) -> bool: return l.text == I18n.t("Shop")):
 					(b as Button).button_down.emit(), 0.07],
-	] + _modes_shots() + _shop_screens() + _driver_screens()
+	] + _modes_shots() + _shop_screens() + _driver_screens() + _settings_screens()
 
 ## The store, the pass, the rewards and their windows.
 func _shop_screens() -> Array:
@@ -401,3 +401,31 @@ func _booth() -> MobilePaint.Booth:
 
 func _tab(key: String) -> void:
 	_booth()._pick_cat(key)
+
+## The settings over the home (each page, some scrolled down to their foot).
+func _settings_screens() -> Array:
+	var ana := {"token": "x", "user": {"id": "me", "nick": "Ana Torres", "country": "ES", "abbr": "ANA", "kind": "guest"}}
+	var open := func(page: String, down: float = 0.0) -> void:
+		if app.screen != "menu":
+			app.show_menu()
+			await get_tree().create_timer(2.0).timeout
+		SettingsPanel._tab = page
+		app.open_settings()
+		if down > 0.0:
+			await get_tree().create_timer(0.8).timeout
+			for sc: Node in app.overlay_layer.find_children("*", "ScrollContainer", true, false):
+				var s := sc as ScrollContainer
+				s.scroll_vertical = int(down * s.get_v_scroll_bar().max_value)
+	var out: Array = []
+	for pg: String in ["graphics", "display", "view", "driving", "interface", "audio", "controls", "controller", "presets", "about"]:
+		out.append(["settings_" + pg, open.bind(pg), 1.2])
+	out.append_array([
+		["settings_graphics_foot", open.bind("graphics", 1.0), 0.5],
+		["settings_display_foot", open.bind("display", 1.0), 0.5],
+		["settings_interface_mid", open.bind("interface", 0.5), 0.5],
+		["settings_controller_mid", open.bind("controller", 0.4), 0.5],
+		["settings_account_offline", func() -> void: Account.current = null; await open.call("account"), 1.2],
+		["settings_account", func() -> void: Account.current = ana; await open.call("account"), 1.2],
+		["settings_account_foot", func() -> void: Account.current = ana; await open.call("account", 1.0), 0.5],
+	])
+	return out
