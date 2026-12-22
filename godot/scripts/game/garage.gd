@@ -33,6 +33,7 @@ const CARS := {
 	# supercars / Trofeo / Formula B epic, hypercars and Formula A legendary)
 	"hatch_civic_fl5": "common",
 	"hatch_gr_yaris": "common",
+	"hatch_rs3": "common",
 	"sports_gr86": "common",
 	"road_cayman_gt4": "rare",
 	"sports_m2": "rare",
@@ -48,6 +49,8 @@ const CARS := {
 	"lmdh_v_series_r": "legendary",
 	"fc_ft60": "rare",
 	"fb_f2": "epic",
+	"fa_fw48": "legendary",
+	"fa_rb20": "legendary",
 }
 ## Yours from the start.
 const STARTERS := ["vantage_gt3_evo_heart_of_racing", "ford_mustang_gt3"]
@@ -68,6 +71,7 @@ const FACTORY := {
 	"2024_porsche_992_gt3_r": ["#c9ccd2", "#e3122b", "center", "metallic", 91],
 	"hatch_civic_fl5": ["#f2f2f2", "#c8102e", "stripes", "gloss", 17],
 	"hatch_gr_yaris": ["#c8102e", "#111214", "twotone", "gloss", 33],
+	"hatch_rs3": ["#4c9a2a", "#111214", "side", "metallic", 25],
 	"sports_gr86": ["#1f4fbf", "#f2f2f2", "stripes", "gloss", 86],
 	"road_cayman_gt4": ["#c9ccd2", "#e3122b", "side", "metallic", 4],
 	"sports_m2": ["#5b6b7a", "#00a3e0", "hoop", "metallic", 2],
@@ -83,6 +87,8 @@ const FACTORY := {
 	"lmdh_v_series_r": ["#b3122a", "#111214", "fade", "metallic", 31],
 	"fc_ft60": ["#f2f2f2", "#1d428a", "side", "gloss", 12],
 	"fb_f2": ["#1b1f3a", "#ffd60a", "center", "gloss", 9],
+	"fa_fw48": ["#00a3e0", "#111214", "fade", "metallic", 23],
+	"fa_rb20": ["#1b1f3a", "#e3122b", "split", "matte", 1],
 }
 
 ## The car you drive: the one last driven, else the first one there is.

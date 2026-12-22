@@ -38,6 +38,7 @@ const BRAND_FREE := {
 	"road_cayman_gt4": {"name": "Wrenfeld F6 Clubsport", "maker": "Wrenfeld", "engine": "4.0 L flat-six, naturally aspirated", "gearbox": "6-speed manual", "team": "Road car"},
 	"hatch_civic_fl5": {"name": "Kaito Type-RS", "maker": "Kaito", "engine": "2.0 L turbo four", "gearbox": "6-speed manual", "team": "Road car"},
 	"hatch_gr_yaris": {"name": "Tenra GR-4", "maker": "Tenra", "engine": "1.6 L turbo three", "gearbox": "6-speed manual", "team": "Road car"},
+	"hatch_rs3": {"name": "Kessler R5 Sportback", "maker": "Kessler", "engine": "2.5 L turbo five", "gearbox": "7-speed dual-clutch", "team": "Road car"},
 	"sports_gr86": {"name": "Tenra 86R", "maker": "Tenra", "engine": "2.4 L flat-four, naturally aspirated", "gearbox": "6-speed manual", "team": "Road car"},
 	"sports_m2": {"name": "Vogt C2 Competition", "maker": "Vogt", "engine": "3.0 L twin-turbo straight-six", "gearbox": "8-speed automatic", "team": "Road car"},
 	"muscle_gt500": {"name": "Ardent Stallion 500", "maker": "Ardent", "engine": "5.2 L supercharged V8", "gearbox": "7-speed dual-clutch", "team": "Road car"},
@@ -48,6 +49,8 @@ const BRAND_FREE := {
 	"gt4_r8": {"name": "Kessler RS10 GT4", "maker": "Kessler", "engine": "5.2 L V10, naturally aspirated", "gearbox": "7-speed dual-clutch", "team": "Customer racing"},
 	"fc_ft60": {"name": "Corsa FR-60", "maker": "Corsa Formula", "engine": "1.8 L turbo four", "gearbox": "6-speed sequential", "team": "One-make series"},
 	"fb_f2": {"name": "Corsa FB-24", "maker": "Corsa Formula", "engine": "3.4 L turbo V6", "gearbox": "6-speed sequential", "team": "One-make series"},
+	"fa_fw48": {"name": "Hartwell FA-26", "maker": "Hartwell", "engine": "1.6 L turbo V6 hybrid", "gearbox": "8-speed sequential", "team": "Works team"},
+	"fa_rb20": {"name": "Halden FA-24", "maker": "Halden", "engine": "1.6 L turbo V6 hybrid", "gearbox": "8-speed sequential", "team": "Works team"},
 }
 
 static func all() -> Array:

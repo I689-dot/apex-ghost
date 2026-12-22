@@ -143,6 +143,9 @@ car shown under an invented name, its makers' and suppliers' marks hidden or pai
 | 2021 Audi R8 LMS GT4 (Type 4S) | [Sketchfab](https://sketchfab.com/models/72e3857e50e04bb0b4d4e443495917f9) | DisneyCars | CC-BY 4.0 | `gt4_r8` (Kessler RS10 GT4) |
 | 2020 Tatuus FT-60 | [Sketchfab](https://sketchfab.com/models/41c932d44ed94b1cb19100580e440aba) | Dave Love SketchFab | CC-BY 4.0 | `fc_ft60` (Corsa FR-60) |
 | F2 2024 | [Sketchfab](https://sketchfab.com/models/fbbdb04afa7a437281e2e4055d6b64cd) | asdasfwefsfwsef | CC-BY 4.0 | `fb_f2` (Corsa FB-24) |
+| 2026 Williams FW48 | [Sketchfab](https://sketchfab.com/models/4efa51e6d64a4192a83418f1b715c671) | Dave Love SketchFab | CC-BY 4.0 | `fa_fw48` (Hartwell FA-26) |
+| 2024 Redbull RB20 | [Sketchfab](https://sketchfab.com/models/4315ff70ec694ef0b7ebfb84145ef48c) | Dave Love SketchFab | CC-BY 4.0 | `fa_rb20` (Halden FA-24) |
+| Audi Rs3 Sportback Kyalami Green | [Sketchfab](https://sketchfab.com/models/55428085ae0c46d5b69742eecaa3001a) | ankitcomxrr | CC-BY 4.0 | `hatch_rs3` (Kessler R5 Sportback) |
 
 ## Valle Serena (the generated circuit: `tools/asset-pipeline/new_circuit`)
 

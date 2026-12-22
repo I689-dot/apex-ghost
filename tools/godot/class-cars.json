@@ -1022,7 +1022,13 @@
     0.28,
     1.0807,
     -0.0939
-   ]
+   ],
+   "materials": {
+    "hide": [
+     "Honda_CivicTypeRRewardRecycled_2023LicensePlateDefaultA_9683a21",
+     "Honda_CivicTypeRRewardRecycled_2023BadgeA_Material"
+    ]
+   }
   },
   "hatch_gr_yaris": {
    "src": "42b33c55714145e5a5f6b49cec1c76d0",
@@ -1095,6 +1101,12 @@
      -1.5,
      1.0,
      2.5
+    ]
+   },
+   "materials": {
+    "hide": [
+     "YarisToyota_GRYarisRewardRecycled_2021ManufacturerPlateA_Materi",
+     "YarisToyota_GRYarisRewardRecycled_2021BadgeA_Material1"
     ]
    }
   },
@@ -1318,6 +1330,11 @@
     "key": "muscleV8",
     "pitch": 1.02,
     "pops": 1.2
+   },
+   "materials": {
+    "hide": [
+     "fFord_MustangShelbyGT500RewardRecycled_2019BadgeA_Material1"
+    ]
    }
   },
   "muscle_c8": {
@@ -1610,6 +1627,12 @@
     "pitch": 1.28,
     "turbo": true,
     "pops": 0.9
+   },
+   "materials": {
+    "paint": [
+     "A110_GT4_Ext_Paint_13",
+     "A110_GT4_Ext_Paint"
+    ]
    }
   },
   "gt4_r8": {
@@ -1718,7 +1741,12 @@
     0.0,
     0.78,
     0.05
-   ]
+   ],
+   "materials": {
+    "paint": [
+     "WCCARBODY"
+    ]
+   }
   },
   "fb_f2": {
    "src": "fbbdb04afa7a437281e2e4055d6b64cd",
@@ -1745,6 +1773,160 @@
     0.0,
     0.73,
     0.25
+   ],
+   "materials": {
+    "paint": [
+     "PAINTS"
+    ],
+    "tyre": [
+     "sidewall"
+    ]
+   }
+  },
+  "fa_fw48": {
+   "src": "4efa51e6d64a4192a83418f1b715c671",
+   "class": "formula_a",
+   "realLengthM": 5.4,
+   "year": 2026,
+   "name": "Hartwell FA-26",
+   "maker": "Hartwell",
+   "engine": "1.6 L turbo V6 hybrid",
+   "gearbox": "8-speed sequential",
+   "team": "Works team",
+   "color": "#00a3e0",
+   "profile": "formula_a",
+   "specs": {},
+   "prep": {
+    "rename": true
+   },
+   "sound": {
+    "key": "f1V6"
+   },
+   "eye": [
+    0.0,
+    0.784,
+    0.449
+   ],
+   "materials": {
+    "paint": [
+     "chasis.002",
+     "chassis2.002"
+    ]
+   }
+  },
+  "fa_rb20": {
+   "src": "4315ff70ec694ef0b7ebfb84145ef48c",
+   "class": "formula_a",
+   "realLengthM": 5.63,
+   "year": 2024,
+   "name": "Halden FA-24",
+   "maker": "Halden",
+   "engine": "1.6 L turbo V6 hybrid",
+   "gearbox": "8-speed sequential",
+   "team": "Works team",
+   "color": "#1b1f3a",
+   "profile": "formula_a",
+   "specs": {},
+   "prep": {
+    "rename": true
+   },
+   "sound": {
+    "key": "f1V6",
+    "pitch": 1.28
+   },
+   "eye": [
+    0.0,
+    0.762,
+    0.318
+   ],
+   "materials": {
+    "paint": [
+     "BODY"
+    ],
+    "hide": [
+     "STICKERS"
+    ]
+   }
+  },
+  "hatch_rs3": {
+   "src": "55428085ae0c46d5b69742eecaa3001a",
+   "class": "road_hatch",
+   "realLengthM": 4.389,
+   "year": 2022,
+   "name": "Kessler R5 Sportback",
+   "maker": "Kessler",
+   "engine": "2.5 L turbo five",
+   "gearbox": "7-speed dual-clutch",
+   "team": "Road car",
+   "color": "#4c9a2a",
+   "profile": "road_hatch",
+   "specs": {
+    "massKg": 1650,
+    "powerKw": 294,
+    "idleRpm": 800,
+    "redlineRpm": 7000,
+    "limiterRpm": 7100,
+    "torqueCurve": [
+     [
+      1000,
+      280
+     ],
+     [
+      2250,
+      500
+     ],
+     [
+      5600,
+      500
+     ],
+     [
+      6500,
+      440
+     ],
+     [
+      7000,
+      400
+     ],
+     [
+      7300,
+      200
+     ]
+    ],
+    "gears": [
+     3.56,
+     2.53,
+     1.69,
+     1.14,
+     0.84,
+     0.66,
+     0.55
+    ],
+    "finalDrive": 4.37,
+    "shiftTimeMs": 110,
+    "drivetrain": "AWD",
+    "frontTorqueSplit": 0.5,
+    "weightFront": 0.59,
+    "topSpeedKmh": 280,
+    "aspiration": "turbo"
+   },
+   "prep": {
+    "rename": true
+   },
+   "sound": {
+    "key": "v10",
+    "pitch": 1.22,
+    "turbo": true,
+    "pops": 1.1,
+    "tone": [
+     0.0,
+     1.5,
+     1.0
+    ]
+   },
+   "eye": [
+    0.36,
+    1.12,
+    -0.15
    ]
   }
  }
