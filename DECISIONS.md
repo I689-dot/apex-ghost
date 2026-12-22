@@ -2227,6 +2227,11 @@ the checks: `docs/prompts/new-mobile-menu.md`. The PC's menus are unchanged.
   half the cars showed lod1, whose simplified panels wrinkled the reflections), at the screen's full resolution, MSAA 4x
   and FXAA, the reflected room four times finer with softer boxes. Still 60 fps turning on the Pixel 10a. A new car
   needs nothing: the studio takes any car's lod0 (CarStudio.FULL).
+- **Every phone page is in the new look** (2026-12-22): Settings and the account's windows, the race's pause menu, the
+  credits, an online room and its briefing (MobileSettings, MobileLobby, MobileBriefing): the computer's pages are
+  untouched (their node trees and pictures compared before and after), the settings and the room's choices come from
+  the same lists (RoomSettings). New on a phone only: the room's chat window, on the room's existing chat message. Not
+  in the new look: the race's HUD and its layout editor, the briefing's advanced setup (a computer's).
 - **The car is drawn at the screen's pixels**, not at the menus' canvas (1075x478 on the Pixel): a SubViewportContainer
   that stretches takes the canvas's size, and the car was a blur of 860x383. Only the real phone showed it.
 - **A press answers in the same frame** (`MobileKit.Tap`, `MobileKit.feel` for every other button): it squashes, flashes
