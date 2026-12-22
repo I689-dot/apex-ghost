@@ -436,6 +436,8 @@ func _settings_screens() -> Array:
 			await open.call("audio")
 			await get_tree().create_timer(1.0).timeout
 			app.go_back(), 2.5],
+		["credits", func() -> void: await open.call("about"); CreditsScreen.open(app), 1.2],
+		["credits_text", func() -> void: CreditsScreen.open_text(app, "Godot Engine", func() -> String: return Engine.get_license_text()), 1.2],
 		["pause", func() -> void:
 			app.show_menu()
 			await get_tree().create_timer(2.0).timeout
