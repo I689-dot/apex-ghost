@@ -402,7 +402,8 @@ func _booth() -> MobilePaint.Booth:
 func _tab(key: String) -> void:
 	_booth()._pick_cat(key)
 
-## The settings over the home (each page, some scrolled down to their foot).
+## The settings over the home (each page, some scrolled down to their foot), and the race's pause menu with the
+## settings over it (a screen that is not the home: the veil in place of the studio).
 func _settings_screens() -> Array:
 	var ana := {"token": "x", "user": {"id": "me", "nick": "Ana Torres", "country": "ES", "abbr": "ANA", "kind": "guest"}}
 	var open := func(page: String, down: float = 0.0) -> void:
@@ -427,5 +428,17 @@ func _settings_screens() -> Array:
 		["settings_account_offline", func() -> void: Account.current = null; await open.call("account"), 1.2],
 		["settings_account", func() -> void: Account.current = ana; await open.call("account"), 1.2],
 		["settings_account_foot", func() -> void: Account.current = ana; await open.call("account", 1.0), 0.5],
+		["pause", func() -> void:
+			app.show_menu()
+			await get_tree().create_timer(2.0).timeout
+			app.screen = "m_shot"
+			app.set_pause(true), 0.8],
+		["pause_settings", func() -> void:
+			# (the last one was freed by _clear, not closed)
+			app.pause_ui = null
+			app.screen = "m_shot"
+			app.set_pause(true)
+			SettingsPanel._tab = "driving"
+			app.open_settings(), 1.2],
 	])
 	return out
