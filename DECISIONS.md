@@ -2269,3 +2269,22 @@ the checks: `docs/prompts/new-mobile-menu.md`. The PC's menus are unchanged.
   rain Ultra 17.8 -> 19.65 ms, heavy rain High 13.45 -> 14.75 ms (with reflections it had not). Rain only, so kept.
 - Rain streaks: a drop's light spread over its streak (at 280 km/h the streaks were 1.4 m of full white).
 - Pictures (before / after, 13 circuits, rain, evening, overcast) and the speed runs: ~/apex-ghost-sources/photoreal.
+
+## Godot: Return to pits, the replays' log, the rewards' animations (2026-12-22)
+
+- **Return to pits** replaces Replay in the race's pause menu (phone and PC). The web game's rules, ported (RaceTracker.tow,
+  the server's `{"t": "pit", "in": true, "tow": true}`): the car in its own box, the service open. Practice and
+  qualifying at once (the lap lost, an out lap next, as at any pit in); the race holds you there for the time driving
+  there takes (pit entry and half the lane at 108 km/h, at least 30 s; the button says how long), and leaving earlier
+  adds the rest as a reset penalty. Not a reset: no incident points. tests/pits_tow_test.gd.
+- **Replays** are saved at every finished session you drove (ReplayLog, user://replays): the recording as it is (its
+  last 6 minutes; the recording itself unchanged), exact floats, zstd. A 12-car race's 6 minutes: 3.98 MB raw, 3.24
+  MB saved, 6.8 ms on the main thread at the results (packing), the compression and the write on a worker thread.
+  Kept: the newest 25 not starred and at most 80 MB of them; starred ones stay. Quantising the floats would save about
+  two thirds but costs a GDScript loop over ~1 M values each way; not done.
+- **Watching** loads the saved circuit and cars as a session where nothing races (RaceSession.viewing: no bots, no
+  intro, no ghost, silent, the weather at the replay's race clock) and opens the existing replay viewer. Phone: the
+  driver page's Replays tab (All / Races / Kept; Watch, star, delete) and a star and play beside the results' Full
+  results; PC: Career > Replays and the results' Watch replay. tests/replay_log_test.gd, tests/replay_watch_test.gd.
+- **Rewards**: what has no wallet (pass XP, blueprints, a paint) pops up where it was claimed (MobileKit.pop, 1.3 s,
+  nothing waits); the free pack's and a cup prize's credits fly to the wallet like the others.
