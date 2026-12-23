@@ -10,6 +10,8 @@ const HALF := 3.0
 const GARAGE_GAP := 0.8
 ## Our pit lane surface over the model's road (m).
 const SURFACE_LIFT := 0.03
+## Our surface follows the ground across the lane up to this slope: steeper is a barrier or a kerb wall.
+const MAX_CROSS_SLOPE := 0.12
 
 ## lane id -> {away: Array of Vector2, boxShift: Array or null}
 static var _geometry := {}
@@ -31,6 +33,7 @@ static func lane_geometry(track: Dictionary) -> Dictionary:
 	var pts: Array = track.pitLane.points
 	var cl: Array = track.centerline
 	var away: Array = []
+	var gap := PackedFloat32Array()
 	for i in pts.size():
 		var p: Array = pts[i]
 		var a: Array = pts[maxi(0, i - 1)]
@@ -45,9 +48,22 @@ static func lane_geometry(track: Dictionary) -> Dictionary:
 			nx = -nx
 			nz = -nz
 		away.append(Vector2(nx, nz))
-	var g := {"away": away, "boxShift": null}
+		gap.append(_circuit_gap(track, c, p, Vector2(nx, nz)))
+	var g := {"away": away, "gap": gap, "boxShift": null}
 	_geometry[key] = g
 	return g
+
+## How far a lane point is from the circuit's edge, across the lane (below 0: it is on the circuit). c: the nearest
+## centreline point.
+static func _circuit_gap(track: Dictionary, c: int, p: Array, aw: Vector2) -> float:
+	var cl: Array = track.centerline
+	var n := cl.size() / 3
+	var j := ((c + 1) % n) * 3
+	var dir := Vector2(cl[j] - cl[c * 3], cl[j + 2] - cl[c * 3 + 2])
+	var off := Vector2(p[0] - cl[c * 3], p[2] - cl[c * 3 + 2])
+	# (widthL is the side of the centreline's left, as track_limits reads it: x to z turns right in the world)
+	var left := dir.y * off.x - dir.x * off.y > 0.0
+	return off.dot(aw) - float(track.widthL[c] if left else track.widthR[c])
 
 func _init(track: Dictionary) -> void:
 	assert(track.get("pitLane", null) != null, "track has no pit lane")
@@ -351,6 +367,9 @@ func _board(pts: Array, ground: Callable, at: int, title: String, sub: String, c
 
 ## A pit lane surface over the model's: grey asphalt with a fine grain from the pit wall to the garages, both edges
 ## found with the wall probe, laid 3 cm over the visible ground. Call before build_markings.
+## It ends at the circuit's edge, and a height that jumps like a barrier's top is not followed (Zandvoort, seen on the
+## phone 2026-12-23: 202 of its 2493 points lay on the circuit, over the grid, and some 2.2 m up on the barriers, a grey
+## mound beside the start).
 func build_surface(ground: Callable, probe: Callable) -> Node3D:
 	var pts: Array = lane.points
 	var n := pts.size()
@@ -368,7 +387,7 @@ func build_surface(ground: Callable, probe: Callable) -> Node3D:
 			var v: Array = w.map(func(x: Variant) -> Variant: return x[kk])
 			v.sort()
 			return v[int(floorf(v.size() / 2.0))]
-		edge.append([med.call(0), -med.call(1)])
+		edge.append([med.call(0), maxf(-med.call(1), -float(_geo.gap[i]))])
 	const COLS := 8
 	var pos := PackedVector3Array()
 	var uv := PackedVector2Array()
@@ -379,15 +398,31 @@ func build_surface(ground: Callable, probe: Callable) -> Node3D:
 		var aw := away_at(i)
 		var o: float = edge[i][0]
 		var inn2: float = edge[i][1]
+		var step := (o - inn2) / COLS
+		var ys := PackedFloat32Array()
+		ys.resize(COLS + 1)
+		# the heights from the lane's middle outwards, both ways
+		var mid := clampi(roundi(-inn2 / maxf(step, 0.01)), 0, COLS)
+		var rise := absf(step) * MAX_CROSS_SLOPE + 0.06
+		for side: int in [1, -1]:
+			var y: float = pts[i][1]
+			var c := mid
+			while c >= 0 and c <= COLS:
+				var d0 := inn2 + step * c
+				var h: float = ground.call(pts[i][0] + aw.x * d0, pts[i][2] + aw.y * d0, pts[i][1])
+				if absf(h - y) <= rise + (0.2 if c == mid else 0.0):
+					y = h
+				ys[c] = y
+				c += side
 		for c in COLS + 1:
-			var d: float = inn2 + ((o - inn2) * c) / COLS
-			var x: float = pts[i][0] + aw.x * d
-			var z: float = pts[i][2] + aw.y * d
-			pos.append(Vector3(x, float(ground.call(x, z, pts[i][1])) + SURFACE_LIFT, z))
+			var d := inn2 + step * c
+			pos.append(Vector3(pts[i][0] + aw.x * d, ys[c] + SURFACE_LIFT, pts[i][2] + aw.y * d))
 			uv.append(Vector2(d / 4.0, along / 4.0))
 	var idx := PackedInt32Array()
 	# not over the first and last metres, where the lane joins the circuit
 	for i in range(4, n - 5):
+		if edge[i][1] >= edge[i][0] or edge[i + 1][1] >= edge[i + 1][0]:
+			continue  # (all of it on the circuit)
 		for c in COLS:
 			var k := i * (COLS + 1) + c
 			idx.append_array([k, k + COLS + 1, k + 1, k + 1, k + COLS + 1, k + COLS + 2])
