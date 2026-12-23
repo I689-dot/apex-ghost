@@ -55,19 +55,22 @@ static func build(app: App) -> Control:
 	MobileKit.pin(p, MobileKit.enter(MobileKit.col([next, go], 0.8), "b", 0.06), "br", MobileKit.PAD + 0.6, 1.6)
 
 	var dock := MobileKit.hbox(0.0)
+	# (seven of them: a squarer screen's are narrower, clear of the RACE button's 25 rem)
+	var each := minf(6.7, (MobileKit.screen.x - 2.0 * MobileKit.PAD - 25.0 - 2.6) / 7.0)
 	for it: Array in [["car-profile", I18n.t("Garage"), func() -> void: MobileCars.show(app), not Garage.unrevealed().is_empty()],
 			["paint-brush", I18n.t("Paint"), func() -> void: MobilePaint.show(app), false],
 			["wrench", I18n.t("Upgrades"), func() -> void: MobileCars.upgrades(app, str(car.get("id", "")), rerender), Garage.can_upgrade(str(car.get("id", "")))],
 			["shopping-cart-simple", I18n.t("Shop"), func() -> void: open_store(app, "foryou"), Shop.has_free() or Shop.starter_left_s() > 0],
 			["target", I18n.t("Goals"), func() -> void: MobileDaily.show(app, "daily"), Progression.goals_ready() > 0],
-			["users-three", I18n.t("Friends"), func() -> void: MobileFriends.show(app), false]]:
+			["users-three", I18n.t("Friends"), func() -> void: MobileFriends.show(app), false],
+			["play-circle", I18n.t("Replays"), func() -> void: MobileProfile.show(app, "replays"), false]]:
 		var l := MobileKit.text(it[1], 1.2, Color.WHITE, 700)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		var c := MobileKit.vbox(0.2)
 		c.alignment = BoxContainer.ALIGNMENT_CENTER
 		c.add_child(MobileKit.icon(it[0], 2.2))
 		c.add_child(l)
-		var b := MobileKit.Tap.new(MobileKit.box(Color(1, 1, 1, 0), 0.7), c, MobileKit.v(6.7, 5.8))
+		var b := MobileKit.Tap.new(MobileKit.box(Color(1, 1, 1, 0), 0.7), c, MobileKit.v(each, 5.8))
 		b.pressed.connect(it[2])
 		b.pressed.connect(UIW.rest_spending)
 		if it[3]:
