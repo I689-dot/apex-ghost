@@ -226,7 +226,10 @@ func _build_phone() -> void:
 			tr.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 			inner.add_child(tr)
 		else:
-			var l0 := MobileKit.title("↺" if comp == null else comp.letter, 2.2)
+			# (as tall as the tyres' pictures: at 2.2 its line pushed the name below the others')
+			var l0 := MobileKit.title("↺" if comp == null else comp.letter, 1.6)
+			l0.custom_minimum_size = MobileKit.v(2.6, 2.6)
+			l0.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 			l0.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			inner.add_child(l0)
 		var nl := MobileKit.text((I18n.t(comp.name) if comp != null else I18n.t("Keep")).to_upper(), 1.1, Color.WHITE, 800)

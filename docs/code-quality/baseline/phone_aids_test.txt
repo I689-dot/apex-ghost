@@ -1,0 +1,16 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+[boot] settings
+[boot] settings loaded
+[boot] packs
+ok   an old save reads phoneAbsOnce false, its ABS off
+ok   a computer's save keeps ABS off
+ok   a phone's save gets ABS back on, once
+ok   the other aids are left as they were
+ok   switched off again it stays off
+ok   a new phone install: ABS on (the default), the key set
+ok   the first tap on ABS only asks (no toggle)
+ok   the second tap switches it
+ok   with ABS off one tap switches it on
+failures: 0
+exit=0 seconds=1

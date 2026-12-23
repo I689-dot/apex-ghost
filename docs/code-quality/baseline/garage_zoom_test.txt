@@ -1,0 +1,13 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+[boot] settings
+[boot] settings loaded
+[boot] packs
+ok   fingers half as far again apart: the camera at 2/3 of its distance (0.667)
+ok   closest at its limit (0.45)
+ok   farthest at the view itself (1.00)
+ok   one finger does not zoom
+ok   another view starts whole
+ok   the home does not zoom
+failures: 0
+exit=0 seconds=4

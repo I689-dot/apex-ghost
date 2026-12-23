@@ -723,6 +723,9 @@ func _process(_dt: float) -> void:
 	if touch != null and is_instance_valid(touch) and session != null and is_instance_valid(session):
 		touch.set_cine(session.cinematic != null)
 		touch.set_boxed(session.pit_menu != null)
+		# (behind the pause menu, at the menus' larger scale, a phone's pit menu went off the screen)
+		if session.pit_menu != null and UIKit.touch():
+			session.pit_menu.visible = pause_ui == null
 	# the performance overlay follows the setting (Settings → General)
 	if Settings.data.showPerf and perf == null:
 		perf = PerfOverlay.new()

@@ -1,0 +1,12 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+[boot] settings
+[boot] settings loaded
+[boot] packs
+ok   the brake pedal shows while driving
+ok   no control shows during the intro
+ok   a tap during the intro skips it once and presses no pedal
+ok   the pedal is back after the intro
+ok   a tap on it brakes, and skips nothing
+failures: 0
+exit=0 seconds=1
