@@ -718,6 +718,9 @@ func _process(_dt: float) -> void:
 		var f := get_viewport().gui_get_focus_owner()
 		if f is BaseButton:
 			f.release_focus()
+	# the touch controls make way for the pit menu (TouchControls.set_boxed)
+	if touch != null and is_instance_valid(touch) and session != null and is_instance_valid(session):
+		touch.set_boxed(session.pit_menu != null)
 	# the performance overlay follows the setting (Settings → General)
 	if Settings.data.showPerf and perf == null:
 		perf = PerfOverlay.new()

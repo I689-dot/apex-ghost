@@ -7,6 +7,7 @@ extends Node
 ## MIRROR=0: the mirror switched off (the setting). PANEL=1: the car panel (tyres, damage, setup) opened for the picture,
 ## with the fuel rule on and, near the end, a knock on the nose (DAMAGE=0: none) so every row of it has a real value.
 ## The car starts on the track (TELEPORT=<m> along the lap, 300 by default), driven by the AI.
+## PIT=1: the pit menu (pit_menu.png) and its service page (pit_service.png) instead, the car panel closed by it.
 ## TRACK=<id>, QUALITY=<preset>, CAMERA=<cockpit|chase|...>.
 
 var failures := 0
@@ -122,6 +123,27 @@ func _run() -> void:
 		session.hud.call("open_car_panel", true)
 		for i in 30:
 			await get_tree().process_frame
+	# PIT=1: the car panel open, then the pit menu over it (it closes the panel), pictured, then its service page
+	if OS.get_environment("PIT") != "":
+		session.hud.open_car_panel(true)
+		await get_tree().process_frame
+		session.open_pit_menu()
+		touch.set_boxed(true)
+		_ok(not session.hud.car_panel.visible, "the pit menu closes the car panel")
+		for i in 20:
+			await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("%s/pit_menu.png" % out)
+		print("saved %s/pit_menu.png" % out)
+		session.pit_menu.start()
+		for i in 60:
+			await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("%s/pit_service.png" % out)
+		print("saved %s/pit_service.png" % out)
+		print("failures: %d" % failures)
+		get_tree().quit(1 if failures > 0 else 0)
+		return
 	await RenderingServer.frame_post_draw
 	var name := OS.get_environment("SHOT_NAME") if OS.get_environment("SHOT_NAME") != "" else "phone_hud"
 	get_viewport().get_texture().get_image().save_png("%s/%s.png" % [out, name])

@@ -71,6 +71,15 @@ func _ready() -> void:
 	if DisplayServer.is_touchscreen_available():
 		set_process(true)
 
+## The pit menu on the screen: only the pause button shows (its buttons lay under the pedals and the steering, which
+## took their touches first: they are read in _input), and nothing stays pressed.
+func set_boxed(on: bool) -> void:
+	if on == boxed:
+		return
+	boxed = on
+	_release_all()
+	queue_redraw()
+
 ## Show or hide the whole overlay (a race UI on screen).
 func set_active(on: bool) -> void:
 	show_controls = on
