@@ -198,7 +198,7 @@ func _build_phone() -> void:
 	var right := MobileKit.vbox(0.5)
 	right.custom_minimum_size.x = MobileKit.r(27.0)
 	body.add_child(right)
-	var c: Dictionary = Tyres.COMPOUNDS[info.current]
+	var c: Dictionary = Tyres.by_id(info.current)
 	var avg_wear := 0.0
 	for w: float in info.wear:
 		avg_wear += w
