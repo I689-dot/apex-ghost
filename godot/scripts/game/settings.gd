@@ -42,6 +42,8 @@ func _ready() -> void:
 	print("[boot] settings")
 	_move_old_user_dir()
 	data = load_settings()
+	if phone_aids_once(data, UIKit.touch()):
+		save()
 	print("[boot] settings loaded")
 
 ## The game was called Apex Ghost until 2026-11-17, then CorsaGhost, and is GridCorsa since 2026-11-18; Godot keeps a
@@ -108,6 +110,8 @@ static func default_settings() -> Dictionary:
 		# the field-of-view calculator: the screen's visible width and the eyes' distance from it (cm)
 		"screen": {"widthCm": 60.0, "distanceCm": 70.0},
 		"assists": {"abs": true, "tc": 1, "stability": false, "steering": false}, "manualGearbox": false,
+		# a touch screen's ABS put back on once (phone_aids_once): false in a save from before 2026-12-23
+		"phoneAbsOnce": false,
 		"camera": "cockpit", "pitCamera": "tv", "mirror": true, "units": "kmh", "racingLine": "corners", "deltaMode": "best", "showPerf": false, "introCinematic": true,
 		"headMovement": 1.0, "cameraShake": 1.0,
 		"overlays": {"relative": true, "inputs": true, "spotter": true, "deltaBar": true, "trackMap": true},
@@ -132,6 +136,17 @@ static func default_settings() -> Dictionary:
 			"pedals": "triggers", "digitalRamp": 0.6, "vibration": true, "layouts": {},
 		},
 	}
+
+## A phone's ABS back on, once (2026-12-23): the user's phone had it off (the race's aids row switches it with one tap),
+## and with a touch brake and ABS off braking with lock locks the front wheels: from 160 km/h in the wet the car turned
+## 4 deg per 100 m against 63 with ABS (tests/touch_drive_test.gd). A save made on a touch screen before has
+## phoneAbsOnce false: ABS goes on and the key true; switched off again afterwards it stays off. True when it changed d.
+static func phone_aids_once(d: Dictionary, touch: bool) -> bool:
+	if not touch or bool(d.get("phoneAbsOnce", false)):
+		return false
+	d.phoneAbsOnce = true
+	(d.assists as Dictionary).abs = true
+	return true
 
 ## Recursively lays `over` on `base` for dictionaries (arrays and scalars replace).
 static func merge_deep(base: Dictionary, over: Dictionary) -> Dictionary:

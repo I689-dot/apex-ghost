@@ -719,9 +719,10 @@ func _process(_dt: float) -> void:
 		var f := get_viewport().gui_get_focus_owner()
 		if f is BaseButton:
 			f.release_focus()
-	# (the intro ends by itself or skipped: the race's touch controls come back)
-	if touch != null and is_instance_valid(touch) and session != null:
+	# the touch controls make way for the intro and the pit menu, and come back after them (TouchControls)
+	if touch != null and is_instance_valid(touch) and session != null and is_instance_valid(session):
 		touch.set_cine(session.cinematic != null)
+		touch.set_boxed(session.pit_menu != null)
 	# the performance overlay follows the setting (Settings → General)
 	if Settings.data.showPerf and perf == null:
 		perf = PerfOverlay.new()

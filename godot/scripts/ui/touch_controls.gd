@@ -71,6 +71,15 @@ func _ready() -> void:
 	if DisplayServer.is_touchscreen_available():
 		set_process(true)
 
+## The pit menu on the screen: only the pause button shows (its buttons lay under the pedals and the steering, which
+## took their touches first: they are read in _input), and nothing stays pressed.
+func set_boxed(on: bool) -> void:
+	if on == boxed:
+		return
+	boxed = on
+	_release_all()
+	queue_redraw()
+
 ## Show or hide the whole overlay (a race UI on screen).
 func set_active(on: bool) -> void:
 	show_controls = on
@@ -198,6 +207,11 @@ func _layout() -> void:
 			_shape(w, kk)
 	queue_redraw()
 
+## Switching ABS off takes a second tap on its chip within this (ms): the user's phone had it off, most likely by a
+## stray tap in the aids row, and a touch brake without ABS locks the front wheels (Settings.phone_aids_once).
+const ABS_CONFIRM_MS := 2500
+var _abs_armed_until := 0
+
 ## The race has a text chat (rooms this game hosts): the CHAT button shows.
 var chat_enabled := false
 ## The tuning row is open (TUNE button).
@@ -309,7 +323,11 @@ func _press(index: int, w: Widget, pos: Vector2) -> void:
 				tune_open = not tune_open
 			elif w.name == "car":
 				car_panel.emit()
+			elif w.name == "abs" and bool(Settings.data.assists.abs) and Time.get_ticks_msec() > _abs_armed_until:
+				# ABS goes off at a second tap within ABS_CONFIRM_MS (the chip asks "OFF?"); on at one
+				_abs_armed_until = Time.get_ticks_msec() + ABS_CONFIRM_MS
 			else:
+				_abs_armed_until = 0
 				_press_action(w.action, true)
 				_press_action(w.action, false)
 			get_tree().create_timer(0.12).timeout.connect(func() -> void: w.down = false; queue_redraw())
@@ -518,6 +536,8 @@ func _draw() -> void:
 		var text := w.label
 		if w.name == "gearbox":
 			text = "MAN" if Settings.data.manualGearbox else "AUTO"
+		elif w.name == "abs":
+			text = I18n.t("OFF?") if Time.get_ticks_msec() < _abs_armed_until else ("ABS" if bool(Settings.data.assists.abs) else I18n.t("ABS OFF"))
 		if w.name == "up" or w.name == "down":
 			_draw_shift(w, a, k)
 			continue

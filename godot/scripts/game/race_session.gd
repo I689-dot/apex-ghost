@@ -343,6 +343,9 @@ func make_tracker(start_ms: float) -> RaceTracker:
 
 func toggle_pause(open: Variant = null) -> void:
 	paused = (not paused) if open == null else bool(open)
+	# (the car panel is not left open behind the pause menu, the pit menu or the results)
+	if paused and hud != null:
+		hud.open_car_panel(false)
 	if cb.has("on_pause_toggle"):
 		cb.on_pause_toggle.call(paused)
 
@@ -642,6 +645,7 @@ func _on_message(m: Dictionary) -> void:
 				tear_parts(r.visual, r.damage.zones, before, r.vel, Vector3.ZERO)
 		"results":
 			if m.raceId == race.raceId and cb.has("on_results"):
+				hud.open_car_panel(false)
 				cb.on_results.call(m)
 		"bump":
 			_on_bump(m)
@@ -834,7 +838,11 @@ func toggle_abs() -> void:
 	vehicle.assists.abs = on
 	Settings.data.assists.abs = on
 	Settings.save()
-	flash(I18n.t("ABS on") if on else I18n.t("ABS off"), 1500.0, "osd")
+	# (off: said what it means, a while longer: on a phone it had been switched off by a stray tap and not noticed)
+	if on:
+		flash(I18n.t("ABS on"), 1500.0, "osd")
+	else:
+		flash(I18n.t("ABS off: the wheels can lock"), 3500.0, "warn")
 
 ## The delta key: best lap, then optimal lap, then optimal sectors (a mode without a reference yet is skipped).
 func cycle_delta_mode() -> void:

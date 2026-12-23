@@ -51,6 +51,10 @@ static func measure(app: App, enlarged: bool = true) -> void:
 		size = win / (minf(win.x / canvas.x, win.y / canvas.y) * UIKit.ui_scale())
 		if not enlarged:
 			size *= UIKit.ui_scale()
+	measure_view(size)
+
+## The rem for a canvas of this size (a race's own, where nothing is enlarged: the phone's pit menu).
+static func measure_view(size: Vector2) -> void:
 	rem = minf(size.y / 39.0, size.x / 76.0)
 	screen = size / rem
 
