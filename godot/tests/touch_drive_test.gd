@@ -21,6 +21,13 @@ const SPIN_DEG := 25.0
 const MEASURE_MS := 40.0 / 3.6
 
 var car: Dictionary
+## The aids of the runs (empty: the defaults) and a grip factor (the wet), set by a section of the test.
+var aids_set := {}
+var grip_set := 1.0
+## The player's own phone (read from the device, 2026-12-22): ABS off, TC 2 (the race adds stability on a touch screen).
+const USER_AIDS := {"abs": false, "tc": 2, "stability": false, "steering": false}
+## Wet: the grip the medium tyres keep on a wet road (about Tyres' wetGrip with some water).
+const WET_GRIP := 0.6
 var v: Vehicle
 var world: Node3D
 var tc: TouchControls
@@ -66,7 +73,7 @@ func _fresh() -> void:
 	v = Vehicle.new()
 	v.auto_step = false
 	# the phone's assists: the player's (the defaults) as a race on a touch screen gives them to the car
-	var aids := RaceSession.touch_assists(Settings.default_settings().assists.duplicate(), true)
+	var aids := RaceSession.touch_assists((aids_set if not aids_set.is_empty() else Settings.default_settings().assists).duplicate(), true)
 	if OS.get_environment("NOABS") != "":
 		aids.abs = false
 	v.setup_car(car, GroundQuery.new(get_viewport().world_3d), aids, DamageState.new())
@@ -77,7 +84,7 @@ func _fresh() -> void:
 	v.fit_tyres(Tyres.COMPOUNDS.medium, 32.0)
 	for w in v.wheels:
 		w.temp = 40.0 if COLD else 85.0
-	v.weather_grip = GRIP
+	v.weather_grip = GRIP * grip_set
 	smoother.reset()
 
 ## Up to speed straight on, the controls given directly (not the touch path).
@@ -275,6 +282,42 @@ func _pulsed(kmh: float) -> void:
 	check(travel < 3.0, "tapping the steering arrow while braking does not pump the brake (it moved %.2f in all; 4.60 by the thumb before 2026-12-22)" % travel)
 	print("%-7s tapping the steering, braking from %3d km/h: brake moved %.2f in all, yaw rate %.2f .. %.2f rad/s, body slip up to %.1f deg, %.0f m to 60 km/h in %.2f s" % [str(TouchPrefs.get_pref("steer")), kmh, travel, ylo, yhi, bmax, dist, n * DT])
 
+## The brake (thumb `height` up the pedal) and full lock pressed together from kmh, measured above 40 km/h: how long a
+## front wheel is locked (slip under -50 %), the largest body slip, how much the car turns per 100 m travelled (the
+## path's curvature: a locked front axle goes straight on), the distance to 40 km/h. Returns [lock s, deg per 100 m].
+func _lock_run(label: String, kmh: float, height: float) -> Array:
+	await _fresh()
+	await _to_speed(kmh / 3.6)
+	var h0 := v.global_transform.basis.z
+	var p0 := v.global_position
+	var locked := 0.0
+	var bmax := 0.0
+	var dist := 0.0
+	var turned := 0.0
+	var last_h := h0
+	var last_p := p0
+	var pedal := 0.0
+	_down(0, _at("brake", 0.5, 1.0 - height))
+	_steer_down(1.0)
+	var n := 0
+	while v.telemetry.speed > MEASURE_MS and n < HZ * 8:
+		await _touch_step()
+		n += 1
+		pedal = maxf(pedal, v.pedals.brake)
+		if v.wheels[0].slip_ratio < -0.5 or v.wheels[1].slip_ratio < -0.5:
+			locked += DT
+		bmax = maxf(bmax, absf(rad_to_deg(v.telemetry.slipBody)))
+		var hz := v.global_transform.basis.z
+		turned += absf(last_h.signed_angle_to(hz, Vector3.UP))
+		dist += (v.global_position - last_p).length()
+		last_h = hz
+		last_p = v.global_position
+	_up(0, Vector2.ZERO)
+	_up(1, Vector2.ZERO)
+	var per100 := rad_to_deg(turned) / maxf(1.0, dist) * 100.0
+	print("%-34s %3d km/h: brake up to %.2f, a front wheel locked %.2f s, body slip up to %4.1f deg, turns %4.1f deg per 100 m, %3.0f m to 40 km/h" % [label, kmh, pedal, locked, bmax, per100, dist])
+	return [locked, per100]
+
 ## The steering alone at kmh (throttle released after 0.2 s of holding it): the grip it reaches.
 func _steer_only(kmh: float, steer: float) -> void:
 	await _fresh()
@@ -289,6 +332,34 @@ func _steer_only(kmh: float, steer: float) -> void:
 	_up(1, Vector2.ZERO)
 	print("%-7s steer only  %3d km/h, steer %.1f: %.2f g, body slip up to %.1f deg, ends at %3.0f km/h" % [str(TouchPrefs.get_pref("steer")), kmh, steer, gmax, bmax, v.telemetry.speed * 3.6])
 
+## The player's own aids (ABS off, TC 2), the arrow buttons: the brake full at a touch, then the analog brake with the
+## thumb in the middle of the pedal, against the phone's defaults (ABS on), dry and wet, braking with full lock.
+func _abs_off() -> void:
+	TouchPrefs.set_pref("steer", "buttons")
+	var style0 := str(TouchPrefs.get_pref("brake"))
+	for wet: bool in [false, true]:
+		grip_set = WET_GRIP if wet else 1.0
+		for kmh: float in [100.0, 160.0, 220.0]:
+			aids_set = {}
+			TouchPrefs.set_pref("brake", "full")
+			var ref: Array = await _lock_run("%s ABS on (the default), full" % ("wet" if wet else "dry"), kmh, 0.9)
+			aids_set = USER_AIDS
+			var full: Array = await _lock_run("%s ABS off, TC 2, full at a touch" % ("wet" if wet else "dry"), kmh, 0.9)
+			TouchPrefs.set_pref("brake", "analog")
+			var mid: Array = await _lock_run("%s ABS off, TC 2, thumb mid-pedal" % ("wet" if wet else "dry"), kmh, 0.5)
+			abs_off_runs.append([wet, kmh, ref, full, mid])
+	aids_set = {}
+	grip_set = 1.0
+	TouchPrefs.set_pref("brake", style0)
+	var worst_ratio := INF
+	for r: Array in abs_off_runs:
+		check(r[2][0] == 0.0, "%s %d km/h: with ABS (the phone's default) no front wheel locks braking with full lock" % ["wet" if r[0] else "dry", r[1]])
+		worst_ratio = minf(worst_ratio, r[3][1] / maxf(0.1, r[2][1]))
+	# (what ABS off costs a touch player: why an old phone save gets ABS back once, Settings.phone_aids_once)
+	print("ABS off, full at a touch: the car turns at worst %.0f %% as much as with ABS" % (worst_ratio * 100.0))
+
+var abs_off_runs: Array = []
+
 func _run() -> void:
 	var args := OS.get_cmdline_user_args()
 	car = CarsDb.by_id(args[1] if args.size() > 1 else "2024_porsche_992_gt3_r")
@@ -301,6 +372,12 @@ func _run() -> void:
 	tc = TouchControls.new()
 	add_child(tc)
 	tc.set_active(true)
+	# ONLY=absoff: the ABS-off section alone
+	if OS.get_environment("ONLY") == "absoff":
+		await _abs_off()
+		print("failures: %d" % failures)
+		get_tree().quit(1 if failures > 0 else 0)
+		return
 	print("brake pedal %s, throttle %s, steering %s" % [_rect("brake"), _rect("throttle"), _rect("steer")])
 	# (the analog brake's 30, 60 and 100 %)
 	for h: float in [0.05, 0.35, 0.9]:
@@ -325,6 +402,7 @@ func _run() -> void:
 					await _brake_steer(how, kmh, amt)
 	print("worst body slip braking and steering %.1f deg, %d spins" % [worst_slip, spins])
 	check(spins == 0 and worst_slip < 6.0, "braking and steering together never spins the car, under 6 deg of body slip above 40 km/h (%.1f)" % worst_slip)
+	await _abs_off()
 	tc.set_active(false)
 	print("failures: %d" % failures)
 	get_tree().quit(1 if failures > 0 else 0)

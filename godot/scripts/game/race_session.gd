@@ -828,7 +828,11 @@ func toggle_abs() -> void:
 	vehicle.assists.abs = on
 	Settings.data.assists.abs = on
 	Settings.save()
-	flash(I18n.t("ABS on") if on else I18n.t("ABS off"), 1500.0, "osd")
+	# (off: said what it means, a while longer: on a phone it had been switched off by a stray tap and not noticed)
+	if on:
+		flash(I18n.t("ABS on"), 1500.0, "osd")
+	else:
+		flash(I18n.t("ABS off: the wheels can lock"), 3500.0, "warn")
 
 ## The delta key: best lap, then optimal lap, then optimal sectors (a mode without a reference yet is skipped).
 func cycle_delta_mode() -> void:
