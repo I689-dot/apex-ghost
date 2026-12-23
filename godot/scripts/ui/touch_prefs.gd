@@ -4,8 +4,10 @@ extends RefCounted
 ## drag slider, or tilting the phone like a wheel), button size, vibration, opacity. Saved to user://touch.json.
 
 const SAVE_PATH := "user://touch.json"
-## chosen: the control type picked on the first-launch screen (MobileControls)
-const DEFAULTS := {"steer": "buttons", "tiltRange": 28.0, "tiltInvert": false, "size": 1.0, "haptics": true, "opacity": 0.7, "chosen": false}
+## chosen: the control type picked on the first-launch screen (MobileControls). brake: "analog" (the thumb's height on
+## the pedal is the pressure, TouchControls.brake_at_height) or "full" (full at a touch, as before 2026-12-22); a file
+## saved before it has none and gets the default.
+const DEFAULTS := {"steer": "buttons", "tiltRange": 28.0, "tiltInvert": false, "size": 1.0, "haptics": true, "opacity": 0.7, "chosen": false, "brake": "analog"}
 
 static var data: Dictionary = {}
 static var _listeners: Array[Callable] = []

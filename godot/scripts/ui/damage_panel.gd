@@ -91,6 +91,26 @@ func _render(d: DamageState) -> void:
 		var sev: Color = Color("ff453a") if d.punctured[i] else CarLineArt.damage_colour(d.corners[i])
 		l.add_theme_color_override("font_color", Color.WHITE if d.punctured[i] else sev)
 		l.add_theme_stylebox_override("normal", UIKit.box(sev if d.punctured[i] else Color(sev, 0.12), sev, 1, 2, Vector2(0, 2)))
+	var rows := report_rows(d)
+	for c in _list.get_children():
+		c.queue_free()
+	if rows.is_empty():
+		rows.append([I18n.t("No damage"), "", 0.0])
+	for r: Array in rows:
+		var sev := CarLineArt.damage_colour(r[2])
+		var line := HBoxContainer.new()
+		var a := UIKit.label(r[0], 12, Color("d8dde3"), false, 500)
+		a.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		line.add_child(a)
+		line.add_child(UIKit.label(r[1], 12, sev, false, 700))
+		_list.add_child(line)
+	var total := repair_s(d)
+	_repair.text = I18n.t("Repairs in the pits: {s} s", {"s": "%.0f" % total}) if total > 0.5 else ""
+
+## What the damage costs, a row each: [what, how much, its severity 0..1] (empty when nothing is damaged). The report's
+## and the phone's car panel's (CarPanel).
+static func report_rows(d: DamageState) -> Array:
+	var z := d.zones
 	var pct := func(v: float) -> String: return "%d %%" % roundi(v * 100.0)
 	var rows: Array = []
 	var front := 1.0 - d.downforce_front()
@@ -110,21 +130,12 @@ func _render(d: DamageState) -> void:
 			rows.append([names[i], I18n.t("PUNCTURE"), 1.0])
 		elif d.corners[i] > 0.02:
 			rows.append([names[i], "%s %s" % [I18n.t("suspension"), pct.call(d.corners[i])], d.corners[i]])
-	for c in _list.get_children():
-		c.queue_free()
-	if rows.is_empty():
-		rows.append([I18n.t("No damage"), "", 0.0])
-	for r: Array in rows:
-		var sev := CarLineArt.damage_colour(r[2])
-		var line := HBoxContainer.new()
-		var a := UIKit.label(r[0], 12, Color("d8dde3"), false, 500)
-		a.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		line.add_child(a)
-		line.add_child(UIKit.label(r[1], 12, sev, false, 700))
-		_list.add_child(line)
-	# what a stop would take to put it right (the pit menu's times)
+	return rows
+
+## What a stop would take to put it right (the pit menu's times), s.
+static func repair_s(d: DamageState) -> float:
+	var z := d.zones
 	var body := PitService.body_time(z) if maxf(maxf(z[0], z[1]), maxf(z[2], z[3])) > 0.02 else 0.0
 	var susp := PitService.suspension_time(z) if z[5] > 0.02 else 0.0
 	var eng := PitService.engine_time(z) if z[4] > 0.02 else 0.0
-	var total := body + susp + eng
-	_repair.text = I18n.t("Repairs in the pits: {s} s", {"s": "%.0f" % total}) if total > 0.5 else ""
+	return body + susp + eng

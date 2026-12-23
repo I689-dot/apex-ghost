@@ -14,6 +14,8 @@ const UI_HZ_TOUCH := 15.0
 const PHONE_CAR_LOD := 0.4
 ## The cars brushing the grass this frame (GrassBlades.set_frame), kept: no array a frame.
 var _grass_cars: Array = []
+## The other cars on their full model while the pre-race cinematic films them (null after it).
+var cine_cars: CinematicCars = null
 
 # ------------------------------------------------------------ loading ---
 
@@ -109,7 +111,7 @@ func load_session(progress: Callable) -> void:
 		tuned = Garage.apply_upgrades(tuned)
 	vehicle = Vehicle.new()
 	vehicle.auto_step = true
-	vehicle.setup_car(tuned, track.ground_query, touch_assists(Settings.data.assists.duplicate()), damage)
+	vehicle.setup_car(tuned, track.ground_query, touch_assists(Settings.data.assists.duplicate(), UIKit.touch()), damage)
 	vehicle.apply_setup(CarSetup.vehicle_setup(Settings.data.carSetup))
 	add_child(vehicle)
 	if contact:
@@ -216,6 +218,9 @@ func load_session(progress: Callable) -> void:
 	tv_cameras()
 	if not viewing:
 		_build_cinematic(entries)
+		# the cinematic's close shots: the other cars on their full model (all of them on a computer, the first few on a phone)
+		cine_cars = CinematicCars.new()
+		await cine_cars.build(self, remotes.values(), cinematic.order, livery_of, str(my_entry.id))
 	hud = Hud.new()
 	hud.set_track(track_data)
 	hud.race_laps = race_laps() if race.kind == "race" else 0
@@ -253,6 +258,7 @@ func load_session(progress: Callable) -> void:
 		var lines: TopView.Lines = await TopView.render_top_lines(self, model_for_lines)
 		hud.set_car(my_entry, lines)
 		hud.set_damage_car(my_entry, lines)
+		hud.set_panel_car(vehicle, damage)
 	else:
 		hud.set_spectating(true)
 	_apply_weather()
@@ -343,7 +349,7 @@ func toggle_pause(open: Variant = null) -> void:
 func apply_settings() -> void:
 	var s: Dictionary = Settings.data
 	kb.set_bindings(s.bindings)
-	vehicle.assists = touch_assists(s.assists.duplicate())
+	vehicle.assists = touch_assists(s.assists.duplicate(), UIKit.touch())
 	vehicle.drivetrain.manual = bool(s.manualGearbox)
 	cockpit.set_fov(float(s.fov))
 	cockpit.apply_seat()
@@ -413,8 +419,8 @@ func _place_back(penalised: bool) -> void:
 ## A touch screen's driving: stability control on whatever the setting (the user, 2026-12-05: "on phone, when pressing
 ## the brake and steering you drift and is impossible to drive"; a touch brake is all or nothing and the rear stepped
 ## out with nothing to catch it). Keys, pads and wheels keep the player's assists.
-func touch_assists(a: Dictionary) -> Dictionary:
-	if UIKit.touch():
+static func touch_assists(a: Dictionary, touch: bool) -> Dictionary:
+	if touch:
 		a.stability = true
 	return a
 
@@ -729,7 +735,7 @@ func _physics_inner(dt: float) -> void:
 	var server_now := conn.server_now()
 	var race_t: float = server_now - start_at if start_at != null else -INF
 	# the keys, touch and pad into the controls of my car (the physics-step filters run inside the Vehicle)
-	var controls := smoother.update(dt, kb, vehicle.telemetry.forwardSpeed, vehicle.is_reverse())
+	var controls := smoother.update(dt, kb, vehicle.telemetry.forwardSpeed, vehicle.is_reverse(), vehicle.kbd.u_filt)
 	if autodrive != null and race_t >= 0.0:
 		controls = autodrive.update(FIXED_DT, true, vehicle.weather_grip * vehicle.tyre_grip_avg(), -1.0)
 	elif cooldown != null:
@@ -936,12 +942,8 @@ func _process_inner(dt: float) -> void:
 		if cine.update(dt, null if start_at == null else start_at - server_now):
 			view_cam = cine.camera
 			cam_pos = cine.camera.global_position
-			env.fog_scale = 0.45
-			env.hide_rain = cine.aerial
 		else:
 			cinematic = null
-			env.fog_scale = 1.0
-			env.hide_rain = false
 			hud.visible = true
 	# the trackside TV cameras: watching, after the flag, or asked for (T)
 	if cinematic == null and not pit_cam_on and tv_wanted():
@@ -983,6 +985,13 @@ func _process_inner(dt: float) -> void:
 	for r: Remote in remotes.values():
 		update_remote(r, server_now, dt, cam_pos)
 
+	# the cinematic films the cars on their full model; after it they go back to their race levels
+	if cine_cars != null:
+		if cinematic != null:
+			cine_cars.update(cam_pos, cinematic.focus(), headlights_on, env.night)
+		else:
+			cine_cars.dispose()
+			cine_cars = null
 	Prof.mark("p.remotes")
 	if replay_open:
 		_replay_apply()
@@ -995,16 +1004,10 @@ func _process_inner(dt: float) -> void:
 	if crash_fx != null:
 		crash_fx.update(dt)
 	_quality_step(dt)
-	# aerial shots see the whole circuit: distance culling (meant for the cockpit) would leave holes
 	var q := Settings.quality_config()
-	if cinematic != null and cinematic.aerial:
-		track.show_all()
-		if forest != null:
-			forest.update(cam_pos, q)
-	else:
-		Prof.b("track.vis")
-		track.update_visibility(cam_pos, q)
-		Prof.e("track.vis")
+	Prof.b("track.vis")
+	track.update_visibility(cam_pos, q)
+	Prof.e("track.vis")
 	Prof.b("spray_smoke")
 	_update_spray(dt, cam_pos)
 	_update_tyre_smoke(dt, cam_pos)
@@ -1016,9 +1019,9 @@ func _process_inner(dt: float) -> void:
 	Prof.e("windshield")
 	Prof.b("grass")
 	if shells != null:
-		shells.update_shells(cam_pos, q, cinematic != null and cinematic.aerial)
+		shells.update_shells(cam_pos, q)
 	if blades != null:
-		blades.update_blades(cam_pos, 0.0 if cinematic != null and cinematic.aerial else float(q.grassBladeRadius))
+		blades.update_blades(cam_pos, float(q.grassBladeRadius))
 		var gcars := _grass_cars
 		gcars.clear()
 		gcars.append(Vector3(vehicle.global_position.x, vehicle.global_position.z, minf(1.0, vehicle.telemetry.speed / 40.0)))
@@ -1055,8 +1058,9 @@ func _process_inner(dt: float) -> void:
 	update_bot_pits(server_now)
 	kb.end_frame()
 	if mirror != null:
-		# (no mirror on a phone: the references' HUD leaves the top of the road clear)
-		mirror.visible = Settings.data.mirror and not UIKit.touch() and cinematic == null and not tv_on and cockpit.looking_forward and not kb.held("lookBack")
+		# (a phone too since 2026-12-22, the user: "I have the rear-view mirror on, but i still dont see the mirror on
+		# in-game"; it had been left out of the phone's HUD, the setting ignored)
+		mirror.visible = Settings.data.mirror and cinematic == null and not tv_on and cockpit.looking_forward and not kb.held("lookBack")
 
 func handle_keys(server_now: float) -> void:
 	var show_timing := kb.held("timing")

@@ -18,9 +18,14 @@ const TOUCH_HS_V0 := 60.0 / 3.6
 const TOUCH_HS_V := 200.0 / 3.6
 ## A touch brake eases off with the steering lock, as a driver trail-brakes (the AI brakes so too): up to this share
 ## less at full lock (the user, 2026-12-05: braking and steering on a phone "you drift and is impossible to drive").
+## It follows the front wheels' steering (steer_now: KeyboardDriver.u_filt of the last step), not the thumb: by the
+## thumb, every tap of an arrow button dropped the brake from full to 55 % at once and back on release, the car
+## pitching with each (braking from 200 km/h tapping the arrow, 0.3 s on, 0.2 s off: the brake moved 4.60 in all and
+## took 86 m to 60 km/h; by the wheels and the square below 2.93 and 71 m, tests/touch_drive_test.gd, 2026-12-22).
 const TOUCH_TRAIL := 0.45
 
-func update(_dt: float, kb: KeyboardInput, speed_ms: float, reverse: bool) -> Controls:
+## steer_now: the front wheels' share of the steering limit after the last step (the touch brake's trail ease).
+func update(_dt: float, kb: KeyboardInput, speed_ms: float, reverse: bool, steer_now: float = 0.0) -> Controls:
 	var s: Dictionary = Settings.data
 	# the player's keyboard ramps: a short tap is part throttle or brake
 	KeyboardDriver.KB.thrUp = 1.0 / maxf(0.05, float(s.keyboard.throttleRamp))
@@ -40,7 +45,9 @@ func update(_dt: float, kb: KeyboardInput, speed_ms: float, reverse: bool) -> Co
 		var thr := clampf(src.throttle, 0.0, 1.0)
 		var brk := clampf(src.brake, 0.0, 1.0)
 		if src == InputState.touch:
-			brk *= 1.0 - TOUCH_TRAIL * clampf(absf(float(src.steer)), 0.0, 1.0)
+			# (by the square: little lock costs little brake, as the tyre's friction circle has it)
+			var lock := clampf(absf(steer_now), 0.0, 1.0)
+			brk *= 1.0 - TOUCH_TRAIL * lock * lock
 		out.throttle = maxf(out.throttle, brk if reverse else thr)
 		out.brake = maxf(out.brake, thr if reverse else brk)
 		out.handbrake = maxf(out.handbrake, clampf(src.handbrake, 0.0, 1.0))

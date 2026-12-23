@@ -49,11 +49,19 @@ func _init(car_object: Node3D, dims: Dictionary) -> void:
 	_frame_panel.offset_bottom = 2
 	rect.add_child(_frame_panel)
 
-## The mirror's rectangle for a screen size: centred at the top.
+## The mirror's rectangle for a screen size: centred at the top. A phone's: under the notch, PHONE_W of the width (at
+## most PHONE_MAX_W of the touch layout's unit), between the map and the standings; the lap time goes under it (Hud).
 static func screen_rect(size: Vector2) -> Rect2:
+	if UIKit.touch():
+		var k := clampf(size.y / 400.0, 1.0, 4.0)
+		var pw := roundf(minf(size.x * PHONE_W, PHONE_MAX_W * k))
+		return Rect2(roundf((size.x - pw) / 2.0), roundf(8.0 * k + float(TouchControls.safe_insets(size)[1])), pw, roundf(pw / 4.2))
 	var w := roundf(minf(size.x * 0.34, 560.0))
 	var h := roundf(w / 4.2)
 	return Rect2(roundf((size.x - w) / 2.0), 10.0, w, h)
+
+const PHONE_W := 0.28
+const PHONE_MAX_W := 210.0
 
 func _process(_dt: float) -> void:
 	rect.visible = visible
