@@ -28,9 +28,9 @@ for t in prngtest chat_test lapdelta_test replay_test time_trial_test settings_t
   echo "$t tools/godot/gd.sh tests/$t.gd"
 done
 # the best-lap ghost recorded as a phone makes it and replayed at 30, 60, 120 fps
-run ghost_smooth_test tools/godot/gd.sh tests/ghost_smooth_test.gd
+echo "ghost_smooth_test tools/godot/gd.sh tests/ghost_smooth_test.gd"
 # the racing-line assist's drawn line on every layout
-run raceline_smooth_test tools/godot/gd.sh tests/raceline_smooth_test.gd
+echo "raceline_smooth_test tools/godot/gd.sh tests/raceline_smooth_test.gd"
 # (the audit, A-TEST-6: headless tests that passed but were not run; touch_scroll_test is not here: its flick
 # numbers follow the frame timing)
 echo "roomtest $G --headless --path godot --fixed-fps 120 -s tests/roomtest.gd"

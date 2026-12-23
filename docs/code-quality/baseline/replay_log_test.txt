@@ -1,0 +1,27 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+ok   the log starts empty
+ok   under 2 s is not saved
+12 cars, 360 s: 7200 samples, 3.98 MB raw, 3.24 MB saved; main thread 4.1 ms
+ok   saved compressed (3397525 of 4176000 bytes)
+ok   the end of the race waits 4.1 ms
+read back in 8.6 ms
+ok   read back: 7200 samples, the same cars
+ok   every float as recorded
+ok   the same pose at any time
+ok   the head: who, when, the race
+ok   newest first
+ok   the facts of a session
+ok   kept
+ok   deleted with its file
+ok   26 kept by the limit, the starred one beside them
+ok   the oldest went, with its file
+ok   no file left behind (26 files)
+ok   unstarred, the oldest goes too
+ok   an entry without its file is not listed
+ok   a foreign or missing file reads as nothing
+failures: 0
+[boot] settings
+[boot] settings loaded
+[boot] packs
+exit=0 seconds=1

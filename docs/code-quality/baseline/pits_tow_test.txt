@@ -1,0 +1,22 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+ok   a tow passes the protocol
+ok   a pit in stays as it was
+ok   a tow that is not a bool is refused
+ok   close to the entry: the 30 s floor (30000 ms)
+ok   just past it: the whole lap round (184000 ms)
+ok   towed: in the pits, found again by a full search
+ok   held to 184000 ms from now
+ok   out 10 s after the tow: the rest as a penalty ([{ "type": "penalty", "playerId": "me", "reason": "reset", "ms": 174000, "lapPenaltyMs": 174000 }])
+ok   out after the tow's time: no penalty
+ok   a tow not your own keeps no time
+ok   a second tow while in the pits is ignored
+ok   qualifying: in the box, an out lap next, no wait
+ok   no tow before the green light
+ok   a room's session started
+ok   the room puts a towed driver in the pits
+failures: 0
+[boot] settings
+[boot] settings loaded
+[boot] packs
+exit=0 seconds=1
