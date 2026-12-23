@@ -51,8 +51,8 @@ for (const file of files) {
     const base = mat.getName().replace(/^LIGHT_(HEAD|TAIL)_/, '');
     const rects = cfg[base];
     if (!rects) continue;
-    // (the glow map too: the RS3's plate kept its lettering in it)
-    for (const tex of [mat.getBaseColorTexture(), mat.getEmissiveTexture()]) {
+    // (the glow and relief maps too: the RS3's plate kept its lettering in one, the M4 GT4's wheel its supplier's in the other)
+    for (const tex of [mat.getBaseColorTexture(), mat.getEmissiveTexture(), mat.getNormalTexture()]) {
       if (!tex || tex.getExtras().apexDebrand) continue;
       tex.setImage(await patch(tex.getImage(), tex.getMimeType(), rects));
       tex.setExtras({ ...tex.getExtras(), apexDebrand: true });
