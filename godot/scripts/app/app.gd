@@ -861,6 +861,9 @@ func watch_replay(id: String, back: Callable = Callable()) -> void:
 		toast(I18n.t("This replay can no longer be played."))
 		return
 	var race: Dictionary = saved.race
+	if track_entry(str(race.get("trackId", ""))).is_empty():
+		toast(I18n.t("This circuit is no longer in the game: its replay cannot be played."))
+		return
 	if not Packs.ready_for(str(race.get("trackId", ""))):
 		toast(I18n.t("Download the circuit to watch this replay."))
 		return

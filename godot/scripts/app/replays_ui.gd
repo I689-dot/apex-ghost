@@ -38,6 +38,10 @@ static func rivals(e: Dictionary) -> String:
 static func best(e: Dictionary) -> String:
 	return I18n.t("Best {lap}", {"lap": UIKit.fmt_lap(float(e.bestLapMs))}) if e.get("bestLapMs") != null else I18n.t("No timed lap")
 
+## A circuit no longer in the game (the Nürburgring's short and 24 h layouts went on 2026-12-23): listed, not played.
+static func retired(app: App, e: Dictionary) -> bool:
+	return app.track_entry(str(e.get("trackId", ""))).is_empty()
+
 static func car_name(e: Dictionary) -> String:
 	var c := CarsDb.by_id(str(e.get("carId", "")))
 	return MobileStore.short_car(c) if not c.is_empty() else ""
@@ -98,7 +102,8 @@ static func _phone_row(app: App, e: Dictionary, redraw: Callable, back: Callable
 	var kept := bool(e.get("kept", false))
 	var head := MobileKit.trim(MobileKit.text(MobileModes.short_name(app, str(e.trackId)) + " · " + kind_name(str(e.kind)), 1.45, Color.WHITE, 800))
 	var sub := MobileKit.trim(MobileKit.text(when(int(e.get("at", 0))) + " · " + car_name(e), 1.2, MobileKit.SOFT))
-	var more := MobileKit.trim(MobileKit.text(best(e) + " · " + rivals(e), 1.2, MobileKit.SOFT))
+	var gone := retired(app, e)
+	var more := MobileKit.trim(MobileKit.text((I18n.t("This circuit is no longer in the game") if gone else best(e)) + " · " + rivals(e), 1.2, MobileKit.SOFT))
 	var words := MobileKit.col([head, sub, more], 0.0)
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -113,7 +118,10 @@ static func _phone_row(app: App, e: Dictionary, redraw: Callable, back: Callable
 		redraw.call(), false, Color.WHITE if kept else MobileKit.DARK, MobileKit.INK if kept else Color.WHITE)
 	var watch := MobileKit.btn(I18n.t("Watch"), "go", func() -> void: app.watch_replay(id, back), {"icon": "play", "h": 3.9, "size": 1.4})
 	var del := MobileKit.square("x", I18n.t("Delete"), func() -> void: _confirm_delete(app, id, redraw), false, MobileKit.DARK)
-	var r := MobileKit.row([TrackOutline.new(str(e.trackId), MobileKit.v(4.2, 4.2)), words, place, star, UIW.default_focus(watch) if first else watch, del], 1.0)
+	# (a retired circuit has no line to draw: its file is gone)
+	var mark: Control = MobileKit.icon("flag-checkered", 3.0, MobileKit.SOFT) if gone else TrackOutline.new(str(e.trackId), MobileKit.v(4.2, 4.2))
+	mark.custom_minimum_size = MobileKit.v(4.2, 4.2)
+	var r := MobileKit.row([mark, words, place, star, UIW.default_focus(watch) if first else watch, del], 1.0)
 	return MobileKit.panel(r, Vector2(1.0, 0.5))
 
 # ------------------------------------------------------------------- PC ---
