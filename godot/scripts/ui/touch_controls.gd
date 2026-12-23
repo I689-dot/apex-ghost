@@ -87,7 +87,9 @@ static func safe_insets(vp: Vector2) -> Array:
 	var win := DisplayServer.window_get_size()
 	if sa.size.x <= 0 or win.x <= 0:
 		return [0.0, 0.0, 0.0, 0.0]
-	return [float(sa.position.x) * vp.x / win.x, float(sa.position.y) * vp.y / win.y, (win.x - sa.end.x) * vp.x / win.x, (win.y - sa.end.y) * vp.y / win.y]
+	# (never below 0: a window smaller than the screen, as a touch layout tried on a computer, has the screen's safe area
+	# beyond its edges, and the controls and the standings were laid out off its right and bottom)
+	return [maxf(0.0, float(sa.position.x) * vp.x / win.x), maxf(0.0, float(sa.position.y) * vp.y / win.y), maxf(0.0, (win.x - sa.end.x) * vp.x / win.x), maxf(0.0, (win.y - sa.end.y) * vp.y / win.y)]
 
 func _scale() -> float:
 	return float(TouchPrefs.get_pref("size"))
