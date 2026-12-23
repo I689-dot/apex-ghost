@@ -2343,3 +2343,31 @@ the checks: `docs/prompts/new-mobile-menu.md`. The PC's menus are unchanged.
     High): ~/gridcorsa-wt/tools/out/race/grass.
   - Other shaders that multiply by linear constants (ground overlay, road, car paint) on a phone
     were not changed: none of them hands over to another material at a distance, so none draws an edge.
+
+
+- **No views of a circuit from above** (the user: "delete the cinematic of watching the map from the top when loading a
+  map, never show the top of a map"). The race intro opened on a high orbit looking steeply down at the whole circuit
+  (Cinematic._flyover, from a height of 0.62 x the circuit's size), with the scenery shown all at once for it. Now its
+  opening is two low shots on the track at the back of the grid, where the grid pass starts: from 12 m behind the last
+  car at 2.6 m, pushing in, then 5 m behind it at 0.8 m, sliding across; then the grid pass as before. The aerial case is gone from the session (the fog
+  thinned to 0.45, the rain hidden, every chunk shown, the grass hidden while it ran). The computer's loading reel
+  opens on the car on the grid (photo_hero) instead of the aerial photo, the briefing's and loading page's backdrop is
+  photo_hero, and the menu's championship card shows the straight. The trackside TV cameras (towers 4-24 m up, aimed at
+  the car) and the replay's cameras stay: they film a car, not the map. The photo_aerial pictures are no longer shown
+  (menu-photos.sh still makes them).
+- **The cinematic's cars on their full model** (the user: "at the end you go car by car showing all the cars, some of
+  the cars look better than others, with more triangles than others and others are weird"). Your own car is drawn on
+  lod0; the others on lod1 (lod0 itself for the Vantage, Audi, Ferrari and Red Bull AMG, a 400k simplification for the
+  others: the M4's 2.56 M triangles cut to 400k) and on a phone lod2 (80k) past 12 m, with a merged lod2 casting the
+  shadow. CinematicCars: each other car gets a stand-in on lod0, painted as in the race, drawn in its place within 20 m
+  of the cinematic's camera; when the cinematic ends they go and their models are freed. A computer builds them all
+  while the race loads. A phone holds four at a time (the car filmed, the one behind it, two ahead), the first read
+  while the race loads, the next in a thread as the grid pass goes on (from the back, where the opening shots are now),
+  passed ones let go: all ten at once took 523 MB more graphics memory (off-screen, the phone's renderer, 1,398 ->
+  1,921 MB), the window 333 MB at its peak, 45 MB left once it ended (the same on the computer). The grid pass's
+  slowest frame on the phone renderer 97.6 ms (the end's frame, the switch to the cockpit, was 167.6 ms before and is
+  174.5 ms). tests/cinematic_cars_test.gd (rendered): a bot in every car, the grid pass stopped on each; every car is on
+  its stand-in, and after the cinematic the cars are drawn again. Pictures of each car's close-up, before / after,
+  phone renderer and computer: ~/gridcorsa-wt/tools/out/race/cine (sheet_phone.jpg, sheet_pc.jpg).
+- Seen on the way, not changed: on the phone renderer (off-screen) a stretch of Spa's road at the start line is drawn
+  black, with or without the grass shells and the bots (~/gridcorsa-wt/tools/out/race/spa_black).
