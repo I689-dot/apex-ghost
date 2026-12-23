@@ -205,7 +205,7 @@ func load_session(progress: Callable) -> void:
 	await step.call(I18n.t("Drawing the racing line"))
 	_attach_line_extras(tuned)
 	# your best lap's ghost: built as the first good lap ended, it held a frame for 80 ms
-	if not spectator:
+	if not spectator and not viewing:
 		await ensure_ghost_visual()
 	if track_data.get("pitLane") != null:
 		_build_pit_lane()
@@ -214,7 +214,8 @@ func load_session(progress: Callable) -> void:
 	await step.call(I18n.t("Preparing the TV intro"))
 	# the race ends on them (and T or a replay asks for them): placing the towers held a frame for 50 ms
 	tv_cameras()
-	_build_cinematic(entries)
+	if not viewing:
+		_build_cinematic(entries)
 	hud = Hud.new()
 	hud.set_track(track_data)
 	hud.race_laps = race_laps() if race.kind == "race" else 0
@@ -888,7 +889,8 @@ func _process_inner(dt: float) -> void:
 	weather_timer -= dt
 	if weather_timer <= 0.0:
 		weather_timer = 0.25
-		weather = Weather.weather_at(race.weather, maxf(0.0, race_t / 1000.0))
+		# (a saved replay: its own race's clock where it is played)
+		weather = Weather.weather_at(race.weather, maxf(0.0, (replay_race_ms() if viewing else race_t) / 1000.0))
 		_apply_weather()
 
 	update_safety_car(server_now, dt)
@@ -1030,7 +1032,9 @@ func _process_inner(dt: float) -> void:
 	Prof.e("grass")
 	Prof.b("audio")
 	Prof.mark("p.track_shells")
-	update_audio(dt, view_cam)
+	# (a saved replay is silent: its cars have no engines running here, yours would idle on the grid)
+	if not viewing:
+		update_audio(dt, view_cam)
 	Prof.e("audio")
 	Prof.mark("p.audio")
 	Prof.b("wake_ghost")

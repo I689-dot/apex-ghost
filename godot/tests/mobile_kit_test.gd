@@ -1,7 +1,8 @@
 extends Node
 ## The new phone menus' shared parts (2026-12-20): a button answers the moment it is pressed (it squashes and flashes)
 ## and springs back; every other button of the menus does too; the page left fades under the new one with its buttons
-## dead; the menus draw at the display's rate while something moves; each car keeps its own paint; the career's next race.
+## dead; the menus draw at the display's rate while something moves; each car keeps its own paint; the career's next race;
+## a claim's animation (what has no wallet pops up).
 ##   tools/godot/gd.sh tests/mobile_kit_test.gd   (APEX_MOBILE_UI is set here)
 
 var failures := 0
@@ -59,5 +60,18 @@ func _run() -> void:
 	_ok(Progression.next_race() == ["rookie_cup", 1], "every race with a star: the one with the fewest")
 	Progression.data().bosses = {"rookie_cup": true}
 	_ok(Progression.next_race() == ["d_trophy", 0], "its rival beaten: the next cup")
+	# a claim: what has no wallet pops up where it was pressed, quickly, and goes (the credits' flight is not seen here:
+	# a dry progression's balance does not move)
+	app.show_menu()
+	await get_tree().create_timer(0.6).timeout
+	var before := app.overlay_layer.get_child_count()
+	MobileKit.press_at = MobileKit.v(30.0, 20.0)
+	MobileHome.claim(app, func() -> Array: return MobileHome.other_lines([500, 150]))
+	await get_tree().create_timer(0.5).timeout
+	var chips := app.overlay_layer.get_children().filter(func(c: Node) -> bool: return c is PanelContainer and c.find_children("*", "Label", true, false).any(func(l: Label) -> bool: return l.text == "150 pass XP"))
+	_ok(chips.size() == 1 and (chips[0] as Control).modulate.a > 0.5, "the pass XP pops up")
+	_ok(app.top_modal() == null, "nothing to close: the player is not held")
+	await get_tree().create_timer(1.4).timeout
+	_ok(app.overlay_layer.get_child_count() == before, "all gone within 1.9 s")
 	print("%d failures" % failures)
 	get_tree().quit(1 if failures > 0 else 0)

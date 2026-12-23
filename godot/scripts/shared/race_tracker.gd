@@ -43,6 +43,8 @@ class PlayerRaceState:
 	var pit_lap := 0
 	var pit_in_ms := 0.0
 	var stopped_ms := 0.0
+	## A driver's own tow in the race: leaving the lane before this costs the rest of the wait (ms; 0: no tow).
+	var tow_ready_ms := 0.0
 	var stop_done := false
 	var drive_throughs: Array = []
 	var serving_dt := false
@@ -94,6 +96,15 @@ static func pit_window_laps(n: int) -> Dictionary:
 static func finish_grace_ms(winner_ms: float, n_laps: int) -> float:
 	return maxf(Const.FINISH_TIMEOUT_MS, (winner_ms / n_laps) * 1.3 if n_laps > 0 else 0.0)
 
+## How long a driver's own tow to the pits takes in the race (ms): the rest of the way to the pit entry and half the
+## lane at 108 km/h, at least 30 s (never quicker than driving there). t: the room's track ({length, pitEntryS, pitLaneM}).
+static func tow_cost_ms(t: Dictionary, s: float) -> int:
+	var entry: float = t.get("pitEntryS", 0.0) if t.get("pitEntryS") != null else 0.0
+	var to_entry := TrackMath.wrap_delta(s, entry, t.length)
+	var ahead := to_entry + float(t.length) if to_entry < 0.0 else to_entry
+	var lane: float = t.get("pitLaneM", 0.0) if t.get("pitLaneM") != null else 0.0
+	return roundi(maxf(30.0, (ahead + lane / 2.0) / 30.0)) * 1000
+
 ## Time a drive-through costs (ms).
 static func drive_through_cost_ms(t: Dictionary) -> int:
 	var lane: float = t.get("pitLaneM", 0.0) if t.get("pitLaneM", null) != null else 0.0
@@ -135,12 +146,30 @@ func pit_in(id: String, t: float, out: Array = []) -> Array:
 		return out
 	if not _near(p, track.get("pitEntryS", null), -60.0, 450.0):
 		return out
+	_enter_pit(p, t, out)
+	return out
+
+## A tow to the pits (iRacing's, after a wreck; the pause menu's Return to pits): the car is put in its box from
+## wherever it was, as a pit in. Its lap ends at the pit exit as for any stop. `own`: a driver towing their own car: in
+## the race the tracker holds them to the time the tow takes (tow_cost_ms; leaving earlier adds the rest as a penalty).
+func tow(id: String, t: float, out: Array = [], own: bool = false) -> void:
+	var p: PlayerRaceState = players.get(id)
+	if p == null or p.dnf or p.finished_ms != null or p.in_pit:
+		return
+	# it is somewhere else now: found again by a full search (not near where it was)
+	p.has_pos = false
+	_enter_pit(p, t, out)
+	if own and is_race:
+		p.tow_ready_ms = t + tow_cost_ms(track, p.progress_s)
+
+func _enter_pit(p: PlayerRaceState, t: float, out: Array) -> void:
 	p.in_pit = true
 	p.rolling = false
 	p.pit_stops += 1
 	p.pit_lap = p.laps + 1
 	p.pit_in_ms = t
 	p.stopped_ms = 0.0
+	p.tow_ready_ms = 0.0
 	p.serving_dt = is_race and p.drive_throughs.size() > 0
 	if not is_race:
 		p.out_lap = true
@@ -150,13 +179,16 @@ func pit_in(id: String, t: float, out: Array = []) -> Array:
 	p.sectors = []
 	if flag_at != null and t >= flag_at:
 		_finish(p, t, out)
-	return out
 
 ## The car leaves the pit lane at lap distance exit_s: the out lap continues from the next gate. t < 0: no time.
 func pit_out(id: String, exit_s: float, t: float = -1.0, out: Array = []) -> void:
 	var p: PlayerRaceState = players.get(id)
 	if p == null or not p.in_pit:
 		return
+	# (2 s of grace for the messages' way)
+	if t >= 0.0 and p.tow_ready_ms - t > 2000.0:
+		_add_penalty(p, "reset", roundi(p.tow_ready_ms - t), out)
+	p.tow_ready_ms = 0.0
 	if not _near(p, exit_s, -450.0, 60.0):
 		p.in_pit = false
 		p.serving_dt = false

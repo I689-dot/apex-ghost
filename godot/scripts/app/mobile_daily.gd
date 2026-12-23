@@ -124,7 +124,7 @@ static func _day(app: App, i: int, got: bool, now: bool, ctl: Dictionary) -> Con
 			MobileHome.claim(app, func() -> Array:
 				var line := Progression.claim_login()
 				ctl.draw.call("")
-				return [line] if line != "" and rw[0] != "credits" else []), opts))
+				return [[MobileHome.reward_icon(str(rw[0])), line]] if line != "" and rw[0] != "credits" else []), opts))
 	else:
 		out = MobileKit.card_face(c, opts)
 		if got:

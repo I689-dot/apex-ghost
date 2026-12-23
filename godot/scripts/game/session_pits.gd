@@ -233,10 +233,72 @@ func _build_pit_lane() -> void:
 	var mine: Variant = null if spectator else {"slot": race.slots.get(me, 0), "name": names.get(me, "")}
 	add_child(pit.build_markings(paint_ground, mine))
 
+# --------------------------------------------------------- back to the pits ---
+
+## Towed to the box (Return to pits): the service opens then (server ms; 0: no tow).
+var tow_ends_at := 0.0
+## The tow's seconds last shown (its message is written again only when they change: no string a frame).
+var _tow_secs := -1
+
+## Can the car be put back in its box now (a pit lane, the race started, driving, not in the lane nor finished)?
+func can_go_to_pits() -> bool:
+	return not spectator and not viewing and pit != null and not pit.in_lane and not pit_hold and start_at != null and conn.server_now() >= start_at and finished_ms == null
+
+## How long the tow to the box takes from here (ms): in the race as long as driving there (RaceTracker.tow_cost_ms, at
+## least 30 s; the room holds you to it too), in practice and qualifying none (the lap is lost, as at any pit in).
+func tow_wait_ms() -> int:
+	var lane: Variant = track_data.get("pitLane")
+	var mine: RaceTracker.PlayerRaceState = local_tracker.players.get(me) if local_tracker != null else null
+	if race.kind != "race" or lane == null or mine == null:
+		return 0
+	return RaceTracker.tow_cost_ms({"length": track_data.length, "pitEntryS": lane.entryS, "pitLaneM": lane.length}, mine.progress_s)
+
+## Return to pits (the pause menu; the web game's Back to the pits): the car stands in its own box, the service menu
+## open, and drives out from there. In the race it waits there for the tow first (tow_wait_ms).
+func request_pits() -> void:
+	if not can_go_to_pits():
+		return
+	var now := conn.server_now()
+	var wait := tow_wait_ms()
+	pit.measure_boxes(wall_probe)
+	var bx: Array = pit.boxes()[pit.box_of(int(race.slots.get(me, 0)))]
+	var pts: Array = track_data.pitLane.points
+	var k := mini(roundi((bx[0] + bx[1]) / 2.0), pts.size() - 2)
+	var aw := pit.away_at(k)
+	var shift := pit.shift_at(k)
+	conn.send_json({"t": "pit", "in": true, "tow": true})
+	local_tracker.tow(me, now, [], true)
+	pit.towed_to(k)
+	vehicle.place(pts[k][0] + aw.x * shift, pts[k][1] + 0.3, pts[k][2] + aw.y * shift, atan2(pts[k + 1][0] - pts[k][0], pts[k + 1][2] - pts[k][2]))
+	vehicle.frozen = true
+	pit_hold = true
+	tow_ends_at = now + wait
+	smoother.reset()
+	# the others' screens jump to it instead of sliding it across the map
+	reset_flag_samples = 2
+	track.reset_hint()
+	limits.reset()
+	if wait <= 0:
+		flash(I18n.t("Back in the pits"), 2500.0)
+
 ## Pit lane: limiter, pit-in/out for the lap logic, the service box.
 func update_pit(server_now: float) -> void:
 	if pit == null or start_at == null or server_now < start_at:
 		return
+	if tow_ends_at > 0.0:
+		var left := tow_ends_at - server_now
+		if left > 0.0:
+			var secs := ceili(left / 1000.0)
+			if secs != _tow_secs:
+				_tow_secs = secs
+				flash(I18n.t("Towed to the pits · {s} s", {"s": secs}), 1200.0)
+			return
+		tow_ends_at = 0.0
+		_tow_secs = -1
+		if finished_ms == null:
+			open_pit_menu()
+		else:
+			release_from_box()
 	var v := vehicle
 	var edge: float = track_data.widthL[loc.index] if loc.lateral >= 0.0 else track_data.widthR[loc.index]
 	var p := v.global_position

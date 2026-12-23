@@ -74,10 +74,10 @@ static func build_racing_line(track: Dictionary, margin: float = 2.0, iterations
 				off[i] = o
 				x[i] = cx[i] + nx[i] * o
 				z[i] = cz[i] + nz[i] * o
-	return _shape(x, z, off)
+	return shape(x, z, off)
 
 ## A line's distances and curvature from its points (x, z) and offsets.
-static func _shape(x: PackedFloat32Array, z: PackedFloat32Array, off: PackedFloat32Array) -> Dictionary:
+static func shape(x: PackedFloat32Array, z: PackedFloat32Array, off: PackedFloat32Array) -> Dictionary:
 	var n := x.size()
 	var ds := PackedFloat32Array()
 	ds.resize(n)
@@ -225,9 +225,10 @@ static func racing_line_for(track: Dictionary) -> Dictionary:
 ## The lap-time-optimised line of a layout (data/racelines/<layout>.json, made by tools/sim/raceline.ts as the teams'
 ## lap-time simulations find it: the track's real drivable width from its collision, kerbs included; the minimum
 ## curvature line; then the lap time of a GT3 minimised from there: late apexes onto the long straights, the
-## compromises through linked corners, the kerbs used). {x, z, offset, ds, curvature, lo, hi, alt}; {} when the
+## compromises through linked corners, the kerbs used). {x, z, offset, ds, curvature, lo, hi, alt, opt}; {} when the
 ## file is missing or made for another version of the layout. lo / hi: where the car's centre may go; alt: the cautious
-## line (minimum curvature 2 m inside the asphalt edges), which the slower bots lean towards.
+## line (minimum curvature 2 m inside the asphalt edges), which the slower bots lean towards; opt: the optimum's offsets
+## as the file has them, before the margin (the drawn line starts from them: RacingLineFx.display_line).
 ## How far the optimised line keeps from the drivable edge (m).
 const LINE_MARGIN := 0.6
 
@@ -249,7 +250,8 @@ static func line_from_file(track: Dictionary) -> Dictionary:
 	var lo := PackedFloat32Array()
 	var hi := PackedFloat32Array()
 	var alt := PackedFloat32Array()
-	for arr: PackedFloat32Array in [off, x, z, lo, hi, alt]:
+	var opt := PackedFloat32Array()
+	for arr: PackedFloat32Array in [off, x, z, lo, hi, alt, opt]:
 		arr.resize(n)
 	for i in n:
 		var a := ((i - 1 + n) % n) * 3
@@ -266,12 +268,14 @@ static func line_from_file(track: Dictionary) -> Dictionary:
 		var m := minf(LINE_MARGIN, maxf(0.0, (hi[i] - lo[i]) * 0.25))
 		off[i] = clampf(float(d.opt[i]) / 100.0, lo[i] + m, hi[i] - m)
 		alt[i] = clampf(float(d.alt[i]) / 100.0, lo[i] + m, hi[i] - m)
+		opt[i] = float(d.opt[i]) / 100.0
 		x[i] = float(cl[i * 3]) + nx * off[i]
 		z[i] = float(cl[i * 3 + 2]) + nz * off[i]
-	var line := _shape(x, z, off)
+	var line := shape(x, z, off)
 	line.lo = lo
 	line.hi = hi
 	line.alt = alt
+	line.opt = opt
 	return line
 
 ## A bot's own line: the optimised one for the best drivers, leaning towards the cautious one for the slower (skill 1:
@@ -302,7 +306,7 @@ static func line_for_skill(track: Dictionary, base: Dictionary, skill_value: flo
 		var l := maxf(Vector2(tx, tz).length(), 1e-6)
 		x[i] = bx[i] + tz / l * (off[i] - bo[i])
 		z[i] = bz[i] - tx / l * (off[i] - bo[i])
-	var line := _shape(x, z, off)
+	var line := shape(x, z, off)
 	line.lo = base.lo
 	line.hi = base.hi
 	line.alt = base.alt

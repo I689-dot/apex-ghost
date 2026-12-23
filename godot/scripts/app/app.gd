@@ -41,6 +41,10 @@ var _count_sub: Label
 var _count_info: Label
 var pause_ui: Control = null
 var replay_ui: Control = null
+## The last finished session's replay in the log (ReplayLog id; "" for none): the results keep or watch it.
+var last_replay := ""
+## Where closing a saved replay goes (watch_replay).
+var _watch_back: Callable = Callable()
 var _tyre_sent_for := ""
 var _fill_timer: SceneTreeTimer = null
 var _alone_since := 0.0
@@ -697,7 +701,7 @@ const MENU_FPS_MOVING := 60
 func _apply_frame_cap() -> void:
 	if not OS.has_feature("mobile"):
 		return
-	var racing := screen == "race" or screen == "loading"
+	var racing := screen == "race" or screen == "loading" or screen == "replay"
 	# (a list let go slides on for a second and a half: at 30 its end stuttered, 2026-12-21 on a Pixel 10a)
 	var moving := MobileKit.lively() or (touch_scroll != null and touch_scroll.flinging())
 	var want := int(Settings.data.display.maxFps) if racing else (MENU_FPS_MOVING if moving else MENU_FPS)
@@ -755,21 +759,8 @@ func start_loading(race: Dictionary, start_at: Variant) -> void:
 	set_backdrop("" if phone else "aerial", race.trackId)
 	MobileStage.close(self)
 	_drop_session()
-	var w0 := Weather.weather_at(race.weather, 0.0)
-	var weather_txt := I18n.t(Weather.LABEL[race.weather.kind])
-	if race.weather.get("change") != null:
-		weather_txt = I18n.t("{weather} → {later} later", {"weather": I18n.t(Weather.LABEL[race.weather.kind]), "later": I18n.t(Weather.LABEL[race.weather.change.to])})
-	var info := "%s · %s" % [weather_txt, Weather.format_hour(w0.hour)]
-	# what the loading tells of itself: called with (loaded, total, what it is doing)
-	var progress: Callable
-	if phone:
-		# (a race's scale from here: set now, not with the next frame, for the page to be laid out once)
-		_apply_ui_scale()
-		var page := MobileLoading.new(self, race, info)
-		set_ui(page)
-		progress = page.step
-	else:
-		progress = _loading_page(race, info)
+	var info := _race_info(race)
+	var progress := _loading_progress(race, info)
 	var slot: int = race.slots.get(me, 0) + 1
 	var s := RaceSession.new(race, room, me, cars, conn, {
 		"on_countdown_text": func(text: String, sub: String = "") -> void: set_countdown(text, sub),
@@ -818,6 +809,131 @@ func start_loading(race: Dictionary, start_at: Variant) -> void:
 	DisplayServer.screen_set_keep_on(true)
 	s.start()
 	Account.set_presence({"state": "watching" if spectating else "racing", "room": null if LocalRoom.is_local_code(conn.code) else conn.code, "trackId": race.trackId, "session": race.kind})
+
+## The weather and the hour a race starts in, for its loading screen.
+static func _race_info(race: Dictionary) -> String:
+	var w0 := Weather.weather_at(race.weather, 0.0)
+	var weather_txt := I18n.t(Weather.LABEL[race.weather.kind])
+	if race.weather.get("change") != null:
+		weather_txt = I18n.t("{weather} → {later} later", {"weather": I18n.t(Weather.LABEL[race.weather.kind]), "later": I18n.t(Weather.LABEL[race.weather.change.to])})
+	return "%s · %s" % [weather_txt, Weather.format_hour(w0.hour)]
+
+## The loading screen (the phone's or a computer's); returns what the loading tells of itself: called with (loaded,
+## total, what it is doing).
+func _loading_progress(race: Dictionary, info: String) -> Callable:
+	if mobile_layout():
+		# (a race's scale from here: set now, not with the next frame, for the page to be laid out once)
+		_apply_ui_scale()
+		var page := MobileLoading.new(self, race, info)
+		set_ui(page)
+		return page.step
+	return _loading_page(race, info)
+
+# --------------------------------------------------------- saved replays ---
+
+## Saves the session that just ended in the replays' log (ReplayLog): the session's recording, the race and its
+## drivers, and what the list shows (your result, best lap, rivals). Returns its id, "" when not saved (watching
+## someone else's race, a saved replay, too short).
+func _save_replay(m: Dictionary) -> String:
+	if session == null or spectating or session.viewing:
+		return ""
+	var rows: Array = m.get("rows", [])
+	var mine := {}
+	var rivals: Array = []
+	for r: Dictionary in rows:
+		if r.id == me:
+			mine = r
+		else:
+			rivals.append(str(r.get("nick", "")))
+	var info := {
+		"trackId": str(session.race.trackId), "carId": str(my_info().get("carId", "")), "kind": str(m.kind),
+		"position": int(mine.position) if not mine.is_empty() and ResultsScreen.classified(mine, m.kind == "race") else 0,
+		"field": rows.size(), "bestLapMs": mine.get("bestLapMs"), "rivals": rivals,
+	}
+	var head := {"race": session.race, "room": room, "me": me, "myLivery": Settings.data.livery, "raceMs0": session.replay_race_t0}
+	return ReplayLog.save(session.replay, head, info)
+
+## Watches a saved replay in the replay viewer (cameras, scrubbing: ReplayBar): that session's circuit and cars, nothing
+## racing (RaceSession.viewing). Closing it goes to `back` (the menu without one). Leaves any room first.
+func watch_replay(id: String, back: Callable = Callable()) -> void:
+	var saved := ReplayLog.load_replay(id)
+	if saved.is_empty() or not (saved.get("race") is Dictionary):
+		toast(I18n.t("This replay can no longer be played."))
+		return
+	var race: Dictionary = saved.race
+	if track_entry(str(race.get("trackId", ""))).is_empty():
+		toast(I18n.t("This circuit is no longer in the game: its replay cannot be played."))
+		return
+	if not Packs.ready_for(str(race.get("trackId", ""))):
+		toast(I18n.t("Download the circuit to watch this replay."))
+		return
+	if conn != null:
+		conn.leave()
+	teardown_connection()
+	set_pause(false)
+	for c in overlay_layer.get_children():
+		if c.has_meta("modal"):
+			c.queue_free()
+	_watch_back = back
+	screen = "loading"
+	pending_race = race
+	# the saved drivers for the loading's grid; nobody here drives (no host, no bots: nothing is simulated)
+	var saved_room: Dictionary = (saved.get("room", {}) as Dictionary).duplicate(true)
+	saved_room.code = "REPLAY"
+	for p: Dictionary in saved_room.get("players", []):
+		p.host = false
+		p.bot = false
+	room = saved_room
+	set_backdrop("" if mobile_layout() else "aerial", race.trackId)
+	MobileStage.close(self)
+	_drop_session()
+	var progress := _loading_progress(race, _race_info(race))
+	var c := Connection.new()
+	c.code = "REPLAY"
+	var s := RaceSession.new(race, saved_room, str(saved.get("me", "")), cars, c, {}, false)
+	s.cb = {
+		"on_replay_toggle": func(open: bool) -> void:
+			set_replay(open)
+			if not open and session == s:
+				_end_watch.call_deferred(),
+		"on_fatal": func(msg: String) -> void:
+			_drop_session()
+			show_menu(msg),
+	}
+	s.viewing = true
+	# (the connection never opens: what the session sends goes nowhere; freed with it)
+	s.add_child(c)
+	session = s
+	add_child(s)
+	await s.load_session(progress)
+	if session != s:
+		return
+	screen = "replay"
+	set_backdrop("")
+	set_ui(Control.new())
+	var hud := s.hud_node()
+	if hud.get_parent() != null:
+		hud.get_parent().remove_child(hud)
+	hud_layer.add_child(hud)
+	UIKit.full(hud)
+	s.start()
+	if saved.get("myLivery") is Dictionary:
+		CarPaint.apply(s.my_visual, saved.myLivery)
+	s.watch_saved(saved.replay, float(saved.get("raceMs0", 0.0)))
+
+## A saved replay closed: back where it was opened from.
+func _end_watch() -> void:
+	if screen != "replay":
+		return
+	_drop_session()
+	room = {}
+	screen = "menu"
+	var back := _watch_back
+	_watch_back = Callable()
+	if back.is_valid():
+		back.call()
+	else:
+		show_menu()
 
 ## The loading screen of a computer: the circuit's reel, its name, the weather, a bar. Returns what load_session reports to.
 func _loading_page(race: Dictionary, info: String) -> Callable:
@@ -889,10 +1005,8 @@ func set_pause(open: bool) -> void:
 	pause_ui.remove_meta("close")
 	b.add_child(UIW.muted(I18n.t("The race keeps running.")))
 	b.add_child(UIW.default_focus(UIKit.button(I18n.t("Resume"), func() -> void: if session != null: session.toggle_pause(false), true)))
-	if session != null and session.replay.size() >= 40:
-		b.add_child(UIKit.button(I18n.t("Replay"), func() -> void:
-			session.toggle_pause(false)
-			session.open_replay()))
+	if session != null and session.can_go_to_pits():
+		b.add_child(UIKit.button(_pits_words(), _return_to_pits))
 	b.add_child(UIKit.button(I18n.t("Reset to track (+5 s penalty)"), func() -> void:
 		if session != null:
 			session.toggle_pause(false)
@@ -913,10 +1027,8 @@ func _phone_pause() -> void:
 	# (five of them in a race with a replay: at 5 rem they ran off a Pixel's screen, 2026-12-22)
 	var big := {"h": 4.2, "size": 1.5}
 	b.add_child(UIW.default_focus(MobileKit.btn(I18n.t("Resume"), "go", func() -> void: if session != null: session.toggle_pause(false), big.merged({"icon": "play"}))))
-	if session != null and session.replay.size() >= 40:
-		b.add_child(MobileKit.btn(I18n.t("Replay"), "dark", func() -> void:
-			session.toggle_pause(false)
-			session.open_replay(), big.merged({"icon": "video"})))
+	if session != null and session.can_go_to_pits():
+		b.add_child(MobileKit.btn(_pits_words(), "dark", _return_to_pits, big.merged({"icon": "wrench"})))
 	b.add_child(MobileKit.btn(I18n.t("Reset to track (+5 s penalty)"), "dark", func() -> void:
 		if session != null:
 			session.toggle_pause(false)
@@ -924,6 +1036,18 @@ func _phone_pause() -> void:
 	b.add_child(MobileKit.btn(I18n.t("Settings"), "dark", open_settings, big.merged({"icon": "gear-six"})))
 	b.add_child(MobileKit.btn(I18n.t("Leave race"), "dark", leave, big.merged({"icon": "arrow-right"})))
 	UIW.focus_first.call_deferred(pause_ui)
+
+## The pause menu's Return to pits (the user, 2026-12-22, in the place of its Replay: the replays are in the menus now,
+## ReplayLog): the race says how long the tow takes (SessionPits.tow_wait_ms), practice and qualifying put you there
+## at once (the lap is lost, as at any pit in).
+func _pits_words() -> String:
+	var wait := session.tow_wait_ms() if session != null else 0
+	return I18n.t("Return to pits (tow: {s} s)", {"s": roundi(wait / 1000.0)}) if wait > 0 else I18n.t("Return to pits")
+
+func _return_to_pits() -> void:
+	if session != null:
+		session.toggle_pause(false)
+		session.request_pits()
 
 ## The replay's control bar (RaceSession.open_replay / close_replay).
 func set_replay(open: bool) -> void:
@@ -960,6 +1084,7 @@ func show_results(m: Dictionary) -> void:
 		if session.objective != null:
 			bonus = session.objective.bonus.duplicate()
 			boss = session.boss_name
+	last_replay = _save_replay(m)
 	if not stats.is_empty() and conn != null and LocalRoom.is_local_code(conn.code) and not spectating:
 		var mine: Variant = null
 		for r: Dictionary in m.rows:
@@ -1142,6 +1267,9 @@ func _notification(what: int) -> void:
 				pass
 			elif screen == "race" and session != null:
 				session.toggle_pause()
+			elif screen == "replay" and session != null:
+				# a saved replay: back closes it (and goes where it was opened from)
+				session.close_replay()
 			elif screen == "menu" and top_modal() == null:
 				get_tree().quit()
 			elif screen != "race" and go_back():
