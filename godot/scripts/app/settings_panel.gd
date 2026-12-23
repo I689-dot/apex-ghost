@@ -642,6 +642,7 @@ static func _touch(col: Control) -> void:
 	_head(col, I18n.t("Touch"))
 	var steer: Dictionary = {"steer": TouchPrefs.get_pref("steer")}
 	col.add_child(_row(I18n.t("Steering"), _stepper(steer.steer, [["buttons", I18n.t("Arrow buttons")], ["slider", I18n.t("Slider")], ["tilt", I18n.t("Tilt the phone")]], func(v: Variant) -> void: TouchPrefs.set_pref("steer", v))))
+	col.add_child(_row(I18n.t("Brake pedal"), _stepper(str(TouchPrefs.get_pref("brake")), [["analog", I18n.t("By thumb height")], ["full", I18n.t("Full at a touch")]], func(v: Variant) -> void: TouchPrefs.set_pref("brake", v)), I18n.t("By thumb height: low on the pedal brakes lightly, the top brakes fully")))
 	var tr := {"v": TouchPrefs.get_pref("tiltRange")}
 	var r := _slide(tr.v, 10, 50, 1, func(v: float) -> void: TouchPrefs.set_pref("tiltRange", v), func(v: float) -> String: return "%d°" % int(v))
 	col.add_child(_row(I18n.t("Tilt range"), r, I18n.t("Tilt angle that gives full steering")))

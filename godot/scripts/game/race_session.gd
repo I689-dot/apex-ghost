@@ -109,7 +109,7 @@ func load_session(progress: Callable) -> void:
 		tuned = Garage.apply_upgrades(tuned)
 	vehicle = Vehicle.new()
 	vehicle.auto_step = true
-	vehicle.setup_car(tuned, track.ground_query, touch_assists(Settings.data.assists.duplicate()), damage)
+	vehicle.setup_car(tuned, track.ground_query, touch_assists(Settings.data.assists.duplicate(), UIKit.touch()), damage)
 	vehicle.apply_setup(CarSetup.vehicle_setup(Settings.data.carSetup))
 	add_child(vehicle)
 	if contact:
@@ -342,7 +342,7 @@ func toggle_pause(open: Variant = null) -> void:
 func apply_settings() -> void:
 	var s: Dictionary = Settings.data
 	kb.set_bindings(s.bindings)
-	vehicle.assists = touch_assists(s.assists.duplicate())
+	vehicle.assists = touch_assists(s.assists.duplicate(), UIKit.touch())
 	vehicle.drivetrain.manual = bool(s.manualGearbox)
 	cockpit.set_fov(float(s.fov))
 	cockpit.apply_seat()
@@ -412,8 +412,8 @@ func _place_back(penalised: bool) -> void:
 ## A touch screen's driving: stability control on whatever the setting (the user, 2026-12-05: "on phone, when pressing
 ## the brake and steering you drift and is impossible to drive"; a touch brake is all or nothing and the rear stepped
 ## out with nothing to catch it). Keys, pads and wheels keep the player's assists.
-func touch_assists(a: Dictionary) -> Dictionary:
-	if UIKit.touch():
+static func touch_assists(a: Dictionary, touch: bool) -> Dictionary:
+	if touch:
 		a.stability = true
 	return a
 
@@ -728,7 +728,7 @@ func _physics_inner(dt: float) -> void:
 	var server_now := conn.server_now()
 	var race_t: float = server_now - start_at if start_at != null else -INF
 	# the keys, touch and pad into the controls of my car (the physics-step filters run inside the Vehicle)
-	var controls := smoother.update(dt, kb, vehicle.telemetry.forwardSpeed, vehicle.is_reverse())
+	var controls := smoother.update(dt, kb, vehicle.telemetry.forwardSpeed, vehicle.is_reverse(), vehicle.kbd.u_filt)
 	if autodrive != null and race_t >= 0.0:
 		controls = autodrive.update(FIXED_DT, true, vehicle.weather_grip * vehicle.tyre_grip_avg(), -1.0)
 	elif cooldown != null:
