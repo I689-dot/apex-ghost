@@ -38,7 +38,7 @@ var _steer_value := 0.0
 ## The brake's pressure now (0..1), for its drawing.
 var _brake_value := 0.0
 var _mode := "buttons"
-## Which parts the session wants shown: cine (intro), spectating, boxed (pit menu), manual gearbox.
+## Which parts the session wants shown: cine (intro: none), spectating, boxed (pit menu), manual gearbox.
 var cine := false
 var spectating := false
 var boxed := false
@@ -78,6 +78,15 @@ func set_active(on: bool) -> void:
 	InputState.touch.active = on
 	if not on:
 		_release_all()
+	queue_redraw()
+
+## The pre-race intro on screen (App tells it): no control is drawn over it, and a tap anywhere skips it, as its "Tap to
+## skip" says. Never told before 2026-12-23: the pedals and buttons covered the drivers' cards, and a tap did nothing.
+func set_cine(on: bool) -> void:
+	if on == cine:
+		return
+	cine = on
+	_release_all()
 	queue_redraw()
 
 ## The phone's icon column at the top left (pause, aids, camera, chat), each this wide before the screen's factor k
@@ -177,9 +186,7 @@ func _layout() -> void:
 	for j in rows.size():
 		var tb := _widget("button", Rect2(ix + isz + 10.0 * k + j * (tw + 6.0 * k), tune_y, tw, th), rows[j][0], rows[j][1], Color.WHITE)
 		tb.name = rows[j][2]
-	# intro: skip; spectator: arrows
-	var skip := _widget("button", Rect2(vp.x - margin - inset_r - 150.0 * k, 56.0 * k + inset_t, 150.0 * k, 42.0 * k), I18n.t("Skip intro"), "", Color.WHITE)
-	skip.name = "skip"
+	# spectator: arrows
 	var sl := _widget("button", Rect2(vp.x / 2.0 - 180.0 * k - 64.0 * k, vp.y - 14.0 * k - 54.0 * k - inset_b, 64.0 * k, 54.0 * k), "<", "", Color.WHITE)
 	sl.name = "spec_left"
 	var sr := _widget("button", Rect2(vp.x / 2.0 + 180.0 * k, vp.y - 14.0 * k - 54.0 * k - inset_b, 64.0 * k, 54.0 * k), ">", "", Color.WHITE)
@@ -215,12 +222,12 @@ func _w(wname: String) -> Widget:
 ## Which widgets are shown for the current state (the web CSS state classes).
 func _is_shown(w: Widget) -> bool:
 	var n := w.name
-	if n == "skip":
-		return cine
+	if cine:
+		return false
 	if n == "spec_left" or n == "spec_right":
 		return spectating
-	if cine or boxed:
-		return n == "pause" and not cine
+	if boxed:
+		return n == "pause"
 	if spectating:
 		return n == "pause"
 	if n == "up" or n == "down":
@@ -235,6 +242,10 @@ func _is_shown(w: Widget) -> bool:
 
 func _input(event: InputEvent) -> void:
 	if not show_controls:
+		return
+	if cine:
+		if event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed:
+			skip_intro.emit()  # (not taken: a pause menu opened over the intro gets its taps)
 		return
 	if event is InputEventScreenTouch:
 		var e := event as InputEventScreenTouch
@@ -290,9 +301,7 @@ func _press(index: int, w: Widget, pos: Vector2) -> void:
 		"button":
 			w.down = true
 			_buzz(8)
-			if w.name == "skip":
-				skip_intro.emit()
-			elif w.name == "spec_left":
+			if w.name == "spec_left":
 				spectator_key.emit("ArrowLeft")
 			elif w.name == "spec_right":
 				spectator_key.emit("ArrowRight")

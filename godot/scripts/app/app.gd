@@ -719,6 +719,9 @@ func _process(_dt: float) -> void:
 		var f := get_viewport().gui_get_focus_owner()
 		if f is BaseButton:
 			f.release_focus()
+	# (the intro ends by itself or skipped: the race's touch controls come back)
+	if touch != null and is_instance_valid(touch) and session != null:
+		touch.set_cine(session.cinematic != null)
 	# the performance overlay follows the setting (Settings → General)
 	if Settings.data.showPerf and perf == null:
 		perf = PerfOverlay.new()
@@ -801,12 +804,15 @@ func start_loading(race: Dictionary, start_at: Variant) -> void:
 	hud_layer.move_child(countdown, -1)
 	touch = TouchControls.new()
 	touch.key_action.connect(_touch_key)
-	touch.skip_intro.connect(func() -> void: _key_event(KEY_ENTER, true); _key_event(KEY_ENTER, false))
+	touch.skip_intro.connect(func() -> void:
+		if pause_ui == null and session != null and session.cinematic != null:
+			session.cinematic.skip())
 	touch.spectator_key.connect(func(code: String) -> void: var k := KeyMap.key_of(code); _key_event(k, true); _key_event(k, false))
 	touch.car_panel.connect(hud.toggle_car_panel)
 	touch_layer.add_child(touch)
 	touch.spectating = spectating
 	touch.chat_enabled = LocalRoom.is_local_code(conn.code) and not spectating
+	touch.set_cine(s.cinematic != null)
 	touch.set_active(UIKit.touch())
 	DisplayServer.screen_set_keep_on(true)
 	s.start()
