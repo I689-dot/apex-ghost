@@ -560,22 +560,13 @@ func _add_bot(host: Player, want_nick: String = "") -> void:
 	if players.size() >= Const.MAX_PLAYERS:
 		_send(host, {"t": "error", "code": "room_full", "message": "Room is full (%d players)." % Const.MAX_PLAYERS, "fatal": false})
 		return
-	var all: Array = env.car_ids if env.car_ids != null else []
-	var free: Array = all.filter(func(c: String) -> bool: return not car_locks.has(c))
-	var shared := false
-	if free.is_empty() and not all.is_empty():
-		var uses := {}
-		for x: Player in players.values():
-			if x.car_id != null:
-				uses[x.car_id] = int(uses.get(x.car_id, 0)) + 1
-		var least: int = all.map(func(c: String) -> int: return int(uses.get(c, 0))).min()
-		free = all.filter(func(c: String) -> bool: return int(uses.get(c, 0)) == least)
-		shared = true
-	if free.is_empty():
+	var pick := _bot_car(_room_class())
+	if pick.is_empty():
 		_send(host, {"t": "error", "code": "car_taken", "message": "No free car left for a bot.", "fatal": false})
 		return
 	# the car first (as it always was drawn), then the name and number
-	var car_id: String = free[int(floorf(_rand() * free.size()))]
+	var car_id: String = pick.car
+	var shared: bool = pick.shared
 	var used := {}
 	for x: Player in players.values():
 		used[x.nick] = true
@@ -613,12 +604,56 @@ func _add_bot(host: Player, want_nick: String = "") -> void:
 	_persist()
 	_broadcast_room()
 
+## The room's class (the user, 2026-12-22: never two classes in one race): its host's car's, GT3 before the host has one.
+func _room_class() -> String:
+	var host: Variant = players.get(host_id)
+	if host == null or (host as Player).car_id == null:
+		return CarsDb.DEFAULT_CLASS
+	return CarsDb.class_of(str((host as Player).car_id))
+
+## A car for a bot in a class: a random free one (respects the car locks); with every car of the class taken (the
+## line-up has fewer cars than the room has places), one of those the fewest drivers have, shared, so the grid still
+## fills. {car, shared}, or {} when the class has no car.
+func _bot_car(cls: String) -> Dictionary:
+	var all: Array = (env.car_ids if env.car_ids != null else []).filter(func(c: String) -> bool: return CarsDb.class_of(c) == cls)
+	var free: Array = all.filter(func(c: String) -> bool: return not car_locks.has(c))
+	var shared := false
+	if free.is_empty() and not all.is_empty():
+		var uses := {}
+		for x: Player in players.values():
+			if x.car_id != null:
+				uses[x.car_id] = int(uses.get(x.car_id, 0)) + 1
+		var least: int = all.map(func(c: String) -> int: return int(uses.get(c, 0))).min()
+		free = all.filter(func(c: String) -> bool: return int(uses.get(c, 0)) == least)
+		shared = true
+	if free.is_empty():
+		return {}
+	return {"car": free[int(floorf(_rand() * free.size()))], "shared": shared}
+
+## The host moved to another class: every bot of another class takes a car of the new one.
+func _bots_to_class(cls: String) -> void:
+	for b: Player in players.values():
+		if not b.bot or b.car_id == null or CarsDb.class_of(str(b.car_id)) == cls:
+			continue
+		if car_locks.get(b.car_id) == b.id:
+			car_locks.erase(b.car_id)
+		var pick := _bot_car(cls)
+		if pick.is_empty():
+			continue
+		b.car_id = pick.car
+		if not pick.shared:
+			car_locks[pick.car] = b.id
+
 ## Atomic car lock: grant only when nobody else holds the car.
 func select_car(p: Player, car_id: Variant) -> void:
 	if phase != "lobby" and not p.waiting:
 		_send(p, {"t": "carLock", "ok": false, "carId": car_id, "owner": null})
 		return
 	if car_id != null and env.car_ids != null and not env.car_ids.has(car_id):
+		_send(p, {"t": "carLock", "ok": false, "carId": car_id, "owner": null})
+		return
+	# a guest drives the host's class (one class a race); the host's choice moves the room
+	if car_id != null and p.id != host_id and CarsDb.class_of(str(car_id)) != _room_class():
 		_send(p, {"t": "carLock", "ok": false, "carId": car_id, "owner": null})
 		return
 	if car_id != null:
@@ -628,11 +663,14 @@ func select_car(p: Player, car_id: Variant) -> void:
 			return
 	if p.car_id != null and car_locks.get(p.car_id) == p.id:
 		car_locks.erase(p.car_id)
+	var was_class := _room_class()
 	p.car_id = car_id
 	if car_id != null:
 		car_locks[car_id] = p.id
 	else:
 		p.ready = false
+	if p.id == host_id and _room_class() != was_class:
+		_bots_to_class(_room_class())
 	_persist()
 	_send(p, {"t": "carLock", "ok": true, "carId": car_id, "owner": p.id})
 	_broadcast_room()

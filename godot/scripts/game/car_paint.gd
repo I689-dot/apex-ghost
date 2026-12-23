@@ -67,7 +67,16 @@ static func livery_for(id: String, number: int = -1) -> Dictionary:
 ## Paints a car (all its levels and its cockpit model). Call again with a new livery to repaint it.
 static func apply(visual: CarVisual, livery: Dictionary) -> void:
 	var mid := CarVisual.model_id(visual.entry)
-	var paint_names: Array = PAINT_MATS.get(mid, [])
+	# a class car names its materials' roles in its entry (tools/godot/class-cars.json "materials"), beside the tables
+	var roles: Dictionary = visual.entry.get("materials", {}) if visual.entry.get("materials") is Dictionary else {}
+	var paint_names: Array = (PAINT_MATS.get(mid, []) as Array) + (roles.get("paint", []) as Array)
+	var hide_names: Array = (HIDE_MATS.get(mid, []) as Array) + (roles.get("hide", []) as Array)
+	var rim_names: Array = (RIM_MATS.get(mid, []) as Array) + (roles.get("rim", []) as Array)
+	var plain_names: Array = (PLAIN_MATS.get(mid, []) as Array) + (roles.get("plain", []) as Array)
+	var tyre_names: Array = (TYRE_MATS.get(mid, []) as Array) + (roles.get("tyre", []) as Array)
+	# drawn as modelled, whatever their names say (a switch panel's labels in a "decals" sheet, its makers' marks painted
+	# out of the texture by tools/godot/debrand.json; a roll cage in a "carpaint" material)
+	var keep_names: Array = roles.get("keep", [])
 	var number_tex := _number_texture(visual, livery)
 	var aabb := _body_box(visual)
 	var fin: Dictionary = FINISHES.get(livery.get("finish", "gloss"), FINISHES.gloss)
@@ -101,9 +110,12 @@ static func apply(visual: CarVisual, livery: Dictionary) -> void:
 				c.set_meta("paint_own", true)
 				mi.set_surface_override_material(s, c)
 				return c
-			if _hide_re.search(nm) != null or (HIDE_MATS.get(mid, []) as Array).has(nm):
+			# (not on a wheel: the Trofeo's label on a damper turned with it, white, further out than the tyre)
+			if keep_names.has(nm) and not in_spin:
+				continue
+			if _hide_re.search(nm) != null or hide_names.has(nm):
 				mi.set_surface_override_material(s, _hidden_mat())
-			elif not in_spin and not in_caliper and (RIM_MATS.get(mid, []) as Array).has(nm):
+			elif not in_spin and not in_caliper and rim_names.has(nm):
 				# a wheel material on the body: the tyres' sidewalls, textured with real tyre makers' names (the 296's
 				# mat_235: they showed in the intro and on the bots, found 2026-11-24). Plain rubber; hidden, the tyres
 				# were hollow
@@ -122,7 +134,7 @@ static func apply(visual: CarVisual, livery: Dictionary) -> void:
 					pm.set_shader_parameter("normal_depth", sm.normal_scale)
 				_set_paint(pm, livery, fin, number_tex, visual, mi, aabb)
 				mi.set_surface_override_material(s, pm)
-			elif _plain_re.search(nm) != null or (PLAIN_MATS.get(mid, []) as Array).has(nm):
+			elif _plain_re.search(nm) != null or plain_names.has(nm):
 				_flat(own.call(), Color(0.11, 0.11, 0.12), 0.0, 0.8)
 			elif tyres.has(s):
 				# the wheel's outermost surface is its tyre, whatever its material is called (the Wrenfeld's took the
@@ -130,7 +142,7 @@ static func apply(visual: CarVisual, livery: Dictionary) -> void:
 				_flat(own.call(), Color(0.045, 0.045, 0.05), 0.0, 0.88)
 			elif in_caliper:
 				_flat(own.call(), Color(livery.get("calipers", "#ffd60a")), 0.45, 0.35)
-			elif _tyre_re.search(nm) != null or (TYRE_MATS.get(mid, []) as Array).has(nm):
+			elif _tyre_re.search(nm) != null or tyre_names.has(nm):
 				_flat(own.call(), Color(0.045, 0.045, 0.05), 0.0, 0.88)
 			# the rims keep the car's own wheels, textures and all (the user, 2026-11-25: "delete those ugly wheels fully
 			# flat with no design, leave the default ones": a rim colour painted them one flat colour)

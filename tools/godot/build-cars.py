@@ -286,4 +286,5 @@ def main():
         import_models()
 
 
-main()
+if __name__ == '__main__':
+    main()

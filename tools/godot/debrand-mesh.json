@@ -149,5 +149,455 @@
    ],
    "minPiece": 0.5
   }
+ ],
+ "super_gtd": [
+  {
+   "what": "pony, grille",
+   "mat": "Material.018",
+   "box": [
+    -0.09,
+    0.578,
+    2.22,
+    0.12,
+    0.678,
+    2.26
+   ]
+  },
+  {
+   "what": "pony backing, grille",
+   "mat": "Material.001",
+   "box": [
+    -0.09,
+    0.578,
+    2.22,
+    0.12,
+    0.678,
+    2.26
+   ]
+  },
+  {
+   "what": "name badge, tail",
+   "mat": "Material.018",
+   "box": [
+    -0.09,
+    0.838,
+    -2.38,
+    0.09,
+    0.888,
+    -2.33
+   ]
+  },
+  {
+   "what": "name badge backing, tail",
+   "mat": "Material.001",
+   "box": [
+    -0.09,
+    0.838,
+    -2.38,
+    0.09,
+    0.888,
+    -2.33
+   ]
+  },
+  {
+   "what": "name plate, tail",
+   "mat": "Material.043",
+   "box": [
+    -0.16,
+    0.498,
+    -2.47,
+    0.16,
+    0.668,
+    -2.4
+   ]
+  },
+  {
+   "what": "pony, steering wheel",
+   "mat": "Material.023",
+   "box": [
+    0.325,
+    0.868,
+    0.112,
+    0.415,
+    0.905,
+    0.14
+   ]
+  },
+  {
+   "what": "name, steering wheel",
+   "mat": "Material.027",
+   "box": [
+    0.35,
+    0.845,
+    0.108,
+    0.395,
+    0.87,
+    0.12
+   ]
+  }
+ ],
+ "hatch_rs3": [
+  {
+   "what": "rings, grille",
+   "mat": "Black_Matte.004",
+   "box": [
+    -0.1,
+    0.6,
+    2.15,
+    0.065,
+    0.72,
+    2.18
+   ]
+  },
+  {
+   "what": "rings' inner faces, grille",
+   "mat": "Black.003",
+   "box": [
+    -0.08,
+    0.62,
+    2.155,
+    0.055,
+    0.705,
+    2.175
+   ]
+  },
+  {
+   "what": "rings, grille",
+   "mat": "Black.003",
+   "box": [
+    -0.17,
+    0.61,
+    2.1,
+    0.13,
+    0.74,
+    2.18
+   ]
+  },
+  {
+   "what": "rings, grille",
+   "mat": "Black_Matte.004",
+   "box": [
+    -0.17,
+    0.61,
+    2.1,
+    0.13,
+    0.74,
+    2.18
+   ]
+  },
+  {
+   "what": "name badge, tail",
+   "mat": "Red_metal",
+   "box": [
+    0.33,
+    0.71,
+    -2.08,
+    0.505,
+    0.76,
+    -2.03
+   ]
+  },
+  {
+   "what": "name badge, tail",
+   "mat": "carpaint.001",
+   "box": [
+    0.33,
+    0.71,
+    -2.08,
+    0.505,
+    0.76,
+    -2.03
+   ]
+  },
+  {
+   "what": "rings, steering wheel",
+   "mat": "Steering_and_CC.001",
+   "box": [
+    0.305,
+    0.9,
+    0.262,
+    0.38,
+    0.93,
+    0.29
+   ]
+  },
+  {
+   "what": "rings, steering wheel",
+   "mat": "Black.003",
+   "box": [
+    0.305,
+    0.9,
+    0.262,
+    0.38,
+    0.93,
+    0.29
+   ]
+  }
+ ],
+ "gt4_m4_evo": [
+  {
+   "what": "roundel, nose",
+   "mat": "MISC",
+   "box": [
+    -0.045,
+    0.665,
+    2.2,
+    0.045,
+    0.73,
+    2.28
+   ]
+  },
+  {
+   "what": "roundel, tail",
+   "mat": "MISC",
+   "box": [
+    -0.075,
+    0.68,
+    -2.36,
+    0.075,
+    0.785,
+    -2.29
+   ]
+  }
+ ],
+ "super_gt3_rs": [
+  {
+   "what": "crest, steering wheel",
+   "mat": "NYAsuliao_48",
+   "box": [
+    0.32,
+    0.755,
+    0.195,
+    0.365,
+    0.805,
+    0.22
+   ]
+  },
+  {
+   "what": "crest, bonnet",
+   "mat": "NYAsuliao_11",
+   "box": [
+    -0.03,
+    0.585,
+    2.0,
+    0.04,
+    0.63,
+    2.085
+   ]
+  },
+  {
+   "what": "maker's name, tail",
+   "mat": "NYAsuliao_0",
+   "box": [
+    -0.35,
+    0.76,
+    -2.195,
+    0.36,
+    0.797,
+    -2.13
+   ]
+  },
+  {
+   "what": "maker's name, tail",
+   "kind": "take",
+   "mat": "NYAsuliao_0",
+   "box": [
+    -0.35,
+    0.762,
+    -2.195,
+    0.36,
+    0.795,
+    -2.13
+   ]
+  },
+  {
+   "what": "model name, tail",
+   "kind": "paint",
+   "mat": "NYAsuliao_0",
+   "box": [
+    -0.2,
+    0.71,
+    -2.28,
+    0.2,
+    0.765,
+    -2.21
+   ],
+   "to": "NYAsuliao_3"
+  },
+  {
+   "what": "painted bonnet in the same place as the carbon one (the two flickered)",
+   "mat": "NYAsuliao_3",
+   "box": [
+    -0.49,
+    0.545,
+    1.705,
+    0.5,
+    0.75,
+    2.145
+   ]
+  },
+  {
+   "what": "second carbon bonnet inside the first (the two flickered)",
+   "kind": "take",
+   "mat": "NYAsuliao_10",
+   "box": [
+    -0.5,
+    0.5,
+    1.6,
+    0.5,
+    0.8,
+    2.2
+   ],
+   "uv": [
+    100,
+    -10000,
+    10000,
+    10000
+   ]
+  },
+  {
+   "what": "bonnet's underside, through the carbon",
+   "kind": "take",
+   "mat": "NYAsuliao_27",
+   "box": [
+    -0.495,
+    0.52,
+    1.7,
+    0.5,
+    0.75,
+    2.145
+   ]
+  }
+ ],
+ "muscle_gt500": [
+  {
+   "what": "name, front grille",
+   "mat": "fFord_MustangShelbyGT500RewardRecycled_2019Coloured_Material1",
+   "box": [
+    0.27,
+    0.43,
+    2.24,
+    0.49,
+    0.475,
+    2.3
+   ]
+  },
+  {
+   "what": "cobra, tail",
+   "mat": "fFord_MustangShelbyGT500RewardRecycled_2019Coloured_Material1",
+   "box": [
+    -0.045,
+    0.765,
+    -2.42,
+    0.045,
+    0.87,
+    -2.34
+   ]
+  }
+ ],
+ "gt4_r8": [
+  {
+   "what": "name badge, tail",
+   "mat": "MI_Audi_R8_LMS_GT4_Exterior_Details",
+   "box": [
+    0.25,
+    0.75,
+    -2.085,
+    0.35,
+    0.79,
+    -2.045
+   ]
+  }
+ ],
+ "hatch_gr_yaris": [
+  {
+   "what": "name badge, tail",
+   "mat": "YarisToyota_GRYarisRewardRecycled_2021Coloured_Material1",
+   "box": [
+    -0.39,
+    0.74,
+    -1.785,
+    -0.235,
+    0.775,
+    -1.76
+   ]
+  },
+  {
+   "what": "emblem, steering wheel",
+   "kind": "recolour",
+   "mat": "YarisToyota_GRYarisRewardRecycled_2021InteriorA_Material1",
+   "box": [
+    0.27,
+    0.89,
+    0.3,
+    0.39,
+    1.02,
+    0.42
+   ],
+   "uv": [
+    0.09,
+    0.95,
+    0.15,
+    1.0
+   ],
+   "to": [
+    0.27,
+    0.98
+   ]
+  }
+ ],
+ "trofeo_huracan_evo2": [
+  {
+   "what": "shield, nose",
+   "mat": "EXT_Details",
+   "box": [
+    -0.04,
+    0.415,
+    2.245,
+    0.04,
+    0.47,
+    2.325
+   ]
+  },
+  {
+   "what": "script, tail",
+   "mat": "EXT_Details",
+   "box": [
+    -0.1,
+    0.75,
+    -2.015,
+    0.1,
+    0.79,
+    -1.995
+   ]
+  }
+ ],
+ "gt4_a110": [
+  {
+   "what": "badge, dash",
+   "mat": "A110_GT4_Int_DetailsMet",
+   "box": [
+    -0.065,
+    0.73,
+    0.368,
+    0.027,
+    0.786,
+    0.4
+   ]
+  }
+ ],
+ "fc_ft60": [
+  {
+   "what": "maker's sticker, cockpit side",
+   "mat": "F.3_T318_MERGE",
+   "box": [
+    0.19,
+    0.54,
+    0.485,
+    0.23,
+    0.625,
+    0.595
+   ]
+  }
  ]
 }

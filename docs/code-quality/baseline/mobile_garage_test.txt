@@ -20,8 +20,9 @@ ok   30,000 credits for 120,000: not sold
 ok   and it says 90,000 are missing
 ok   back closes it
 ok   Owned: 2 cars
-ok   Epic: 2 cars
-ok   "vogt": 2 cars
+ok   Road: only the road cars, all of them
+ok   GT: the GT3s, no hypercar
+ok   "vogt": only that maker's cars, all of them
 ok   there is a "Upgrade"
 ok   Upgrade opens the parts' page
 ok   back: the garage, on the same car
@@ -39,4 +40,4 @@ ok   the number goes round after 99
 ok   there is a "Done"
 ok   Done: back to the garage it was opened from
 0 failures
-exit=0 seconds=18
+exit=0 seconds=11

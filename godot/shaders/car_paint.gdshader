@@ -182,6 +182,8 @@ void fragment() {
 		// a flake smaller than a pixel would only flicker: further off they blend into a slightly rougher sheen
 		float px = length(fwidth(cpos));
 		float near_f = 1.0 - smoothstep(flake_size * 0.6, flake_size * 2.5, px);
+		// (from the seat the cockpit's painted sides are at arm's length: each flake showed, like glitter)
+		near_f *= smoothstep(0.5, 1.6, length(VERTEX));
 		rough = mix(rough, min(1.0, rough + 0.08), flakes * (1.0 - near_f));
 		if (near_f > 0.0) {
 			vec3 cell = floor(cpos / flake_size);

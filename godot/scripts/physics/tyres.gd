@@ -9,6 +9,12 @@ const COMPOUNDS := {
 	"wet": {"id": "wet", "name": "Wet", "letter": "W", "colour": "#3a86ff", "grip": 0.86, "wetGrip": 0.8, "wear": 0.7, "optimumC": 60.0, "heatCap": 0.9},
 }
 
+## A road car's tyre (the road classes, specs.tyreType "road"): one compound in every weather, as on the road. It works
+## from cold (a road tyre's window is ~40-70 C against a slick's 80-95), wears slowly, and keeps more grip in the wet
+## than a slick (its tread clears water) though less than a wet racing tyre. Not in COMPOUNDS: no race car may fit it,
+## and the menus list only those.
+const ROAD := {"id": "road", "name": "Road", "letter": "R", "colour": "#9aa0a6", "grip": 1.0, "wetGrip": 0.72, "wear": 0.6, "optimumC": 55.0, "heatCap": 0.9}
+
 ## Tread lost per joule of sliding energy.
 const WEAR_PER_J := 9e-8
 

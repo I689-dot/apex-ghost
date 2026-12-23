@@ -5,8 +5,8 @@ extends Node
 ## car's display meshes keep their shape; their picture is a SubViewport drawn here, projected onto them.
 
 ## Display materials in the cars' cockpits (Assetto Corsa's naming: DISPLAY the dash, DISPLAY_SAS the wheel's).
-const DASH_RE := "(?i)^(display(_\\d+)?|lexgt3_display|int_display(_\\d+)?|screen|mi_.*cockpit_screen)$"
-const WHEEL_RE := "(?i)^display_sas(_\\d+)?$"
+const DASH_RE := "(?i)^(display(_?\\d+)?|lexgt3_display|int_display(_\\d+)?|screen|mi_.*cockpit_screen)$"
+const WHEEL_RE := "(?i)^(display_sas(_\\d+)?|steer_display|window_display_glass)$"
 ## The models' own digit overlays in front of a screen (Assetto Corsa's "digital instruments"): hidden under ours.
 const OVERLAY_RE := "(?i)^(phisics_dash(_\\d+)?|display_trans)$"
 
@@ -29,6 +29,9 @@ var screens: Array = []  # {view: SubViewport, ctl: Screen, kind}
 var _t := 0.0
 
 func _init(root: Node3D) -> void:
+	# a road car keeps its own dials and screens: a race car's live page on them was cropped and out of place
+	if root is CarVisual and CarsDb.class_of(str((root as CarVisual).entry.id)).begins_with("road"):
+		return
 	var dash_re := RegEx.create_from_string(DASH_RE)
 	var wheel_re := RegEx.create_from_string(WHEEL_RE)
 	var overlay_re := RegEx.create_from_string(OVERLAY_RE)
