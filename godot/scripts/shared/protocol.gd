@@ -126,9 +126,13 @@ static func parse_client_msg(raw: String) -> Dictionary:
 			var l: Variant = v.get("laps")
 			return {"t": "setRaceLaps", "laps": int(l)} if _is_int(l) and l >= 0 and l <= 50 else {}
 		"pit":
-			if typeof(v.get("in")) != TYPE_BOOL or (v.has("id") and not _str(v.id, 32)):
+			if typeof(v.get("in")) != TYPE_BOOL or (v.has("id") and not _str(v.id, 32)) or (v.has("tow") and typeof(v.tow) != TYPE_BOOL):
 				return {}
-			return {"t": "pit", "in": v["in"]} if not v.has("id") else {"t": "pit", "in": v["in"], "id": v.id}
+			var pit := {"t": "pit", "in": v["in"]} if not v.has("id") else {"t": "pit", "in": v["in"], "id": v.id}
+			# a tow to the box (the server's protocol has it too: packages/shared protocol.ts)
+			if v.get("tow", false):
+				pit.tow = true
+			return pit
 		"bump":
 			var lim := MAX_BUMP_IMPULSE
 			if not _str(v.get("to"), 32):

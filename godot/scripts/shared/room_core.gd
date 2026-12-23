@@ -466,7 +466,13 @@ func _handle(p: Player, msg: Dictionary) -> void:
 				return
 			var ev: Array = []
 			var now2 := _now()
-			if msg["in"]:
+			# a tow: a driver's own car put in its box (the pause menu's Return to pits; the tracker holds them to the
+			# tow's time in the race); not before the green light
+			if msg["in"] and msg.get("tow", false):
+				if now2 < tracker.start_ms:
+					return
+				tracker.tow(who.id, now2, ev, not msg.has("id"))
+			elif msg["in"]:
 				tracker.pit_in(who.id, now2, ev)
 			else:
 				var exit_s: Variant = tracker.track.get("pitExitS", null)

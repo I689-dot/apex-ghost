@@ -4,9 +4,9 @@ extends RefCounted
 ## (helmet, flag, level, rank, player ID), your numbers and your most driven car; then the career (licence, safety and
 ## driver ratings, the online licence, the ranks), the badges, the online ranking and the lap records, a tab each. On
 ## the PC they are CareerScreen and SocialUI.records_modal; the numbers are the same (CareerData, the server's). Opened
-## from the home's driver card.
+## from the home's driver card. The last tab is your sessions' replays (ReplaysUI).
 
-const TABS := [["driver", "Driver"], ["career", "Career"], ["badges", "Badges"], ["ranking", "Ranking"], ["records", "Records"]]
+const TABS := [["driver", "Driver"], ["career", "Career"], ["badges", "Badges"], ["ranking", "Ranking"], ["records", "Records"], ["replays", "Replays"]]
 const TOP := 6.4
 const BAD := Color("ff8d86")
 ## A badge's medal by the XP it gives (the harder ones give more): bronze up to the first, silver up to the second, gold above.
@@ -38,7 +38,7 @@ static func show(app: App, tab: String = "driver") -> void:
 			b.custom_minimum_size.y = b.base.y
 		tabs.add_child(bar)
 		MobileKit.refill(body, func(s: Control) -> void:
-			var c: Control = {"career": _career, "badges": _badges, "ranking": _ranking, "records": _records}.get(st.tab, _driver).call(app, _self)
+			var c: Control = ReplaysUI.phone_tab(app, func() -> void: show(app, "replays")) if st.tab == "replays" else {"career": _career, "badges": _badges, "ranking": _ranking, "records": _records}.get(st.tab, _driver).call(app, _self)
 			MobileKit.inset(s, c, MobileKit.PAD, TOP, MobileKit.PAD, 1.6)
 			if from != "":
 				MobileKit.enter(c, from))

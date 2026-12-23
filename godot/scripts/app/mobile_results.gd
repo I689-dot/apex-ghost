@@ -95,7 +95,9 @@ static func show(app: App, m: Dictionary, me: String, boss: String, next: Callab
 	var full := MobileKit.Tap.new(MobileKit.box(MobileKit.PANEL, 0.6, Vector2(1.0, 0.0)), MobileKit.row([MobileKit.icon("flag-checkered", 1.5), MobileKit.trim(MobileKit.text(I18n.t("Full results"), 1.3, Color.WHITE, 800)), MobileKit.icon("caret-right", 1.3)], 0.8), MobileKit.v(0.0, 2.8))
 	full.tooltip_text = I18n.t("Full results")
 	full.pressed.connect(func() -> void: standings(app, m, won.get("gain"), {}, func() -> void: show(app, m, me, boss, next, career, won)))
-	list.add_child(full)
+	full.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var foot := MobileKit.row([full], 0.5)
+	list.add_child(foot)
 	MobileKit.pin(p, MobileKit.enter(left, "l"), "tl", MobileKit.PAD, 1.5)
 
 	# the stars of a career race, one after the other
@@ -119,6 +121,7 @@ static func show(app: App, m: Dictionary, me: String, boss: String, next: Callab
 			return
 		st.left = true
 		_after(app, ev, st, func() -> void: then.call())
+	_replay_buttons(app, foot, m, leave)
 	var champ_next: bool = not (won.get("champ", {}) as Dictionary).is_empty()
 	var stay: bool = won.is_empty() or champ_next or bool(won.get("stay", false))
 	var on := func() -> void:
@@ -150,6 +153,31 @@ static func show(app: App, m: Dictionary, me: String, boss: String, next: Callab
 		# (behind the words and the panels)
 		p.move_child(paper, 0)
 	app.set_ui(p)
+
+## Beside Full results, the session's replay (saved by itself in the log: App.last_replay): the star keeps it, play
+## watches it (leaving the room; not while the weekend goes on, the next session is coming). `leave` ends the page.
+static func _replay_buttons(app: App, foot: HBoxContainer, m: Dictionary, leave: Callable) -> void:
+	var id := app.last_replay
+	if not ReplayLog.listed(id):
+		return
+	var mark := MobileKit.icon("star", 1.5, MobileKit.GO if ReplayLog.is_kept(id) else Color.WHITE)
+	mark.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var star := MobileKit.Tap.new(MobileKit.box(MobileKit.PANEL, 0.6), mark, MobileKit.v(3.6, 2.8))
+	star.tooltip_text = I18n.t("Keep this replay")
+	star.pressed.connect(func() -> void:
+		var on := not ReplayLog.is_kept(id)
+		ReplayLog.set_kept(id, on)
+		mark.self_modulate = MobileKit.GO if on else Color.WHITE
+		app.toast(I18n.t("Replay kept: Driver › Replays") if on else I18n.t("Replay no longer kept")))
+	foot.add_child(star)
+	if m.get("raceAt") != null:
+		return
+	var play := MobileKit.icon("play", 1.5)
+	play.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var watch := MobileKit.Tap.new(MobileKit.box(MobileKit.PANEL, 0.6), play, MobileKit.v(3.6, 2.8))
+	watch.tooltip_text = I18n.t("Watch replay")
+	watch.pressed.connect(func() -> void: leave.call(func() -> void: app.watch_replay(id, func() -> void: MobileProfile.show(app, "replays"))))
+	foot.add_child(watch)
 
 ## The photo behind the results for a place (0: not finished): the win's (confetti, a crowd), the podium's (a sunset),
 ## the rest's (an empty pit lane in the rain). None has a car: the car raced stands in it.
@@ -194,6 +222,8 @@ static func _again(app: App, pos: int, race: bool, career: bool, ev: Dictionary,
 ## After the page: the rival beaten for the first time, then a cup completed or fully starred (phone polish item 27),
 ## else the rate-us prompt after a three-star race, or an interstitial when one is due (never after an ad).
 static func _after(app: App, ev: Dictionary, st: Dictionary, then: Callable) -> void:
+	# a cup's prize is paid with the race: its credits fly to the wallet with the race's (home)
+	st.credits = int(st.credits) + int(ev.get("cupDone", 0))
 	var cup := func() -> void:
 		if ev.has("cupDone") or ev.has("cupFull"):
 			MobileHome.cup_complete(app, ev, then)
