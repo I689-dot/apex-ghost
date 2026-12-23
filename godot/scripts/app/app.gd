@@ -773,6 +773,7 @@ func start_loading(race: Dictionary, start_at: Variant) -> void:
 	touch.key_action.connect(_touch_key)
 	touch.skip_intro.connect(func() -> void: _key_event(KEY_ENTER, true); _key_event(KEY_ENTER, false))
 	touch.spectator_key.connect(func(code: String) -> void: var k := KeyMap.key_of(code); _key_event(k, true); _key_event(k, false))
+	touch.car_panel.connect(hud.toggle_car_panel)
 	touch_layer.add_child(touch)
 	touch.spectating = spectating
 	touch.chat_enabled = LocalRoom.is_local_code(conn.code) and not spectating

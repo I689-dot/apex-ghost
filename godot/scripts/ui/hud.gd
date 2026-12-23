@@ -43,6 +43,9 @@ var circuit_map := CircuitMap.new()
 ## The tyres, brakes, wings and engine temperatures beside the dial (TyreWidget).
 var tyres := TyreWidget.new()
 var damage_panel := DamagePanel.new()
+## A phone's car panel: tyres, brakes, damage, fuel and setup (CarPanel), opened by the tyre button (TouchControls).
+var car_panel := CarPanel.new()
+const _NO_FUEL := {}
 var overlays := RaceOverlays.new()
 var timing := TimingScreen.new()
 var _last_pen_key := ""
@@ -218,6 +221,8 @@ func _build() -> void:
 		_bl_col.add_child(overlays.relative)
 	_bl.visible = not touch
 	add_child(damage_panel)
+	if touch:
+		add_child(car_panel)
 	add_child(overlays.spot_l)
 	add_child(overlays.spot_r)
 	add_child(overlays.mirror_delta)
@@ -405,9 +410,13 @@ func _stack_banners() -> void:
 		p.size = m
 		p.position = Vector2((s.x - m.x) / 2.0, y)
 		y += m.y + 5.0
+	_banners_end = y
 	if _osd.visible:
 		var b := _bc.position.y - _osd.get_combined_minimum_size().y - 6.0
 		_osd.position = Vector2((s.x - _osd.get_combined_minimum_size().x) / 2.0, b)
+
+## Where the stack of notices ends (the car panel opens under it).
+var _banners_end := 0.0
 
 func _center(c: Control, y: float) -> void:
 	c.position = Vector2((size.x - c.get_combined_minimum_size().x) / 2.0, y)
@@ -432,11 +441,28 @@ func set_car(_entry: Dictionary, _lines: TopView.Lines) -> void:
 func set_damage_car(entry: Dictionary, lines: TopView.Lines) -> void:
 	damage_panel.set_car(entry, lines)
 
+## The car the phone's car panel reads (its tyres, brakes, setup) and its damage (once at load).
+func set_panel_car(v: Vehicle, d: DamageState) -> void:
+	car_panel.vehicle = v
+	car_panel.damage = d
+	car_panel.art = damage_panel.art
+
+## The phone's car panel opened or closed (its button, a tap on it).
+func open_car_panel(on: bool) -> void:
+	car_panel.set_open(on and touch and not _spectating)
+	if car_panel.visible:
+		damage_panel.visible = false
+		_layout_dynamic()
+
+func toggle_car_panel() -> void:
+	open_car_panel(not car_panel.visible)
+
 func set_spectating(on: bool) -> void:
 	_spectating = on
 	_bl.visible = not on
 	_bc.visible = not on
 	damage_panel.visible = false
+	car_panel.set_open(false)
 
 func set_driver(id: String, country: Variant, num: Variant) -> void:
 	drivers[id] = {"country": country, "num": num}
@@ -460,6 +486,9 @@ func set_relative(rows: Array, left: bool, right: bool) -> void:
 
 func update_damage(d: DamageState, hold: bool) -> void:
 	damage_panel.update_damage(d, hold)
+	# (the car panel shows the damage itself: not the report beside it)
+	if car_panel.visible:
+		damage_panel.visible = false
 
 static func fmt_time(ms: Variant) -> String:
 	if ms == null or is_nan(float(ms)):
@@ -518,6 +547,10 @@ func update_state(s: Dictionary) -> void:
 		_delta.add_theme_color_override("font_color", UIKit.GOOD if d <= 0.0 else UIKit.BAD)
 		_delta.modulate.a = 0.45 if (s.lapPenaltyMs > 0 or s.get("lapInvalid", false)) else 1.0
 	_wrong_panel.visible = s.wrongWay
+	if car_panel.visible:
+		car_panel.fuel = s.get("fuel", _NO_FUEL)
+		car_panel.water_c = s.get("waterC", 0.0)
+		car_panel.oil_c = s.get("oilC", 0.0)
 	if tyres.visible and not touch:
 		tyres.update_tyres(s.tyreTemps, s.tyreWear, s.brakeTemps, s.compound, s.damageZones, s.get("waterC", 0.0), s.get("oilC", 0.0))
 	_draft.modulate.a = 1.0 if s.slipstream > 0.25 else 0.0
@@ -586,11 +619,29 @@ func _layout_dynamic() -> void:
 		_bl.position.y = s.y - 18.0 - _bl_height() * sc
 	_wrong_panel.position.x = (s.x - _wrong_panel.get_combined_minimum_size().x) / 2.0
 	_stack_banners()
+	if car_panel.visible:
+		_place_car_panel()
 	if touch and _board_panel != null:
 		var bw := _board_panel.get_combined_minimum_size().x * sc
 		_board_panel.position = Vector2(s.x - 14.0 - float(TouchControls.safe_insets(s)[2]) - bw, _tl.position.y + _tl.get_combined_minimum_size().y * sc + 4.0)
 		_board_panel.scale = Vector2(sc, sc)
 	_apply_layout(false)
+
+## The car panel at the centre, under the lap time (and the mirror and the notices when they are shown) and over the
+## speed: CAR_PANEL_W of the screen's width at most, between the steering pad and the pedals, shorter rather than over the
+## speed, and never under 14 of the menus' rem (39 to the screen's height; then it rises over the lap time).
+const CAR_PANEL_W := 0.42
+
+func _place_car_panel() -> void:
+	var s := size
+	var u := s.y / 39.0
+	var top := maxf(_tr.position.y + _tr.get_combined_minimum_size().y * hud_scale(), _banners_end) + 0.5 * u
+	var bottom := _bc.position.y - 0.5 * u
+	var h := minf(s.x * CAR_PANEL_W * CarPanel.UNITS_H / CarPanel.UNITS_W, maxf(bottom - top, 14.0 * u))
+	top = minf(top, bottom - h)
+	var w := h * CarPanel.UNITS_W / CarPanel.UNITS_H
+	car_panel.position = Vector2(roundf((s.x - w) / 2.0), roundf(top))
+	car_panel.size = Vector2(roundf(w), roundf(h))
 
 func _set_text_panel(panel: Control, label: Label, text: String) -> void:
 	if label.text != text:

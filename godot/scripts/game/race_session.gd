@@ -252,6 +252,7 @@ func load_session(progress: Callable) -> void:
 		var lines: TopView.Lines = await TopView.render_top_lines(self, model_for_lines)
 		hud.set_car(my_entry, lines)
 		hud.set_damage_car(my_entry, lines)
+		hud.set_panel_car(vehicle, damage)
 	else:
 		hud.set_spectating(true)
 	_apply_weather()

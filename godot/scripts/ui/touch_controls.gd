@@ -48,6 +48,8 @@ var safe_area := Rect2()
 signal key_action(action: String, down: bool)
 signal skip_intro
 signal spectator_key(code: String)
+## The tyre button: the car panel (tyres, brakes, damage) opened or closed (Hud.toggle_car_panel).
+signal car_panel
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -63,6 +65,7 @@ func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	for n: String in ["menu", "tune", "camera", "chat"]:
 		_icon_tex[n] = load("res://assets_static/ui/icons/hud_%s.svg" % n)
+	_icon_tex["car"] = load("res://assets_static/ui/icons/m/tire.svg")
 	_layout()
 	get_viewport().size_changed.connect(_layout)
 	if DisplayServer.is_touchscreen_available():
@@ -155,11 +158,12 @@ func _layout() -> void:
 	down_b.name = "down"
 	var up_b := _widget("button", Rect2(vp.x / 2.0 + half, bottom - gh, gw, gh), "+", "shiftUp", Color.WHITE)
 	up_b.name = "up"
-	# the icon column at the top left: pause (the menu: reset, settings, leave), the aids, the camera, the chat
+	# the icon column at the top left: pause (the menu: reset, settings, leave), the aids, the car (tyres, damage), the
+	# camera, the chat
 	var isz := ICON * k
 	var ix := margin + inset_l
 	var iy := 8.0 * k + inset_t
-	var icons := [["menu", "pause", "pause"], ["tune", "", "tune"], ["camera", "camera", "cam"], ["chat", "chat", "chat"]]
+	var icons := [["menu", "pause", "pause"], ["tune", "", "tune"], ["car", "", "car"], ["camera", "camera", "cam"], ["chat", "chat", "chat"]]
 	for i in icons.size():
 		var iw := _widget("button", Rect2(ix, iy + i * (isz + 8.0 * k), isz, isz), "", icons[i][1], Color.WHITE)
 		iw.icon = icons[i][0]
@@ -294,6 +298,8 @@ func _press(index: int, w: Widget, pos: Vector2) -> void:
 				spectator_key.emit("ArrowRight")
 			elif w.name == "tune":
 				tune_open = not tune_open
+			elif w.name == "car":
+				car_panel.emit()
 			else:
 				_press_action(w.action, true)
 				_press_action(w.action, false)
