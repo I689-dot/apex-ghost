@@ -338,6 +338,9 @@ func make_tracker(start_ms: float) -> RaceTracker:
 
 func toggle_pause(open: Variant = null) -> void:
 	paused = (not paused) if open == null else bool(open)
+	# (the car panel is not left open behind the pause menu, the pit menu or the results)
+	if paused and hud != null:
+		hud.open_car_panel(false)
 	if cb.has("on_pause_toggle"):
 		cb.on_pause_toggle.call(paused)
 
@@ -637,6 +640,7 @@ func _on_message(m: Dictionary) -> void:
 				tear_parts(r.visual, r.damage.zones, before, r.vel, Vector3.ZERO)
 		"results":
 			if m.raceId == race.raceId and cb.has("on_results"):
+				hud.open_car_panel(false)
 				cb.on_results.call(m)
 		"bump":
 			_on_bump(m)

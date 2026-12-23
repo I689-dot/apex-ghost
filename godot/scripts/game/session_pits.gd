@@ -336,6 +336,7 @@ func update_pit(server_now: float) -> void:
 		my_visual.position.y = jack_lift
 
 func open_pit_menu() -> void:
+	hud.open_car_panel(false)
 	var v := vehicle
 	pit_hold = true
 	v.frozen = true

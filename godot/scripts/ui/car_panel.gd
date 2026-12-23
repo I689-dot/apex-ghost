@@ -76,9 +76,18 @@ func set_open(on: bool) -> void:
 	else:
 		closed.emit()
 
+## A finger on the panel closes it. Read in _input (TouchControls reads its touches there too, on the layer above, and
+## lets the ones on no control of its own through): on a phone the GUI never saw the tap (the Pixel, 2026-12-23).
+func _input(e: InputEvent) -> void:
+	if not visible or not (e is InputEventScreenTouch) or not (e as InputEventScreenTouch).pressed:
+		return
+	if get_global_rect().has_point((e as InputEventScreenTouch).position):
+		get_viewport().set_input_as_handled()
+		set_open(false)
+
+## The mouse (a touch layout on a computer).
 func _gui_input(e: InputEvent) -> void:
-	var tap := (e is InputEventScreenTouch and (e as InputEventScreenTouch).pressed) or (e is InputEventMouseButton and (e as InputEventMouseButton).pressed)
-	if tap:
+	if e is InputEventMouseButton and (e as InputEventMouseButton).pressed:
 		accept_event()
 		set_open(false)
 
