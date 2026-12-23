@@ -3,68 +3,21 @@ Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
 [boot] settings
 [boot] settings loaded
 [boot] packs
-▶ AI lap: Wrenfeld F6 GT3 R on Nürburgring Gesamtstrecke (GP + Nordschleife)
-  racing line built in 11 ms
-  quasi-steady-state lap on the racing line: 8:38.042
-    t=  0 s  lap distance   248 m    0 km/h
-    t= 20 s  lap distance   842 m   98 km/h
-    t= 40 s  lap distance  1583 m  211 km/h
-    t= 60 s  lap distance  2437 m  104 km/h
-    t= 80 s  lap distance  3313 m  150 km/h
-    t=100 s  lap distance  4154 m  180 km/h
-    t=120 s  lap distance  4883 m   76 km/h
-    t=140 s  lap distance  5670 m  211 km/h
-    t=160 s  lap distance  6415 m  134 km/h
-    t=180 s  lap distance  7477 m  208 km/h
-    t=200 s  lap distance  8717 m  107 km/h
-    t=220 s  lap distance  9810 m  170 km/h
-    t=240 s  lap distance 10662 m  229 km/h
-    t=260 s  lap distance 11496 m  165 km/h
-    t=280 s  lap distance 12264 m   69 km/h
-    t=300 s  lap distance 13026 m  124 km/h
-    t=320 s  lap distance 13923 m  146 km/h
-    t=340 s  lap distance 15033 m  229 km/h
-    t=360 s  lap distance 16121 m  175 km/h
-    t=380 s  lap distance 16880 m   56 km/h
-    t=400 s  lap distance 17593 m  167 km/h
-    t=420 s  lap distance 18406 m  146 km/h
-    t=440 s  lap distance 19180 m  159 km/h
-    t=460 s  lap distance 19984 m  195 km/h
-    t=480 s  lap distance 20966 m  111 km/h
-    t=500 s  lap distance 21784 m   92 km/h
-    t=520 s  lap distance 22696 m  201 km/h
-    t=540 s  lap distance 24093 m  270 km/h
-    t=560 s  lap distance 25395 m   87 km/h
-  lap 1: 9:31.175 (out)
-    t=580 s  lap distance 26446 m  155 km/h
-    t=600 s  lap distance 27054 m  110 km/h
-    t=620 s  lap distance 27815 m  118 km/h
-    t=640 s  lap distance 28655 m  184 km/h
-    t=660 s  lap distance 29499 m  125 km/h
-    t=680 s  lap distance 30452 m   76 km/h
-    t=700 s  lap distance 31029 m  135 km/h
-    t=720 s  lap distance 31890 m  127 km/h
-    t=740 s  lap distance 32690 m  216 km/h
-    t=760 s  lap distance 33875 m  262 km/h
-    t=780 s  lap distance 34905 m  199 km/h
-    t=800 s  lap distance 35945 m   81 km/h
-    t=820 s  lap distance 36874 m  131 km/h
-    t=840 s  lap distance 37588 m   90 km/h
-    t=860 s  lap distance 38287 m  145 km/h
-    t=880 s  lap distance 39103 m  186 km/h
-    t=900 s  lap distance 39989 m  190 km/h
-    t=920 s  lap distance 41102 m  221 km/h
-    t=940 s  lap distance 42135 m  182 km/h
-    t=960 s  lap distance 42786 m   66 km/h
-    t=980 s  lap distance 43517 m  111 km/h
-    t=1000 s  lap distance 44296 m  126 km/h
-    t=1020 s  lap distance 45039 m  148 km/h
-    t=1040 s  lap distance 45806 m  171 km/h
-    t=1060 s  lap distance 46791 m  186 km/h
-    t=1080 s  lap distance 47671 m   85 km/h
-    t=1100 s  lap distance 48550 m  189 km/h
-    t=1120 s  lap distance 49922 m  268 km/h
-    t=1140 s  lap distance 51231 m  117 km/h
-  lap 2: 9:41.933
-skill 0.97: lap 9:41.933, resets 0, top 274 km/h, finished=true, off the track 8 times
-exit=0 seconds=40
+▶ AI lap: Wrenfeld F6 GT3 R on Circuit Zandvoort
+  racing line built in 4 ms
+  quasi-steady-state lap on the racing line: 1:38.092
+    t=  0 s  lap distance   -19 m    0 km/h
+    t= 20 s  lap distance   648 m  155 km/h
+    t= 40 s  lap distance  1467 m  220 km/h
+    t= 60 s  lap distance  2355 m  115 km/h
+    t= 80 s  lap distance  3173 m  144 km/h
+    t=100 s  lap distance  3931 m  196 km/h
+  lap 1: 1:48.261 (out)
+    t=120 s  lap distance  4832 m  128 km/h
+    t=140 s  lap distance  5608 m  205 km/h
+    t=160 s  lap distance  6546 m  148 km/h
+    t=180 s  lap distance  7302 m  202 km/h
+    t=200 s  lap distance  8070 m  167 km/h
+  lap 2: 1:43.223
+skill 0.97: lap 1:43.223, resets 0, top 225 km/h, finished=true, off the track 0 times
+exit=0 seconds=15

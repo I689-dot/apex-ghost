@@ -3,13 +3,13 @@ Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
 [boot] settings
 [boot] settings loaded
 [boot] packs
-layout: Silverstone Circuit
-collision bodies: 6 in 572 ms
-t= 0  speed   0.0 km/h  y=-0.51  surface=asphalt gear=1
-t= 2  speed  66.3 km/h  y=-0.28  surface=asphalt gear=1
-t= 4  speed 119.6 km/h  y=0.45  surface=asphalt gear=2
-t= 6  speed 154.1 km/h  y=1.56  surface=asphalt gear=3
-t= 8  speed 179.4 km/h  y=3.07  surface=asphalt gear=4
-t=10  speed 142.2 km/h  y=4.43  surface=gravel gear=5
-moved 357 m, centreline index 61, progress 311 m
-exit=0 seconds=2
+layout: Circuit de Barcelona-Catalunya
+collision bodies: 6 in 1134 ms
+t= 0  speed   0.0 km/h  y=0.44  surface=asphalt gear=1
+t= 2  speed  67.9 km/h  y=0.28  surface=asphalt gear=1
+t= 4  speed 121.9 km/h  y=-0.38  surface=asphalt gear=2
+t= 6  speed 157.7 km/h  y=-1.85  surface=asphalt gear=3
+t= 8  speed 184.7 km/h  y=-4.10  surface=asphalt gear=4
+t=10  speed 205.1 km/h  y=-5.85  surface=asphalt gear=5
+moved 473 m, centreline index 92, progress 463 m
+exit=0 seconds=3

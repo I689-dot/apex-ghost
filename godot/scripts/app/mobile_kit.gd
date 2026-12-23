@@ -246,12 +246,12 @@ static func load_menu(file: String) -> Texture2D:
 	var path := "res://assets_static/ui/menu/%s.webp" % file
 	return load(path) as Texture2D if ResourceLoader.exists(path) else null
 
-## A circuit's picture (the Nürburgring's short layout shares the GP's), for any layout id.
+## A circuit's picture, for any layout id.
 static func circuit(id: String) -> String:
-	return "c_" + ("nurburgring_gp_2022" if id == "nurburgring_short" else id)
+	return "c_" + id
 
 ## Where the car is in a circuit's picture (a share of its width): kept in view when it is cropped upright.
-const FOCUS := {"nurburgring_gp_2022": 0.555, "nurburgring_24h": 0.56, "spa": 0.585, "zandvoort": 0.515, "silverstone": 0.53,
+const FOCUS := {"nurburgring_gp_2022": 0.555, "spa": 0.585, "zandvoort": 0.515, "silverstone": 0.53,
 	"shanghai": 0.47, "barcelona": 0.5, "valle_serena": 0.5, "monza": 0.455, "imola": 0.47, "suzuka": 0.53, "albert_park": 0.515, "interlagos": 0.525}
 
 static func _tex(t: Texture2D, stretch: TextureRect.StretchMode) -> TextureRect:
@@ -543,6 +543,29 @@ static func fly(app: App, kind: String, from: Vector2, n: int = 12) -> void:
 		t.tween_property(c, "position", to - c.size * 0.5, 0.42).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 		t.parallel().tween_property(c, "scale", Vector2(0.5, 0.5), 0.42)
 		t.finished.connect(c.queue_free)
+
+## Something won that has no wallet (pass XP, blueprints, a chest, a paint): its icon and words pop up where it was
+## claimed, rise and fade (1.3 s, over the page: nothing waits for it). `delay`: one after the other.
+static func pop(app: App, kind: String, from: Vector2, words: String, delay: float = 0.0) -> void:
+	var chip := panel(row([icon(kind, 2.4, GO), text(words, 1.4, Color.WHITE, 800)], 0.6), Vector2(1.0, 0.5), Color(INK, 0.92), 0.8)
+	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chip.modulate.a = 0.0
+	app.overlay_layer.add_child(chip)
+	chip.reset_size()
+	chip.pivot_offset = chip.size * 0.5
+	# on the screen whatever the place pressed (a button at the edge)
+	var at := Vector2(clampf(from.x - chip.size.x * 0.5, r(0.5), screen.x * rem - chip.size.x - r(0.5)), clampf(from.y - chip.size.y - r(1.0), r(4.0), screen.y * rem - chip.size.y))
+	chip.position = at
+	chip.scale = Vector2(0.6, 0.6)
+	wake(int((delay + 1.4) * 1000.0))
+	var t := chip.create_tween()
+	t.tween_interval(delay)
+	t.tween_property(chip, "modulate:a", 1.0, 0.12)
+	t.parallel().tween_property(chip, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	t.tween_interval(0.5)
+	t.tween_property(chip, "position:y", at.y - r(4.0), 0.55).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	t.parallel().tween_property(chip, "modulate:a", 0.0, 0.55)
+	t.finished.connect(chip.queue_free)
 
 # --------------------------------------------------------------- buttons ---
 

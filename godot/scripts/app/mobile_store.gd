@@ -293,11 +293,15 @@ static func _free(app: App, redraw: Callable) -> Array:
 		MobileAds.rewarded(app, I18n.t("A free pack"), func(ok: bool) -> void:
 			if not ok:
 				return
+			var before := Progression.credits()
+			var from := MobileKit.press_at
 			var line := Shop.open_free_pack()
 			redraw.call()
-			MobileKit.wallet_now(app)
 			if line != "":
-				MobileUI.reward_popup(app, I18n.t("Free pack"), [[_picture_of(line), line]], "chest")), {"icon": "video"})
+				# (credits fly to the wallet once the window is closed, the wallet counting up from what it held)
+				MobileUI.reward_popup(app, I18n.t("Free pack"), [[_picture_of(line), line]], "chest", func() -> void:
+					if Progression.credits() > before:
+						MobileKit.earn(app, "credit", from, before))), {"icon": "video"})
 	pack.off(left <= 0)
 	out.append(_card(21.4, I18n.t("Free pack"), odds, pack, {"photo": "shop_mystery", "focus": TALL, "tags": [_tag(I18n.t("Odds shown"), Color.WHITE)]}))
 	out.append(_relay(app, redraw))
@@ -333,7 +337,7 @@ static func _relay(app: App, redraw: Callable) -> Control:
 					MobileHome.claim(app, func() -> Array:
 						var line := Shop.ladder_watched()
 						redraw.call()
-						return [line] if line != "" and step[1][0] != "credits" else [])), {"icon": "video", "h": 3.8, "tip": I18n.t("Watch ad")}))
+						return [[MobileHome.reward_icon(str(step[1][0])), line]] if line != "" and step[1][0] != "credits" else [])), {"icon": "video", "h": 3.8, "tip": I18n.t("Watch ad")}))
 		else:
 			row.add_child(MobileKit.icon("lock-simple", 1.9, MobileKit.SOFT))
 		var line := MobileKit.panel(row, Vector2(1.1, 0.3), Color(1, 1, 1, 0.1 if now else 0.05), 0.8)

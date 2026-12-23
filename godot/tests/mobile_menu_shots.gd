@@ -146,7 +146,7 @@ func _modes_shots() -> Array:
 				Championship.save(c)
 			MobileChampionship.show(app), 1.4],
 		["quick", func() -> void: MobileModes.quick(app, "spa"), 2.0],
-		["quick_long", func() -> void: MobileModes.quick(app, "nurburgring_short"), 2.0],
+		["quick_long", func() -> void: MobileModes.quick(app, "valle_serena"), 2.0],
 		["car_picker", func() -> void: MobileRaceSetup._car_picker(app), 2.0],
 		["setup_cup", func() -> void:
 			Progression.set_event("d_trophy", 3)
@@ -155,7 +155,7 @@ func _modes_shots() -> Array:
 			Progression.clear_event()
 			await MobileModes.time_trial(app), 2.0],
 		["loading", func() -> void: await _loading({"trackId": "monza", "kind": "race", "laps": 3}, false), 3.0],
-		["loading_quali", func() -> void: await _loading({"trackId": "nurburgring_short", "kind": "qualifying"}, false), 1.5],
+		["loading_quali", func() -> void: await _loading({"trackId": "nurburgring_gp_2022", "kind": "qualifying"}, false), 1.5],
 		["loading_rival", func() -> void: await _loading({"trackId": "shanghai", "kind": "race", "laps": 2}, true), 1.5],
 		["won", func() -> void:
 			Progression.clear_event()
@@ -264,7 +264,7 @@ func _screens() -> Array:
 			for b: Node in app.ui.find_children("*", "Button", true, false):
 				if b is MobileKit.Tap and b.find_children("*", "Label", true, false).any(func(l: Label) -> bool: return l.text == I18n.t("Shop")):
 					(b as Button).button_down.emit(), 0.07],
-	] + _modes_shots() + _shop_screens() + _driver_screens() + _settings_screens() + _room_shots()
+	] + _modes_shots() + _shop_screens() + _driver_screens() + _settings_screens() + _room_shots() + _replay_shots()
 
 # ------------------------------------------------------------------ rooms ---
 
@@ -553,3 +553,50 @@ func _settings_screens() -> Array:
 			app.open_settings(), 1.2],
 	])
 	return out
+
+## The replays' log (the driver page's last tab), filled with made-up sessions, and empty; the results with the
+## session's replay beside Full results; a claim's pass XP and blueprints popping up.
+func _replay_shots() -> Array:
+	var fill := func() -> void:
+		for e: Dictionary in ReplayLog.entries():
+			ReplayLog.remove(str(e.id))
+		var rp := Replay.new()
+		rp.clear(["me", "b1"])
+		var poses := PackedFloat32Array()
+		poses.resize(2 * Replay.STRIDE)
+		for i in 60:
+			rp.add(i * 50.0, poses)
+		var sessions := [["zandvoort", "race", 1, 12, 98234.0], ["spa", "qualifying", 3, 10, 139870.0], ["monza", "race", 0, 12, 108455.0],
+			["suzuka", "practice", 5, 8, 96002.0], ["imola", "race", 7, 16, null], ["barcelona", "race", 2, 12, 99120.0]]
+		for k in sessions.size():
+			var x: Array = sessions[sessions.size() - 1 - k]
+			ReplayLog.save(rp, {"race": {}, "room": {}, "me": "me"}, {"trackId": x[0], "carId": VANGUARD, "kind": x[1], "position": x[2], "field": x[3], "bestLapMs": x[4],
+				"rivals": RIVALS.slice(0, x[3] - 1)})
+		ReplayLog.flush()
+		var list := ReplayLog.entries()
+		ReplayLog.set_kept(str(list[1].id), true)
+	return [
+		["replays", func() -> void: fill.call(); MobileProfile.show(app, "replays"), 1.5],
+		["replays_delete", func() -> void:
+			MobileProfile.show(app, "replays")
+			await get_tree().create_timer(0.8).timeout
+			for b: Node in app.ui.find_children("*", "Button", true, false):
+				if (b as Button).tooltip_text == "Delete":
+					(b as Button).pressed.emit()
+					break, 1.0],
+		["replays_empty", func() -> void:
+			for e: Dictionary in ReplayLog.entries():
+				ReplayLog.remove(str(e.id))
+			MobileProfile.show(app, "replays"), 1.5],
+		["results_replay", func() -> void:
+			fill.call()
+			app.last_replay = str(ReplayLog.entries()[0].id)
+			_show_results(3, 2), 4.0],
+		["claim_pop", func() -> void:
+			app.show_menu()
+			await get_tree().create_timer(2.0).timeout
+			MobileKit.press_at = MobileKit.v(30.0, 20.0)
+			MobileHome.claim(app, func() -> Array:
+				Progression.add_credits(5000)
+				return MobileHome.other_lines([5000, 150, ["2020_audi_r8_lms_evo", 2, false]])), 0.75],
+	]

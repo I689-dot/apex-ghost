@@ -26,7 +26,7 @@ static func build(app: App) -> Control:
 		"title": I18n.t("Career"), "back": app.show_menu,
 		"tabs": [["profile", I18n.t("Profile")], ["achievements", I18n.t("Achievements")], ["ranks", I18n.t("Ranks")], ["ranking", I18n.t("Ranking")]],
 		"tab": _tab, "on_tab": func(k: String) -> void: _tab = k; app.show_career(), "tabs_left": UIKit.touch(),
-		"right": [UIKit.button(I18n.t("Lap records"), func() -> void: SocialUI.records_modal(app))],
+		"right": [UIKit.button(I18n.t("Replays"), func() -> void: ReplaysUI.pc_modal(app)), UIKit.button(I18n.t("Lap records"), func() -> void: SocialUI.records_modal(app))],
 	})
 	return UIW.screen(top, body)
 

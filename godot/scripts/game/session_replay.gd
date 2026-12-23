@@ -12,6 +12,13 @@ var _replay_saved := {}
 
 var _replay_poses := PackedFloat32Array()
 
+## Watching a saved replay (ReplayLog, App.watch_replay): nothing races, the replay is the whole session, and closing
+## it leaves (the app's on_replay_toggle). Set before load_session.
+var viewing := false
+## The race's clock at the recording's first sample (ms; a sample's time counts from it): a saved replay's weather
+## follows it.
+var replay_race_t0 := 0.0
+
 func _replay_visual(i: int) -> CarVisual:
 	var id: String = replay.ids[i]
 	if id == me:
@@ -31,6 +38,8 @@ func _replay_record(dt: float, server_now: float) -> void:
 		_replay_poses.resize(ids.size() * Replay.STRIDE)
 	if not replay.due(dt):
 		return
+	if replay.size() == 0:
+		replay_race_t0 = server_now - start_at
 	for i in replay.ids.size():
 		var v := _replay_visual(i)
 		if v == null:
@@ -67,6 +76,18 @@ func open_replay() -> void:
 	hud.visible = false
 	if cb.has("on_replay_toggle"):
 		cb.on_replay_toggle.call(true)
+
+## A saved replay (ReplayLog.load_replay) in this session, played from its start: its cars are this session's (the
+## saved race and room), its clock the saved race's.
+func watch_saved(rp: Replay, race_t0: float) -> void:
+	replay = rp
+	replay_race_t0 = race_t0
+	open_replay()
+	replay_t = replay.first_ms()
+
+## The race's clock (ms) at the replay's playback time (a saved replay's weather).
+func replay_race_ms() -> float:
+	return replay_race_t0 + replay_t
 
 func close_replay() -> void:
 	if not replay_open:

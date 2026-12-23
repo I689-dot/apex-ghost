@@ -268,7 +268,7 @@ static func short_name(app: App, id: String) -> String:
 
 ## The week's featured race: a circuit by the week of the year, double credits from its trophies.
 static func weekly(app: App) -> Dictionary:
-	var ids: Array = app.track_index.filter(func(t: Dictionary) -> bool: return t.id != "nurburgring_24h").map(func(t: Dictionary) -> String: return t.id)
+	var ids: Array = app.track_index.map(func(t: Dictionary) -> String: return t.id)
 	if ids.is_empty():
 		ids = ["spa"]
 	var week := int(Time.get_unix_time_from_system() / (7 * 86400.0))

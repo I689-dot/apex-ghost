@@ -97,7 +97,7 @@ static func _reward(app: App, t: int, premium: bool, h: float) -> Control:
 				var got := Progression.claim_pass(t, premium)
 				_put_back(b, _reward(app, t, premium, h))
 				# credits and coins fly; anything else says what it is (coins of an account are the server's to give)
-				return [] if got.is_empty() or got[0] == "credits" or (got[0] == "coins" and not StoreScreen.signed_in()) else [Progression.reward_text(got)])
+				return [] if got.is_empty() or got[0] == "credits" or (got[0] == "coins" and not StoreScreen.signed_in()) else [[MobileHome.reward_icon(str(got[0])), Progression.reward_text(got)]])
 		elif claimed:
 			app.toast(I18n.t("Claimed"))
 		elif locked:
