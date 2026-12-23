@@ -16,6 +16,28 @@ func _shot(n: String, wait: float = 0.9) -> void:
 	get_viewport().get_texture().get_image().save_png("%s/%s.png" % [OS.get_environment("SHOTS"), n])
 	print("shot ", n)
 
+## Two fingers opened wide on the car, through the window's own input (the garage's zoom at its limit).
+func _spread() -> void:
+	await get_tree().create_timer(2.5).timeout
+	var mid := Vector2(get_window().size) * Vector2(0.45, 0.45)
+	for k in 13:
+		for i in 2:
+			var at := mid + Vector2((40.0 + 20.0 * k) * (1.0 if i == 1 else -1.0), 0.0)
+			if k == 0 or k == 12:
+				var t := InputEventScreenTouch.new()
+				t.index = i
+				t.position = at
+				t.pressed = k == 0
+				Input.parse_input_event(t)
+			else:
+				var d := InputEventScreenDrag.new()
+				d.index = i
+				d.position = at
+				d.relative = Vector2(20.0 if i == 1 else -20.0, 0.0)
+				Input.parse_input_event(d)
+		await get_tree().process_frame
+	print("zoom %.2f, turned %.2f" % [MobileStage.of(app)._zoom, MobileStage.of(app)._turn])
+
 func _clear() -> void:
 	for c in app.overlay_layer.get_children() + app.toasts.get_children():
 		if c != app.toasts:
@@ -195,6 +217,7 @@ func _modes_shots() -> Array:
 func _screens() -> Array:
 	return [
 		["garage", func() -> void: Garage.drive(VANGUARD); MobileCars.show(app), 4.0],
+		["garage_zoom", func() -> void: Garage.drive(VANGUARD); MobileCars.show(app); await _spread(), 2.5],
 		["garage_mine", func() -> void: MobileCars.show(app, "ford_mustang_gt3"), 3.0],
 		["garage_locked", func() -> void: MobileCars.show(app, "2020_audi_r8_lms_evo"), 3.0],
 		["garage_other", func() -> void: MobileCars.show(app, "2024_porsche_992_gt3_r"), 3.0],

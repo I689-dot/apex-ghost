@@ -41,6 +41,11 @@ const GROUND := Rect2(0.3, 0.78, 0.4, 0.2)
 const GLIDE := 5.2
 ## A finger across the whole screen turns the car this far (rad).
 const DRAG_TURN := 5.0
+## Two fingers on the garage's car bring the camera closer (the user, 2026-12-23): the share of the view's distance at the
+## closest (4.8 m from the car's middle, as near as the closest of the VIEWS: never inside it); the farthest is the view
+## itself. ZOOM_WHEEL: a notch of a mouse's wheel (the layout tried on a computer).
+const ZOOM_NEAR := 0.45
+const ZOOM_WHEEL := 0.9
 
 ## A car's model is in the studio (set_car loads it in the background).
 signal shown
@@ -89,6 +94,9 @@ var _turn := 0.0
 var _tilt := 0.0
 var _spin := 0.0
 var _held := false
+var _zoom := 1.0
+# the fingers on the car (index -> place): two of them zoom
+var _fingers: Dictionary[int, Vector2] = {}
 var _sway := 0.0
 var _swaying := false
 var _light := 1.0
@@ -593,6 +601,8 @@ func look(to: String) -> void:
 	_cur[0] = float(_to[0]) + wrapf(float(_cur[0]) - float(_to[0]), -PI, PI)
 	_turn = 0.0
 	_tilt = 0.0
+	_zoom = 1.0
+	_fingers.clear()
 	MobileKit.wake(1500)
 
 ## Camera moves one after the other: {from, to: a view's array, s: seconds, light: [from, to], on: Callable, out: bool
@@ -648,7 +658,7 @@ func _process(dt: float) -> void:
 		var az := float(_to[0]) + _turn + (sin(_sway * 0.13) * 0.22 if _swaying else 0.0)
 		_cur[0] = lerpf(_cur[0], az, k)
 		_cur[1] = lerpf(_cur[1], float(_to[1]) + _tilt, k)
-		_cur[2] = lerpf(_cur[2], _to[2], k)
+		_cur[2] = lerpf(_cur[2], float(_to[2]) * _zoom, k)
 		_cur[3] = (_cur[3] as Vector3).lerp(_to[3], k)
 		_cur[4] = (_cur[4] as Vector2).lerp(_to[4], k)
 		_light = lerpf(_light, _light_to, 1.0 - exp(-dt * 7.0))
@@ -675,15 +685,44 @@ func _place_camera() -> void:
 	var shift: Vector2 = _cur[4]
 	_cam.set_frustum(h, Vector2(-shift.x * h * aspect, shift.y * h), _cam.near, _cam.far)
 
+## The garage's zoom, within its limits.
+func _zoom_by(f: float) -> void:
+	_zoom = clampf(_zoom * f, ZOOM_NEAR, 1.0)
+	MobileKit.wake(2500)
+
+## Two fingers on the garage's car: apart, closer; together, back.
+func _pinch(e: InputEvent) -> void:
+	var touch := e as InputEventScreenTouch
+	if touch != null:
+		if touch.pressed:
+			_fingers[touch.index] = touch.position
+		else:
+			_fingers.erase(touch.index)
+		return
+	var drag := e as InputEventScreenDrag
+	if drag == null or not _fingers.has(drag.index):
+		return
+	if _fingers.size() == 2:
+		var other := _fingers[_fingers.keys().filter(func(i: int) -> bool: return i != drag.index)[0]]
+		_zoom_by(maxf(1.0, _fingers[drag.index].distance_to(other)) / maxf(1.0, drag.position.distance_to(other)))
+	_fingers[drag.index] = drag.position
+
 func _gui_input(e: InputEvent) -> void:
 	if not _box.visible or not _shot.is_empty():
 		return
+	if view == "garage":
+		_pinch(e)
+		var wheel := e as InputEventMouseButton
+		if wheel != null and wheel.pressed and (wheel.button_index == MOUSE_BUTTON_WHEEL_UP or wheel.button_index == MOUSE_BUTTON_WHEEL_DOWN):
+			_zoom_by(ZOOM_WHEEL if wheel.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / ZOOM_WHEEL)
+			accept_event()
 	if e is InputEventMouseButton and (e as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
 		_held = (e as InputEventMouseButton).pressed
 		if _held:
 			_spin = 0.0
 	var m := e as InputEventMouseMotion
-	if m != null and (m.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0:
+	# (the first finger is a mouse too: it does not turn the car while two of them zoom)
+	if m != null and (m.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0 and _fingers.size() < 2:
 		MobileKit.wake(2500)
 		var by := -m.relative.x / maxf(1.0, size.x) * DRAG_TURN
 		_turn += by
