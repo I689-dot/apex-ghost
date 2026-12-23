@@ -2295,5 +2295,9 @@ the checks: `docs/prompts/new-mobile-menu.md`. The PC's menus are unchanged.
   colours come from its own curvature; 2.5 m between drawn points (Catmull-Rom), both edges of the strip on the ground.
   Measured: turn change 1.0-2.0 -> 0.12-0.25 degrees a point, zigzags 47-162 -> 0-3, blips 5-32 -> 0-3, 99 % of points
   within 0.33-0.63 m of the bots' line, at most 0.19 m off the band; 7-30 ms a layout to build on this PC.
+- Its colours: the bots' curvature has one-point spikes (Zandvoort 1,517 m: 1/75 m on a 1/200 m bend), each a
+  phantom braking zone (target 139 instead of 226 km/h there). The drawn line's red zones a lap, BMW M4 GT3:
+  19-45 -> 12-25 (Monza 19 -> 12 for 11 turns, Suzuka 45 -> 25). The bots still plan on the spiky curvature: smoothing
+  it for them might gain lap time, to be measured with ailap.
 - Pictures: OUT=<dir> tests/raceline_smooth_test.gd, then tools/godot/raceline_display_plot.py <dir>; from the chase
   camera, tests/raceline_shots.gd (off-screen).
