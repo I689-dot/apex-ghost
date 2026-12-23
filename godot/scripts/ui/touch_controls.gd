@@ -3,7 +3,8 @@ extends Control
 ## On-screen driving controls of the mobile app (port of mobile/touchControls.ts). They sit over the race UI and
 ## drive the game through the existing input path (InputState.touch, merged with the keys by InputSmoother, so the
 ## physics-step filters apply):
-##  - steering and pedals write InputState.touch;
+##  - steering and pedals write InputState.touch; the brake by how high the thumb is on it (TouchPrefs "brake":
+##    "analog"), or full at a touch ("full");
 ##  - the buttons (gears, look back (REAR), reset, pause, timing, handbrake, camera) press the bound keys with synthetic
 ##    key events, exactly like a key press.
 ## Multi-touch: every finger is tracked by its touch index.
@@ -34,6 +35,8 @@ var _fingers := {} # touch index -> {widget, origin_x}
 var _steer_fingers := {} # touch index -> steer value
 var _tilt_raw := 0.0
 var _steer_value := 0.0
+## The brake's pressure now (0..1), for its drawing.
+var _brake_value := 0.0
 var _mode := "buttons"
 ## Which parts the session wants shown: cine (intro), spectating, boxed (pit menu), manual gearbox.
 var cine := false
@@ -45,6 +48,8 @@ var safe_area := Rect2()
 signal key_action(action: String, down: bool)
 signal skip_intro
 signal spectator_key(code: String)
+## The tyre button: the car panel (tyres, brakes, damage) opened or closed (Hud.toggle_car_panel).
+signal car_panel
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -60,6 +65,7 @@ func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	for n: String in ["menu", "tune", "camera", "chat"]:
 		_icon_tex[n] = load("res://assets_static/ui/icons/hud_%s.svg" % n)
+	_icon_tex["car"] = load("res://assets_static/ui/icons/m/tire.svg")
 	_layout()
 	get_viewport().size_changed.connect(_layout)
 	if DisplayServer.is_touchscreen_available():
@@ -84,7 +90,9 @@ static func safe_insets(vp: Vector2) -> Array:
 	var win := DisplayServer.window_get_size()
 	if sa.size.x <= 0 or win.x <= 0:
 		return [0.0, 0.0, 0.0, 0.0]
-	return [float(sa.position.x) * vp.x / win.x, float(sa.position.y) * vp.y / win.y, (win.x - sa.end.x) * vp.x / win.x, (win.y - sa.end.y) * vp.y / win.y]
+	# (never below 0: a window smaller than the screen, as a touch layout tried on a computer, has the screen's safe area
+	# beyond its edges, and the controls and the standings were laid out off its right and bottom)
+	return [maxf(0.0, float(sa.position.x) * vp.x / win.x), maxf(0.0, float(sa.position.y) * vp.y / win.y), maxf(0.0, (win.x - sa.end.x) * vp.x / win.x), maxf(0.0, (win.y - sa.end.y) * vp.y / win.y)]
 
 func _scale() -> float:
 	return float(TouchPrefs.get_pref("size"))
@@ -110,11 +118,11 @@ func _layout() -> void:
 	# right: pedals
 	var thr_w := 96.0 * u * k
 	var thr_h := 150.0 * u * k
+	# the brake as tall as the throttle (104 before 2026-12-22): its height is the pressure's travel
 	var brk_w := 112.0 * u * k
-	var brk_h := 104.0 * u * k
+	var brk_h := thr_h
 	if _mode == "tilt":
 		brk_w = 128.0 * u * k
-		brk_h = 128.0 * u * k
 		thr_w = 128.0 * u * k
 	var right := vp.x - margin - inset_r
 	var bottom := vp.y - margin - inset_b
@@ -125,7 +133,9 @@ func _layout() -> void:
 	if _mode == "tilt":
 		brake_rect = Rect2(margin + inset_l, bottom - brk_h, brk_w, brk_h)
 	var brake := _widget("pedal", brake_rect, "BRAKE", "", Color(1, 0.27, 0.23))
-	brake.value_cb = func(v: float) -> void: InputState.touch.brake = v
+	brake.value_cb = func(v: float) -> void:
+		InputState.touch.brake = v
+		_brake_value = v
 	brake.name = "brake"
 	if _mode != "tilt":
 		var steer := _widget("steer", Rect2(margin + inset_l, bottom - 118.0 * u * k, 250.0 * u * k, 118.0 * u * k), "", "", Color.WHITE)
@@ -148,11 +158,12 @@ func _layout() -> void:
 	down_b.name = "down"
 	var up_b := _widget("button", Rect2(vp.x / 2.0 + half, bottom - gh, gw, gh), "+", "shiftUp", Color.WHITE)
 	up_b.name = "up"
-	# the icon column at the top left: pause (the menu: reset, settings, leave), the aids, the camera, the chat
+	# the icon column at the top left: pause (the menu: reset, settings, leave), the aids, the car (tyres, damage), the
+	# camera, the chat
 	var isz := ICON * k
 	var ix := margin + inset_l
 	var iy := 8.0 * k + inset_t
-	var icons := [["menu", "pause", "pause"], ["tune", "", "tune"], ["camera", "camera", "cam"], ["chat", "chat", "chat"]]
+	var icons := [["menu", "pause", "pause"], ["tune", "", "tune"], ["car", "", "car"], ["camera", "camera", "cam"], ["chat", "chat", "chat"]]
 	for i in icons.size():
 		var iw := _widget("button", Rect2(ix, iy + i * (isz + 8.0 * k), isz, isz), "", icons[i][1], Color.WHITE)
 		iw.icon = icons[i][0]
@@ -240,6 +251,9 @@ func _input(event: InputEvent) -> void:
 			var f: Dictionary = _fingers[e2.index]
 			if f.widget.kind == "steer":
 				_read_steer(e2.index, f.widget, e2.position)
+			elif f.widget.kind == "pedal":
+				f.widget.value_cb.call(_pedal_value(f.widget, e2.position))
+				queue_redraw()
 	elif event is InputEventMouseButton and not DisplayServer.is_touchscreen_available():
 		# desktop preview: the mouse acts as one finger
 		var m := event as InputEventMouseButton
@@ -254,6 +268,9 @@ func _input(event: InputEvent) -> void:
 		var f2: Dictionary = _fingers[-1]
 		if f2.widget.kind == "steer":
 			_read_steer(-1, f2.widget, (event as InputEventMouseMotion).position)
+		elif f2.widget.kind == "pedal":
+			f2.widget.value_cb.call(_pedal_value(f2.widget, (event as InputEventMouseMotion).position))
+			queue_redraw()
 
 func _hit(pos: Vector2) -> Widget:
 	for w: Widget in widgets:
@@ -266,7 +283,7 @@ func _press(index: int, w: Widget, pos: Vector2) -> void:
 	match w.kind:
 		"pedal":
 			w.down = true
-			w.value_cb.call(1.0)
+			w.value_cb.call(_pedal_value(w, pos))
 		"hold":
 			w.down = true
 			_press_action(w.action, true)
@@ -281,6 +298,8 @@ func _press(index: int, w: Widget, pos: Vector2) -> void:
 				spectator_key.emit("ArrowRight")
 			elif w.name == "tune":
 				tune_open = not tune_open
+			elif w.name == "car":
+				car_panel.emit()
 			else:
 				_press_action(w.action, true)
 				_press_action(w.action, false)
@@ -312,6 +331,24 @@ func _release_finger(index: int) -> void:
 			_apply_steer()
 	queue_redraw()
 
+## The analog brake: the thumb's height on the pedal, BRAKE_MIN at its bottom edge, full from BRAKE_FULL_AT of the way
+## up (a thumb slid above it stays full). The throttle, and the brake set to "full", are full at a touch.
+## (The user, 2026-12-22: "the phone user cant control how much brake he presses, he just do full brakes". Low on the
+## pedal is a light brake to settle the car into a corner, the top a full stop; the physics step's brake ramp still
+## eases a stab in, so a tap is not a lock-up.)
+const BRAKE_MIN := 0.25
+const BRAKE_FULL_AT := 0.75
+
+## The pressure a finger at pos gives a pedal.
+func _pedal_value(w: Widget, pos: Vector2) -> float:
+	if w.name != "brake" or str(TouchPrefs.get_pref("brake")) != "analog":
+		return 1.0
+	return brake_at_height((w.rect.end.y - pos.y) / maxf(1.0, w.rect.size.y))
+
+## The analog brake's pressure for a thumb this share of the pedal's height up from its bottom edge.
+static func brake_at_height(h: float) -> float:
+	return clampf(BRAKE_MIN + (1.0 - BRAKE_MIN) * h / BRAKE_FULL_AT, BRAKE_MIN, 1.0)
+
 func _read_steer(index: int, w: Widget, pos: Vector2) -> void:
 	if _mode == "slider":
 		# drag from where the thumb landed: a third of the pad's width either way is full lock
@@ -339,6 +376,7 @@ func _release_all() -> void:
 		w.down = false
 	InputState.touch.throttle = 0.0
 	InputState.touch.brake = 0.0
+	_brake_value = 0.0
 	InputState.touch.handbrake = 0.0
 	if _mode != "tilt":
 		InputState.touch.steer = 0.0
@@ -498,8 +536,27 @@ func _draw_part(w: Widget, a: float, k: float) -> void:
 			ci.append(inner[0])
 			draw_polyline(ci, Color(1, 1, 1, (0.4 if lit else 0.2) * a), 1.0 * k * 0.7, true)
 	var dot := Color(1, 1, 1, (0.55 if w.down else 0.28) * a)
-	for d: Vector3 in w.dots:
-		draw_circle(Vector2(d.x, d.y), d.z, dot)
+	# the analog brake: its dots lit up to the pressure's height, a line across there; marks at a third and two thirds
+	# of the pressure on its left edge, so the thumb learns where a light and a firm brake are
+	var analog := w.name == "brake" and str(TouchPrefs.get_pref("brake")) == "analog"
+	var level_y := INF
+	if analog:
+		var dim := Color(1, 1, 1, 0.28 * a)
+		var r := w.rect
+		if w.down:
+			level_y = r.end.y - r.size.y * BRAKE_FULL_AT * (_brake_value - BRAKE_MIN) / (1.0 - BRAKE_MIN)
+			if _brake_value >= 1.0:
+				level_y = r.position.y
+		for d: Vector3 in w.dots:
+			draw_circle(Vector2(d.x, d.y), d.z, dot if d.y >= level_y else dim)
+		for p: float in [1.0 / 3.0, 2.0 / 3.0, 1.0]:
+			var my := r.end.y - r.size.y * BRAKE_FULL_AT * (p - BRAKE_MIN) / (1.0 - BRAKE_MIN)
+			draw_line(Vector2(r.position.x + 5.0 * k, my), Vector2(r.position.x + 13.0 * k, my), Color(1, 1, 1, 0.5 * a), 1.2 * k * 0.8, true)
+		if w.down and level_y > r.position.y:
+			draw_line(Vector2(r.position.x + 6.0 * k, level_y), Vector2(r.end.x - 8.0 * k, level_y), Color(1, 1, 1, 0.8 * a), 1.6 * k * 0.8, true)
+	else:
+		for d: Vector3 in w.dots:
+			draw_circle(Vector2(d.x, d.y), d.z, dot)
 	for c: PackedVector2Array in w.chevrons:
 		draw_colored_polygon(c, Color(1, 1, 1, 0.78 * a))
 	if _mode == "slider" and w.kind == "steer":
