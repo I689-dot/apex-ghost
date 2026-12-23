@@ -15,26 +15,42 @@ run() { # name, command...
   echo "exit=$rc seconds=$(( $(date +%s) - t0 ))" >> "$OUT/$n.txt"
   echo "$n exit=$rc"
 }
+# Several at once (JOBS, 4: as the AI laps below): each test is a process of its own with its own user://, and its
+# output its own file, so the numbers are the same. One a line: name, then the command.
+JOBS=${JOBS:-4}
+export -f run; export OUT G
+many() { xargs -P "$JOBS" -d '\n' -I{} bash -c 'set -f; run {}'; }
 run compile_all tools/godot/gd.sh tests/compile_all.gd
-for t in prngtest chat_test lapdelta_test replay_test time_trial_test settings_test setup_codes_test progression_test signin_test audiotest devices_test hud_layout_test conntest menu_test audit_test cup_prize_test error_text_test mobile_paint_test mobile_kit_test phone_settings_test paint_wheels_test car_entries_test career_pay_test wake_test incident_test credits_test modal_test shop_test purchase_test p2p_link_test synth_ahead_test engine_ahead_test input_read_test colour_profile_test mobile_garage_test mobile_race_test phone_pages_test mobile_lobby_test; do
-  run $t tools/godot/gd.sh tests/$t.gd
+# (imported just above: not again before each test, over each other)
+export GD_NO_IMPORT=1
+{
+for t in prngtest chat_test lapdelta_test replay_test time_trial_test settings_test setup_codes_test progression_test signin_test devices_test hud_layout_test audit_test cup_prize_test error_text_test mobile_paint_test mobile_kit_test phone_settings_test paint_wheels_test car_entries_test career_pay_test incident_test credits_test modal_test shop_test purchase_test input_read_test colour_profile_test mobile_garage_test mobile_race_test phone_pages_test mobile_lobby_test boot_logo_test; do
+  echo "$t tools/godot/gd.sh tests/$t.gd"
 done
 # (the audit, A-TEST-6: headless tests that passed but were not run; touch_scroll_test is not here: its flick
 # numbers follow the frame timing)
-run roomtest "$G" --headless --path godot --fixed-fps 120 -s tests/roomtest.gd
-# every layout of the index (a fixed 0..7 left the newest circuit, Valle Serena, unchecked: the audit, A-TEST-3)
-LAYOUTS=$(python3 -I -c "import json;d=json.load(open('godot/data/tracks.json'));print(' '.join(str(i) for i in range(len(d['tracks']))))")
-for i in $LAYOUTS; do run tracktest_$i "$G" --headless --path godot --fixed-fps 120 -s tests/tracktest.gd -- $i; done
+echo "roomtest $G --headless --path godot --fixed-fps 120 -s tests/roomtest.gd"
+# every layout of the game's index (a fixed 0..7 left the newest circuit, Valle Serena, unchecked: the audit,
+# A-TEST-3), those it leaves out (TrackData.RETIRED) not counted: past the end of the list a test hangs for 15 min
+LAYOUTS=$(python3 -I -c "import json,re;out=re.search(r'const RETIRED := \[(.*?)\]',open('godot/scripts/game/track_data.gd').read()).group(1);d=json.load(open('godot/data/tracks.json'));print(' '.join(str(i) for i in range(sum(t['id'] not in out for t in d['tracks']))))")
+echo "$LAYOUTS" > "$OUT/layouts"
+for i in $LAYOUTS; do echo "tracktest_$i $G --headless --path godot --fixed-fps 120 -s tests/tracktest.gd -- $i"; done
 for c in $(python3 -I -c "import json;d=json.load(open('godot/data/cars.json'));print(' '.join(c['id'] for c in (d['cars'] if isinstance(d,dict) else d) if c.get('role')!='safety'))"); do
-  run simtest_$c "$G" --headless --path godot --fixed-fps 120 -s tests/simtest.gd -- $c
+  echo "simtest_$c $G --headless --path godot --fixed-fps 120 -s tests/simtest.gd -- $c"
 done
-run tyre_test "$G" --headless --path godot -s tests/tyre_test.gd
-run netsmooth_test "$G" --headless --path godot -s tests/netsmooth_test.gd
+echo "tyre_test $G --headless --path godot -s tests/tyre_test.gd"
+echo "netsmooth_test $G --headless --path godot -s tests/netsmooth_test.gd"
 # the handling rig at a PC's and a phone's step: what a physics change did to the car, in numbers
-run handling_120 "$G" --headless --path godot --fixed-fps 120 -s tests/handling_test.gd
-HZ=60 run handling_60 "$G" --headless --path godot --fixed-fps 60 -s tests/handling_test.gd
-run physics_cases_120 "$G" --headless --path godot --fixed-fps 120 -s tests/physics_cases_test.gd
-HZ=60 run physics_cases_60 "$G" --headless --path godot --fixed-fps 60 -s tests/physics_cases_test.gd
+echo "handling_120 $G --headless --path godot --fixed-fps 120 -s tests/handling_test.gd"
+echo "handling_60 env HZ=60 $G --headless --path godot --fixed-fps 60 -s tests/handling_test.gd"
+echo "physics_cases_120 $G --headless --path godot --fixed-fps 120 -s tests/physics_cases_test.gd"
+echo "physics_cases_60 env HZ=60 $G --headless --path godot --fixed-fps 60 -s tests/physics_cases_test.gd"
+} | many
+LAYOUTS=$(cat "$OUT/layouts"); rm "$OUT/layouts"
+# one at a time: what measures time, makes sound buffers against the clock, or opens connections
+for t in audiotest conntest menu_test wake_test p2p_link_test synth_ahead_test engine_ahead_test; do
+  run $t tools/godot/gd.sh tests/$t.gd
+done
 # the pack download (a local pack server that cuts the connection part-way)
 PD=$(mktemp -d); python3 -I tools/godot/pack-server.py "$PD" 8765 --drop-after 40000 > "$OUT/pack_server.log" 2>&1 & PS=$!
 sleep 1

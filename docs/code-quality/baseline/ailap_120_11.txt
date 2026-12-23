@@ -3,24 +3,20 @@ Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
 [boot] settings
 [boot] settings loaded
 [boot] packs
-▶ AI lap: Wrenfeld F6 GT3 R on Suzuka International Racing Course
-  racing line built in 3 ms
-  quasi-steady-state lap on the racing line: 1:59.331
+▶ AI lap: Wrenfeld F6 GT3 R on Autódromo José Carlos Pace
+  racing line built in 9 ms
+  quasi-steady-state lap on the racing line: 1:32.684
     t=  0 s  lap distance   -10 m    0 km/h
-    t= 20 s  lap distance   694 m  160 km/h
-    t= 40 s  lap distance  1467 m  137 km/h
-    t= 60 s  lap distance  2341 m  176 km/h
-    t= 80 s  lap distance  3232 m  224 km/h
-    t=100 s  lap distance  4172 m  220 km/h
-    t=120 s  lap distance  5212 m   53 km/h
-  lap 1: 2:15.121 (out)
-    t=140 s  lap distance  6184 m  208 km/h
-    t=160 s  lap distance  6978 m  141 km/h
-    t=180 s  lap distance  7835 m  155 km/h
-    t=200 s  lap distance  8593 m  143 km/h
-    t=220 s  lap distance  9558 m  120 km/h
-    t=240 s  lap distance 10683 m  186 km/h
-    t=260 s  lap distance 11442 m  206 km/h
-  lap 2: 2:09.036
-skill 0.97: lap 2:09.036, resets 0, top 258 km/h, finished=true, off the track 1 times
-exit=0 seconds=18
+    t= 20 s  lap distance   605 m  160 km/h
+    t= 40 s  lap distance  1625 m  180 km/h
+    t= 60 s  lap distance  2458 m   84 km/h
+    t= 80 s  lap distance  3226 m   99 km/h
+    t=100 s  lap distance  4226 m  220 km/h
+  lap 1: 1:41.543 (out)
+    t=120 s  lap distance  5147 m  203 km/h
+    t=140 s  lap distance  6198 m  215 km/h
+    t=160 s  lap distance  6914 m  147 km/h
+    t=180 s  lap distance  7653 m  129 km/h
+  lap 2: 1:36.382
+skill 0.97: lap 1:36.382, resets 0, top 250 km/h, finished=true, off the track 0 times
+exit=0 seconds=22

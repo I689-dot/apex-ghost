@@ -246,12 +246,12 @@ static func load_menu(file: String) -> Texture2D:
 	var path := "res://assets_static/ui/menu/%s.webp" % file
 	return load(path) as Texture2D if ResourceLoader.exists(path) else null
 
-## A circuit's picture (the Nürburgring's short layout shares the GP's), for any layout id.
+## A circuit's picture, for any layout id.
 static func circuit(id: String) -> String:
-	return "c_" + ("nurburgring_gp_2022" if id == "nurburgring_short" else id)
+	return "c_" + id
 
 ## Where the car is in a circuit's picture (a share of its width): kept in view when it is cropped upright.
-const FOCUS := {"nurburgring_gp_2022": 0.555, "nurburgring_24h": 0.56, "spa": 0.585, "zandvoort": 0.515, "silverstone": 0.53,
+const FOCUS := {"nurburgring_gp_2022": 0.555, "spa": 0.585, "zandvoort": 0.515, "silverstone": 0.53,
 	"shanghai": 0.47, "barcelona": 0.5, "valle_serena": 0.5, "monza": 0.455, "imola": 0.47, "suzuka": 0.53, "albert_park": 0.515, "interlagos": 0.525}
 
 static func _tex(t: Texture2D, stretch: TextureRect.StretchMode) -> TextureRect:

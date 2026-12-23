@@ -3,13 +3,13 @@ Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
 [boot] settings
 [boot] settings loaded
 [boot] packs
-layout: Nürburgring Gesamtstrecke (GP + Nordschleife)
-collision bodies: 11 in 1216 ms
-t= 0  speed   0.0 km/h  y=-1.75  surface=asphalt gear=1
-t= 2  speed  68.2 km/h  y=-1.98  surface=asphalt gear=1
-t= 4  speed 122.3 km/h  y=-2.76  surface=asphalt gear=2
-t= 6  speed 157.8 km/h  y=-4.06  surface=asphalt gear=3
-t= 8  speed 184.5 km/h  y=-5.97  surface=asphalt gear=4
-t=10  speed 198.0 km/h  y=-9.25  surface=sand gear=5
-moved 427 m, centreline index 126, progress 630 m
-exit=0 seconds=2
+layout: Circuit Zandvoort
+collision bodies: 6 in 1687 ms
+t= 0  speed   0.0 km/h  y=-0.03  surface=asphalt gear=1
+t= 2  speed  67.4 km/h  y=-0.04  surface=asphalt gear=1
+t= 4  speed 120.9 km/h  y=0.00  surface=asphalt gear=2
+t= 6  speed 155.9 km/h  y=-0.02  surface=asphalt gear=3
+t= 8  speed 181.8 km/h  y=-0.01  surface=asphalt gear=4
+t=10  speed 201.6 km/h  y=0.43  surface=asphalt gear=5
+moved 466 m, centreline index 84, progress 421 m
+exit=0 seconds=4

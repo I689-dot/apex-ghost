@@ -3,23 +3,21 @@ Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
 [boot] settings
 [boot] settings loaded
 [boot] packs
-▶ AI lap: Wrenfeld F6 GT3 R on Silverstone Circuit
-  racing line built in 3 ms
-  quasi-steady-state lap on the racing line: 1:59.610
+▶ AI lap: Wrenfeld F6 GT3 R on Circuit de Barcelona-Catalunya
+  racing line built in 6 ms
+  quasi-steady-state lap on the racing line: 1:36.894
     t=  0 s  lap distance   -10 m    0 km/h
-    t= 20 s  lap distance   730 m   77 km/h
-    t= 40 s  lap distance  1587 m  239 km/h
-    t= 60 s  lap distance  2432 m  202 km/h
-    t= 80 s  lap distance  3556 m  150 km/h
-    t=100 s  lap distance  4444 m  218 km/h
-    t=120 s  lap distance  5409 m  103 km/h
-  lap 1: 2:11.664 (out)
-    t=140 s  lap distance  6317 m  176 km/h
-    t=160 s  lap distance  7090 m  188 km/h
-    t=180 s  lap distance  8012 m  127 km/h
-    t=200 s  lap distance  9041 m  184 km/h
-    t=220 s  lap distance  9962 m  134 km/h
-    t=240 s  lap distance 11001 m  177 km/h
-  lap 2: 2:07.897
-skill 0.97: lap 2:07.897, resets 0, top 245 km/h, finished=true, off the track 0 times
-exit=0 seconds=11
+    t= 20 s  lap distance   682 m  141 km/h
+    t= 40 s  lap distance  1577 m  168 km/h
+    t= 60 s  lap distance  2376 m  162 km/h
+    t= 80 s  lap distance  3261 m  143 km/h
+    t=100 s  lap distance  4048 m  164 km/h
+  lap 1: 1:50.226 (out)
+    t=120 s  lap distance  5187 m  118 km/h
+    t=140 s  lap distance  6084 m  127 km/h
+    t=160 s  lap distance  6874 m  116 km/h
+    t=180 s  lap distance  7786 m   69 km/h
+    t=200 s  lap distance  8509 m  175 km/h
+  lap 2: 1:44.124
+skill 0.97: lap 1:44.124, resets 0, top 264 km/h, finished=true, off the track 0 times
+exit=0 seconds=16
