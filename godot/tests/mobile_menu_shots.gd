@@ -146,7 +146,7 @@ func _modes_shots() -> Array:
 				Championship.save(c)
 			MobileChampionship.show(app), 1.4],
 		["quick", func() -> void: MobileModes.quick(app, "spa"), 2.0],
-		["quick_long", func() -> void: MobileModes.quick(app, "nurburgring_short"), 2.0],
+		["quick_long", func() -> void: MobileModes.quick(app, "valle_serena"), 2.0],
 		["car_picker", func() -> void: MobileRaceSetup._car_picker(app), 2.0],
 		["setup_cup", func() -> void:
 			Progression.set_event("d_trophy", 3)
@@ -155,7 +155,7 @@ func _modes_shots() -> Array:
 			Progression.clear_event()
 			await MobileModes.time_trial(app), 2.0],
 		["loading", func() -> void: await _loading({"trackId": "monza", "kind": "race", "laps": 3}, false), 3.0],
-		["loading_quali", func() -> void: await _loading({"trackId": "nurburgring_short", "kind": "qualifying"}, false), 1.5],
+		["loading_quali", func() -> void: await _loading({"trackId": "nurburgring_gp_2022", "kind": "qualifying"}, false), 1.5],
 		["loading_rival", func() -> void: await _loading({"trackId": "shanghai", "kind": "race", "laps": 2}, true), 1.5],
 		["won", func() -> void:
 			Progression.clear_event()

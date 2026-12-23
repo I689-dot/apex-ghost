@@ -10,10 +10,14 @@ static func strip_query(path: String) -> String:
 static func _read_json(path: String) -> Variant:
 	return JSON.parse_string(FileAccess.get_file_as_string(path))
 
-## The lobby list: [{id, name, length, turns, file, default, map}, ...].
+## Layouts the data still lists that the game has left out (the user, 2026-12-22: "delete the nurburgring 24h and
+## short map from the game"): the web game's data they come from is not this app's to edit (tools/godot/sync-assets.sh).
+const RETIRED := ["nurburgring_short", "nurburgring_24h"]
+
+## The lobby list: [{id, name, length, turns, file, default, map}, ...], the retired layouts left out.
 static func list_layouts() -> Array:
 	var idx: Dictionary = _read_json("res://data/tracks.json")
-	return idx.tracks
+	return (idx.tracks as Array).filter(func(t: Dictionary) -> bool: return not RETIRED.has(str(t.get("id", ""))))
 
 ## One layout's data by id (res://data/track.json for the default layout, res://data/tracks/<n>.json for the others).
 static func load_layout(layout: Dictionary) -> Dictionary:

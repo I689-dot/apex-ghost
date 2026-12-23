@@ -3,13 +3,13 @@ Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
 [boot] settings
 [boot] settings loaded
 [boot] packs
-layout: Autodromo Nazionale Monza
-collision bodies: 6 in 1294 ms
-t= 0  speed   0.0 km/h  y=-0.06  surface=asphalt gear=1
-t= 2  speed  67.1 km/h  y=0.04  surface=asphalt gear=1
-t= 4  speed 120.5 km/h  y=0.34  surface=asphalt gear=2
-t= 6  speed 155.2 km/h  y=0.78  surface=asphalt gear=3
-t= 8  speed 181.0 km/h  y=1.20  surface=asphalt gear=4
-t=10  speed 198.4 km/h  y=1.72  surface=asphalt gear=5
-moved 461 m, centreline index 90, progress 452 m
-exit=0 seconds=3
+layout: Suzuka International Racing Course
+collision bodies: 6 in 161 ms
+t= 0  speed   0.0 km/h  y=0.35  surface=asphalt gear=1
+t= 2  speed  66.5 km/h  y=-0.23  surface=asphalt gear=1
+t= 4  speed 122.2 km/h  y=-2.03  surface=asphalt gear=2
+t= 6  speed 158.8 km/h  y=-4.66  surface=asphalt gear=3
+t= 8  speed 186.1 km/h  y=-7.89  surface=asphalt gear=4
+t=10  speed 207.5 km/h  y=-11.71  surface=asphalt gear=5
+moved 443 m, centreline index 83, progress 419 m
+exit=0 seconds=2
