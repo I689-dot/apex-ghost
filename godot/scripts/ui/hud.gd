@@ -314,6 +314,8 @@ func _layout() -> void:
 	overlays.spot_r.position = Vector2(s.x - 14, 0)
 	overlays.spot_r.size = Vector2(14, s.y)
 	overlays.mirror_delta.position = Vector2(s.x / 2.0 - 30.0, 66)
+	# (a phone shows the delta under its lap time already: not a second one over the mirror)
+	overlays.mirror_delta.visible = not touch
 	_center(_wrong_panel, s.y * 0.3)
 	_stack_banners()
 	_center(_draft, s.y - 118.0 - 14.0)
@@ -572,7 +574,9 @@ func _layout_dynamic() -> void:
 	if touch:
 		var ins := TouchControls.safe_insets(s)
 		var top := 8.0 * clampf(s.y / 400.0, 1.0, 4.0) + float(ins[1])
-		_tr.position = Vector2((s.x - _tr.get_combined_minimum_size().x * sc) / 2.0, top)
+		# the lap time under the rear-view mirror when it is shown (the mirror takes the top centre)
+		var tr_top := RearMirror.screen_rect(s).end.y + 4.0 if _mirror_on else top
+		_tr.position = Vector2((s.x - _tr.get_combined_minimum_size().x * sc) / 2.0, tr_top)
 		_tl.position = Vector2(s.x - 14.0 - float(ins[2]) - _tl.get_combined_minimum_size().x * sc, top - 6.0)
 	else:
 		_tr.position.x = s.x - 20.0 - _tr.get_combined_minimum_size().x * sc
