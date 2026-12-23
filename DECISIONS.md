@@ -2320,3 +2320,26 @@ the checks: `docs/prompts/new-mobile-menu.md`. The PC's menus are unchanged.
   it for them might gain lap time, to be measured with ailap.
 - Pictures: OUT=<dir> tests/raceline_smooth_test.gd, then tools/godot/raceline_display_plot.py <dir>; from the chase
   camera, tests/raceline_shots.gd (off-screen).
+
+## Godot: the grass's edge on phones, no views from above, the cinematic's cars on their full model (2026-12-22)
+
+- **The line in the grass ahead of the car** (the user: "you see a line in the middle of the screen changing the colour
+  of the grass a few cm ahead"): the lawn's 3D shells (16 m round the camera on Medium, 24 m on High) came out far
+  darker and greener than the flat lawn beyond them on the Compatibility renderer (phones). Monza, Medium, chase camera,
+  off-screen: the shells 36 / 88 / 11 against the flat lawn's 89 / 122 / 51, an edge at their end that moved with the
+  car; on Forward+ 70 / 96 / 40 against 84 / 112 / 50, a gradient with no edge.
+  - Cause: the Compatibility renderer shades in sRGB. Its colour textures and source_color uniforms are not made linear
+    and its output is not encoded (a quad drawn unshaded with ALBEDO 0.25 wrote 64 / 255 there, 137 on Forward+; a
+    StandardMaterial3D's albedo colour of 0.537 wrote 137 on both). The shells' tint and shading, worked out in linear
+    light, were applied as they were; the flat lawn under them takes its colour as an encoded albedo colour
+    (SpaLook._lawn), so the two only met on Forward+.
+  - Fix: shaders/colour_space.gdshaderinc: colour_factor() applies a linear factor as its sRGB encoding on the
+    Compatibility renderer, colour_texel() makes a texel linear there; both are the identity on Forward+ (the PC draws
+    the same as before). grass_shells and grass_blades use them.
+  - tests/grass_edge_test.gd (rendered, run it on both renderers): the shells' edge against the flat lawn. Phone
+    renderer before: 56 / 108 / 38 against 102 / 137 / 70 (46 % off, FAIL); after: 100 / 137 / 67 (4 %); Forward+ 5 %.
+  - Cost on the phone renderer (off-screen, Monza, Medium, the AI driving, two runs each): GPU 2.90 / 2.84 ms a frame
+    before, 2.60 / 2.50 after: within the noise. Pictures (chase and cockpit, Monza, Valle Serena, Spa, Medium and
+    High): ~/gridcorsa-wt/tools/out/race/grass.
+  - Other shaders that multiply by linear constants (ground overlay, road, car paint) on a phone
+    were not changed: none of them hands over to another material at a distance, so none draws an edge.
