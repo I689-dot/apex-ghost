@@ -119,6 +119,34 @@ game's simplified ones (135k, 70k, 18k), and the car looked misshapen, panels co
 Modelled makers' badges (the Audi's rings, the Mercedes stars, the Porsche crest, the Ferrari horse) are taken off by
 tools/godot/debrand-mesh.mjs with tools/godot/debrand-mesh.json (build-cars.py runs it after the parts are cut).
 
+### The classes beyond GT3
+
+Downloaded from Sketchfab (2026-12-22) by `tools/godot/build-class-cars.py` from `tools/godot/class-cars.json`: each
+car shown under an invented name, its makers' and suppliers' marks hidden or painted out (CarPaint, debrand.json).
+
+| What | Source | Author | Licence | Used for |
+|---|---|---|---|---|
+| Porsche 963 Hypercar | [Sketchfab](https://sketchfab.com/models/9a47eed3da184201b6279a663129f9f5) | kilianhoffmann13 | CC-BY 4.0 | `lmdh_963` (Wrenfeld 96H) |
+| cadillac v seriesr 2023 | [Sketchfab](https://sketchfab.com/models/22ebef7c361b4082959de91bf17b2566) | heynic | CC-BY 4.0 | `lmdh_v_series_r` (Bellcourt VR-H) |
+| 2025 BMW M4 GT4 Evo | [Sketchfab](https://sketchfab.com/models/a2d8c9f47a2f4e2aa462755e2f8c1222) | BMW'S Lost Proxy | CC-BY 4.0 | `gt4_m4_evo` (Vogt R6 GT4) |
+| 2022 / Lamborghini Huracan Super Trofeo EVO2 | [Sketchfab](https://sketchfab.com/models/9b9305754f644509ac7d8913fc5707a3) | kevin (ケビン) | CC-BY 4.0 | `trofeo_huracan_evo2` (Kessler Trofeo V10) |
+| Porsche 718 Cayman GT4 2020 | [Sketchfab](https://sketchfab.com/models/0b210ff1ee3e4f75acf3fd31e6b1b298) | heynic | CC-BY 4.0 | `road_cayman_gt4` (Wrenfeld F6 Clubsport) |
+| Honda_Civic_Type_R_FL5_Custom | [Sketchfab](https://sketchfab.com/models/2881ec9c483c439db1c5cb92b890d91d) | Bobby the TCF and FSP and TCS and SML fan | CC-BY 4.0 | `hatch_civic_fl5` (Kaito Type-RS) |
+| Toyota GR Yaris (2020–2024) – Detailed 3D Model | [Sketchfab](https://sketchfab.com/models/42b33c55714145e5a5f6b49cec1c76d0) | SeatedSofa12345 | CC-BY 4.0 | `hatch_gr_yaris` (Tenra GR-4) |
+| 2022 Toyota GR86 | [Sketchfab](https://sketchfab.com/models/ffa77c13d09f4e58b69c2964b3941d79) | Maroi Mister Let Me Think Official 3D Studio | CC-BY 4.0 | `sports_gr86` (Tenra 86R) |
+| BMW M2 g87 [Free] | [Sketchfab](https://sketchfab.com/models/125412579b244790b27b2a7839527c6e) | Black Snow | CC-BY 4.0 | `sports_m2` (Vogt C2 Competition) |
+| Ford Mustang Shelby GT500 2025 (detail interior) | [Sketchfab](https://sketchfab.com/models/5f243c45766c47bd9a01e44be1cca88b) | Siddharth K | CC-BY 4.0 | `muscle_gt500` (Ardent Stallion 500) |
+| 2019 Chevrolet Corvette C8 Stingray | [Sketchfab](https://sketchfab.com/models/790c40ccff6843eab0b7b4bd18421ff8) | Hari Prasath R | CC-BY 4.0 | `muscle_c8` (Brigham Vector V8) |
+| 2024 Manthey Racing Porsche 911 GT3 RS (REVAMP) | [Sketchfab](https://sketchfab.com/models/09ccead93fb34944bde812d4b4684eff) | HYPR:IMPS 3D | CC-BY 4.0 | `super_gt3_rs` (Wrenfeld F6 RS) |
+| 2025 Ford Mustang GTD | [Sketchfab](https://sketchfab.com/models/9e3ac32b67594e078da516e38205f979) | HYPR:IMPS 3D | CC-BY 4.0 | `super_gtd` (Ardent GTX) |
+| A110 GT4 | [Sketchfab](https://sketchfab.com/models/7dc988bfd038404c849566364a79b03c) | heynic | CC-BY 4.0 | `gt4_a110` (Valcourt A1 GT4) |
+| 2021 Audi R8 LMS GT4 (Type 4S) | [Sketchfab](https://sketchfab.com/models/72e3857e50e04bb0b4d4e443495917f9) | DisneyCars | CC-BY 4.0 | `gt4_r8` (Kessler RS10 GT4) |
+| 2020 Tatuus FT-60 | [Sketchfab](https://sketchfab.com/models/41c932d44ed94b1cb19100580e440aba) | Dave Love SketchFab | CC-BY 4.0 | `fc_ft60` (Corsa FR-60) |
+| F2 2024 | [Sketchfab](https://sketchfab.com/models/fbbdb04afa7a437281e2e4055d6b64cd) | asdasfwefsfwsef | CC-BY 4.0 | `fb_f2` (Corsa FB-24) |
+| 2026 Williams FW48 | [Sketchfab](https://sketchfab.com/models/4efa51e6d64a4192a83418f1b715c671) | Dave Love SketchFab | CC-BY 4.0 | `fa_fw48` (Hartwell FA-26) |
+| 2024 Redbull RB20 | [Sketchfab](https://sketchfab.com/models/4315ff70ec694ef0b7ebfb84145ef48c) | Dave Love SketchFab | CC-BY 4.0 | `fa_rb20` (Halden FA-24) |
+| Audi Rs3 Sportback Kyalami Green | [Sketchfab](https://sketchfab.com/models/55428085ae0c46d5b69742eecaa3001a) | ankitcomxrr | CC-BY 4.0 | `hatch_rs3` (Kessler R5 Sportback) |
+
 ## Valle Serena (the generated circuit: `tools/asset-pipeline/new_circuit`)
 
 Sources in `RESOURCES/SKETCHFAB/<uid>/` (git-ignored). Their real brands' ads are replaced by the game's own boards

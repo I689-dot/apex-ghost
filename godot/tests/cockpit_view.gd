@@ -3,12 +3,19 @@ extends Node
 ## material fixes, dash screens), a daylight sky, one PNG per view.
 ##   CAR_ID=<id> VIEWS="yaw,pitch;yaw,pitch" FOV=70 OUT=<dir> godot --path godot --resolution 1280x720 res://tests/runner.tscn -- res://tests/cockpit_view.gd
 ## yaw / pitch in degrees from straight ahead (yaw + = left, pitch - = down); a view "x,y,z,yaw,pitch" also moves the eye.
+## CAR_ID=a,b,c: several cars in one run (the off-screen display is one run at a time).
+## PAINT=1: the car in a driver's paint (CarPaint), as in a race.
 
 func _ready() -> void:
 	_run.call_deferred()
 
 func _run() -> void:
-	var id := OS.get_environment("CAR_ID") if OS.get_environment("CAR_ID") != "" else "vantage_gt3_evo_heart_of_racing"
+	var ids := OS.get_environment("CAR_ID") if OS.get_environment("CAR_ID") != "" else "vantage_gt3_evo_heart_of_racing"
+	for id: String in ids.split(","):
+		await _car(id)
+	get_tree().quit()
+
+func _car(id: String) -> void:
 	var out := OS.get_environment("OUT") if OS.get_environment("OUT") != "" else "/tmp"
 	var fov := float(OS.get_environment("FOV")) if OS.get_environment("FOV") != "" else 70.0
 	var views := (OS.get_environment("VIEWS") if OS.get_environment("VIEWS") != "" else "0,-8").split(";")
@@ -49,6 +56,9 @@ func _run() -> void:
 	world.add_child(car)
 	car.set_inside(true)
 	car.update_cockpit_glass(1.0)
+	# PAINT=1: in a driver's paint, as a race shows the car (CarPaint hides the decals, banners and makers' marks)
+	if OS.get_environment("PAINT") != "":
+		CarPaint.apply(car, CarPaint.livery_for(id))
 	var dash := DashDisplays.new(car)
 	add_child(dash)
 	print("dash screens: ", dash.count())
@@ -68,7 +78,8 @@ func _run() -> void:
 	var i := 0
 	for v in views:
 		var f := v.split(",")
-		var eye := Vector3(p[0], p[1], p[2])
+		# where the race's camera sits (CockpitCamera adds these to the entry's eye)
+		var eye := Vector3(p[0], p[1] + CockpitCamera.EYE_UP, p[2] + CockpitCamera.EYE_FORWARD)
 		var yaw := float(f[0])
 		var pitch := float(f[1])
 		if f.size() >= 5:
@@ -83,4 +94,6 @@ func _run() -> void:
 		get_viewport().get_texture().get_image().save_png(path)
 		print("saved ", path, "  view ", v)
 		i += 1
-	get_tree().quit()
+	dash.queue_free()
+	world.queue_free()
+	await get_tree().process_frame

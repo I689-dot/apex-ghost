@@ -3,7 +3,7 @@ extends RefCounted
 ## The phone layout's garage (the user's picks of 2026-11-24, docs/prompts/mobile-f2p-pass.md): which cars you own and
 ## how the others unlock, after the free-to-play racing games' (RESOURCES/UI-MOBILE-REFERENCE 011, 045, 061, 067):
 ##  - every car has a rarity (common, rare, epic, legendary) and a rating (PR) from its power, weight, speed, aero and
-##    brakes; the line-up is ten GT3 cars, so the ratings sit close together and the rarity tells them apart;
+##    brakes; within a class (CarsDb.CLASSES) the ratings sit close together and the rarity tells the cars apart;
 ##  - a car unlocks with its credit price, or for free with enough of its blueprints (from chests, the free bonus, goals,
 ##    the pass);
 ##  - two starter cars are yours from the start, and the car you last drove before the garage came.
@@ -29,6 +29,28 @@ const CARS := {
 	"ferrari_296_gt3_verstappen": "epic",
 	"2020_mclaren_720s_gt3": "epic",
 	"2024_porsche_992_gt3_r": "legendary",
+	# the classes beyond GT3: rarity by the class's place on the ladder (hot hatches common, GT4 / muscle / Formula C rare,
+	# supercars / Trofeo / Formula B epic, hypercars and Formula A legendary)
+	"hatch_civic_fl5": "common",
+	"hatch_gr_yaris": "common",
+	"hatch_rs3": "common",
+	"sports_gr86": "common",
+	"road_cayman_gt4": "rare",
+	"sports_m2": "rare",
+	"muscle_gt500": "rare",
+	"muscle_c8": "rare",
+	"super_gt3_rs": "epic",
+	"super_gtd": "epic",
+	"gt4_m4_evo": "rare",
+	"gt4_a110": "rare",
+	"gt4_r8": "rare",
+	"trofeo_huracan_evo2": "epic",
+	"lmdh_963": "legendary",
+	"lmdh_v_series_r": "legendary",
+	"fc_ft60": "rare",
+	"fb_f2": "epic",
+	"fa_fw48": "legendary",
+	"fa_rb20": "legendary",
 }
 ## Yours from the start.
 const STARTERS := ["vantage_gt3_evo_heart_of_racing", "ford_mustang_gt3"]
@@ -47,6 +69,26 @@ const FACTORY := {
 	"ferrari_296_gt3_verstappen": ["#ffc400", "#14161b", "stripes", "gloss", 96],
 	"2020_mclaren_720s_gt3": ["#00a5e5", "#ff5a1f", "fade", "metallic", 72],
 	"2024_porsche_992_gt3_r": ["#c9ccd2", "#e3122b", "center", "metallic", 91],
+	"hatch_civic_fl5": ["#f2f2f2", "#c8102e", "stripes", "gloss", 17],
+	"hatch_gr_yaris": ["#c8102e", "#111214", "twotone", "gloss", 33],
+	"hatch_rs3": ["#4c9a2a", "#111214", "side", "metallic", 25],
+	"sports_gr86": ["#1f4fbf", "#f2f2f2", "stripes", "gloss", 86],
+	"road_cayman_gt4": ["#c9ccd2", "#e3122b", "side", "metallic", 4],
+	"sports_m2": ["#5b6b7a", "#00a3e0", "hoop", "metallic", 2],
+	"muscle_gt500": ["#0f2a5c", "#f2f2f2", "stripes", "metallic", 50],
+	"muscle_c8": ["#d1501d", "#111214", "center", "metallic", 8],
+	"super_gt3_rs": ["#1c2026", "#c8ff3d", "split", "gloss", 63],
+	"super_gtd": ["#2b3540", "#ff5f00", "center", "matte", 24],
+	"gt4_m4_evo": ["#2b4c9b", "#f2f2f2", "chevron", "gloss", 40],
+	"gt4_a110": ["#e94e77", "#00a3e0", "fade", "gloss", 36],
+	"gt4_r8": ["#d9dde2", "#c8102e", "side", "metallic", 14],
+	"trofeo_huracan_evo2": ["#6b7480", "#00843d", "stripes", "matte", 63],
+	"lmdh_963": ["#e9ecef", "#c8102e", "split", "gloss", 6],
+	"lmdh_v_series_r": ["#b3122a", "#111214", "fade", "metallic", 31],
+	"fc_ft60": ["#f2f2f2", "#1d428a", "side", "gloss", 12],
+	"fb_f2": ["#1b1f3a", "#ffd60a", "center", "gloss", 9],
+	"fa_fw48": ["#00a3e0", "#111214", "fade", "metallic", 23],
+	"fa_rb20": ["#1b1f3a", "#e3122b", "split", "matte", 1],
 }
 
 ## The car you drive: the one last driven, else the first one there is.
@@ -297,7 +339,7 @@ static func upgrade(id: String, part: String, by_ad: bool = false) -> bool:
 	return Progression.together(_upgrade.bind(id, part, by_ad))
 
 static func _upgrade(id: String, part: String, by_ad: bool) -> bool:
-	if not owns(id) or stage(id, part) >= MAX_STAGE:
+	if not owns(id) or not upgradable(id) or stage(id, part) >= MAX_STAGE:
 		return false
 	var g := _g()
 	if by_ad:
@@ -323,7 +365,7 @@ static func _upgrade(id: String, part: String, by_ad: bool) -> bool:
 
 ## A stage of some part the credits can pay for now (the home's Cars tab shows a dot).
 static func can_upgrade(id: String) -> bool:
-	if not owns(id):
+	if not owns(id) or not upgradable(id):
 		return false
 	for p: Array in PARTS:
 		if stage(id, p[0]) < MAX_STAGE and stage_cost(id, p[0]) <= Progression.credits():
@@ -336,10 +378,19 @@ static func ad_stages_left() -> int:
 		return AD_STAGES_DAY
 	return maxi(0, AD_STAGES_DAY - int(g.get("adStages", 0)))
 
+## The classes whose cars take parts (reports/Mobile racing career and car classes.md: open upgrades are the road
+## classes'; GT3 and GT4 run them too, under Balance of Performance; one-make, spec and prototype cars race as built:
+## a 30-45 ms racing gearbox has nothing left to give).
+const UPGRADE_CLASSES := ["road_hatch", "road_sports", "road_muscle", "road_super", "gt4", "gt3"]
+
+## Can this car take parts?
+static func upgradable(id: String) -> bool:
+	return UPGRADE_CLASSES.has(CarsDb.class_of(id))
+
 ## The parts' effect on a car's specs (a copy, as CarSetup.apply_setup gives): torque, shifts, mass, grip.
 static func apply_upgrades(tuned: Dictionary) -> Dictionary:
 	var id := str(tuned.get("id", ""))
-	if id == "" or upgrade_pr(id) == 0:
+	if id == "" or upgrade_pr(id) == 0 or not upgradable(id):
 		return tuned
 	var out := tuned.duplicate(true)
 	var s: Dictionary = out.specs

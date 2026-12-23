@@ -95,6 +95,9 @@ static func cup_classes(id: String) -> Array:
 
 ## Can this car race this cup (its rarity in the cup's classes)?
 static func car_fits(cup_id: String, car_id: String) -> bool:
+	# (every cup so far is a GT3 one, and its bots drive your car's class: a hot hatch turned it into a hot hatch race)
+	if CarsDb.class_of(car_id) != "gt3":
+		return false
 	var cls := cup_classes(cup_id)
 	return cls.is_empty() or cls.has(Garage.rarity(car_id))
 

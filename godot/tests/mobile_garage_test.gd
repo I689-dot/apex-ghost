@@ -77,12 +77,16 @@ func _run() -> void:
 	await _wait(0.1)
 	lot._filter(MobileCars.OWNED)
 	_ok(lot._cards.size() == 2, "Owned: %d cars" % lot._cards.size())
-	lot._filter("epic")
-	_ok(lot._cards.size() == 2, "Epic: %d cars" % lot._cards.size())
+	lot._filter("road")
+	var roads := CarsDb.selectable().filter(func(c: Dictionary) -> bool: return CarsDb.class_of(c.id).begins_with("road")).size()
+	_ok(roads > 0 and lot._cards.size() == roads, "Road: only the road cars, all of them")
+	lot._filter("gt")
+	_ok(lot._cards.has("ford_mustang_gt3") and not lot._cards.has("lmdh_963"), "GT: the GT3s, no hypercar")
 	lot._filter(MobileCars.SEARCH)
 	lot.query = "vogt"
 	lot._cars()
-	_ok(lot._cards.size() == 2, "\"vogt\": %d cars" % lot._cards.size())
+	var vogts := CarsDb.selectable().filter(func(c: Dictionary) -> bool: return str(c.name).to_lower().contains("vogt")).size()
+	_ok(vogts > 0 and lot._cards.size() == vogts, "\"vogt\": only that maker's cars, all of them")
 
 	# the upgrades: a page of their own, back to where they were opened from
 	lot._choose(MINE)

@@ -92,6 +92,15 @@ func _parts() -> void:
 	for c: Dictionary in CarsDb.selectable():
 		var id: String = c.id
 		var factor: float = Garage.RARITY_FACTOR[Garage.rarity(id)]
+		# a car of a class that takes no parts sells none, whatever the credits or the ads
+		if not Garage.upgradable(id):
+			_credits(START)
+			for p: Array in Garage.PARTS:
+				if Garage.upgrade(id, p[0]) or Garage.upgrade(id, p[0], true) or Garage.stage(id, p[0]) != 0 or Progression.credits() != START:
+					bad.append("%s (no parts in its class) sold %s" % [id, p[0]])
+			if Garage.can_upgrade(id):
+				bad.append("%s (no parts in its class) offers upgrades" % id)
+			continue
 		for p: Array in Garage.PARTS:
 			for i in Garage.MAX_STAGE:
 				var cost := Garage.stage_cost(id, p[0])
@@ -134,6 +143,13 @@ func _specs() -> void:
 		Garage._g().upg = {}
 		if Garage.apply_upgrades(plain) != plain:
 			bad.append("%s changed without parts" % id)
+		# a car of a class that takes no parts (one-make, spec, prototype) is never changed by them
+		if not Garage.upgradable(id):
+			for p: Array in Garage.PARTS:
+				Garage._g().upg = {id: {p[0]: float(Garage.MAX_STAGE)}}
+				if Garage.apply_upgrades(plain) != plain:
+					bad.append("%s (no parts in its class) changed by %s" % [id, p[0]])
+			continue
 		for p: Array in Garage.PARTS:
 			for stage: int in [1, 3, Garage.MAX_STAGE]:
 				Garage._g().upg = {id: {p[0]: float(stage)}} # (a float, as a save gives it back)

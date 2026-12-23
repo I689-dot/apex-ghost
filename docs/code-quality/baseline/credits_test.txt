@@ -4,9 +4,9 @@ Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
 [boot] settings loaded
 [boot] packs
 ok   credits.json is made from assets_credits.md (else: tools/godot/gd.sh tests/build_credits.gd)
-ok   38 credits in 8 groups, each with a title, an author, a licence and a link []
-ok   14 CC-BY credits, their licence's address given
-ok   every CC-BY row of the document is there (14)
+ok   58 credits in 9 groups, each with a title, an author, a licence and a link []
+ok   34 CC-BY credits, their licence's address given
+ok   every CC-BY row of the document is there (34)
 ok   the Copernicus notice is shown
 ok   nothing of the private part: no "RESOURCES"
 ok   nothing of the private part: no "supplied by"
@@ -49,17 +49,17 @@ ok   Godot Engine: the whole text is shown (21 lines)
 Godot Engine: longest frame while it fills 0.0 ms, 1 blocks
 ok   back closes it, the credits stay
 ok   Components of Godot Engine: the whole text is shown (2252 lines)
-Components of Godot Engine: longest frame while it fills 7.0 ms, 94 blocks
+Components of Godot Engine: longest frame while it fills 8.7 ms, 94 blocks
 ok   down on the pad scrolls the text
 ok   back closes it, the credits stay
 ok   webrtc-native: the whole text is shown (22 lines)
 webrtc-native: longest frame while it fills 0.0 ms, 1 blocks
 ok   back closes it, the credits stay
 ok   libdatachannel: the whole text is shown (374 lines)
-libdatachannel: longest frame while it fills 7.0 ms, 16 blocks
+libdatachannel: longest frame while it fills 6.9 ms, 16 blocks
 ok   back closes it, the credits stay
 ok   libjuice: the whole text is shown (374 lines)
-libjuice: longest frame while it fills 7.0 ms, 16 blocks
+libjuice: longest frame while it fills 6.9 ms, 16 blocks
 ok   back closes it, the credits stay
 ok   usrsctp: the whole text is shown (28 lines)
 usrsctp: longest frame while it fills 6.9 ms, 2 blocks
@@ -68,7 +68,7 @@ ok   libSRTP: the whole text is shown (36 lines)
 libSRTP: longest frame while it fills 6.9 ms, 2 blocks
 ok   back closes it, the credits stay
 ok   Mbed TLS: the whole text is shown (554 lines)
-Mbed TLS: longest frame while it fills 7.0 ms, 24 blocks
+Mbed TLS: longest frame while it fills 6.9 ms, 24 blocks
 ok   back closes it, the credits stay
 ok   plog: the whole text is shown (22 lines)
 plog: longest frame while it fills 0.0 ms, 1 blocks
@@ -97,4 +97,4 @@ WARNING: 48 ObjectDB instances were leaked at exit (run with `--verbose` for det
    at: cleanup (core/object/object.cpp:2536)
 ERROR: 4 resources still in use at exit (run with --verbose for details).
    at: clear (core/io/resource.cpp:822)
-exit=0 seconds=11
+exit=0 seconds=5

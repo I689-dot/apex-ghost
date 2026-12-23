@@ -61,7 +61,15 @@ static func profile_key(id: String) -> String:
 	return "amgV8tt"
 
 static func for_car(car: Dictionary) -> Dictionary:
+	# a class car names its engine's voice in its entry (tools/godot/class-cars.json "sound": {key, and any of the
+	# profile's fields}): the ids there say nothing about the engine
+	var own: Variant = car.get("sound")
 	var p: Dictionary = _profiles()[profile_key(car.id)]
+	if own is Dictionary and _profiles().has(str((own as Dictionary).get("key", ""))):
+		p = _profiles()[str(own.key)]
+		for k: String in own:
+			if k != "key":
+				p[k] = own[k]
 	# one family, different cars: the 296's 120° V6 is higher than the V8 recording; Audi's V10 deeper than the Lamborghini
 	if car.id.contains("ferrari_296"):
 		p.pitch = 1.1

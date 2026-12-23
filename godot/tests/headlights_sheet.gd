@@ -11,6 +11,10 @@ func _ready() -> void:
 
 func _run() -> void:
 	var cars := CarsDb.all()
+	# CARS=a,b: only these
+	if OS.get_environment("CARS") != "":
+		var only := OS.get_environment("CARS").split(",")
+		cars = cars.filter(func(c: Dictionary) -> bool: return only.has(c.id))
 	var vp := CarStudio._make_studio(CELL)
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	add_child(vp)

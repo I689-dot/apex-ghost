@@ -10,6 +10,12 @@
  *          than `minPiece` m (the slats in front of and behind it are pieces of their own and stay)
  *   "flatten": a badge's recess pressed into a panel (the Porsche's bonnet): the panel's corners inside `box` moved
  *          onto the plane of the panel round it, so the panel runs smooth over where the badge was
+ *   "take": lettering welded to the trim behind it: every triangle wholly inside `box`, whatever piece it is in (the
+ *          trim's own are bigger than the box and stay); with `uv` [u0, v0, u1, v1], only those whose texture lies in it
+ *   "paint": lettering inlaid in a panel (taking it out left a hole in the GT3 RS's tail): its triangles inside `box` take
+ *          the panel's material `to`
+ *   "recolour": an emblem coloured from a shared palette (the GR Yaris's wheel): its corners inside `box` whose texture
+ *          place is in `uv` [u0, v0, u1, v1] take the palette's place `to` [u, v] instead
  * Runs again without change.
  *
  *   node tools/godot/debrand-mesh.mjs <car id> <file.glb> [more.glb ...]
@@ -125,7 +131,22 @@ for (const file of files) {
       const idx = prim.getIndices();
       if (!mine.length || !idx) continue;
       if (flats.length) moved += flatten(prim, m, flats);
-      if (!boxes.length && !cuts.length) continue;
+      for (const b of mine.filter((x) => x.kind === 'recolour')) {
+        const pos = prim.getAttribute('POSITION');
+        const uv = prim.getAttribute('TEXCOORD_0');
+        const e = [];
+        for (let i = 0; i < pos.getCount(); i++) {
+          uv.getElement(i, e);
+          if (e[0] < b.uv[0] || e[1] < b.uv[1] || e[0] > b.uv[2] || e[1] > b.uv[3]) continue;
+          const p = apply(m, pos.getElement(i, []));
+          if (p.every((v, k) => v >= b.box[k] && v <= b.box[k + 3])) {
+            uv.setElement(i, b.to);
+            moved++;
+          }
+        }
+      }
+      const takes = mine.filter((b) => b.kind === 'take');
+      if (!boxes.length && !cuts.length && !takes.length && !mine.some((b) => b.kind === 'paint')) continue;
       const pos = prim.getAttribute('POSITION');
       const nv = pos.getCount();
       // pieces: corners joined by the triangles, and corners at the same place (split normals, UV seams)
@@ -170,10 +191,33 @@ for (const file of files) {
         const q = [0, 1, 2].map((k) => apply(m, pos.getElement(idx.getScalar(i0 + k), [])));
         return cuts.some((c) => q.every((v) => Math.hypot(v[0] - c.centre[0], v[1] - c.centre[1]) <= c.radius && v[2] >= c.z[0] && v[2] <= c.z[1]));
       };
+      const uvs = prim.getAttribute('TEXCOORD_0');
+      const within = (v, lo, hi) => v.every((x, a) => x >= lo[a] && x <= hi[a]);
+      const inTake = (i0) => takes.some((b) => [0, 1, 2].every((k) => {
+        const c = idx.getScalar(i0 + k);
+        return within(apply(m, pos.getElement(c, [])), b.box, b.box.slice(3)) && (!b.uv || within(uvs.getElement(c, []), b.uv, b.uv.slice(2)));
+      }));
+      // lettering inlaid in a panel: its triangles take the panel's material
+      for (const b of mine.filter((x) => x.kind === 'paint')) {
+        const go = [];
+        const stay = [];
+        for (let i = 0; i < idx.getCount(); i += 3) {
+          const q = [0, 1, 2].map((k) => idx.getScalar(i + k));
+          (q.every((c) => apply(m, pos.getElement(c, [])).every((v, a) => v >= b.box[a] && v <= b.box[a + 3])) ? go : stay).push(...q);
+        }
+        if (!go.length) continue;
+        const make = (a) => doc.createAccessor().setType('SCALAR').setArray(new Uint32Array(a)).setBuffer(idx.getBuffer());
+        const to = doc.getRoot().listMaterials().find((x) => bare(x.getName()) === b.to);
+        const copy = doc.createPrimitive().setMaterial(to).setIndices(make(go));
+        for (const k of prim.listSemantics()) copy.setAttribute(k, prim.getAttribute(k));
+        mesh.addPrimitive(copy);
+        idx.setArray(new Uint32Array(stay));
+        moved += go.length / 3;
+      }
       const keep = [];
       for (let i = 0; i < idx.getCount(); i += 3) {
         const a = idx.getScalar(i);
-        if (drop.has(find(a)) || inCut(i)) {
+        if (drop.has(find(a)) || inCut(i) || inTake(i)) {
           gone++;
           continue;
         }
