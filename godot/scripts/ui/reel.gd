@@ -127,10 +127,11 @@ func dispose() -> void:
 		_tween.kill()
 	queue_free()
 
-## The usual reel for a circuit: aerial, the car, the grid, pole, the straight.
+## The usual reel for a circuit: the car on the grid, the car, the grid, pole, the straight. No aerial picture (the user,
+## 2026-12-22: "never show the top of a map"): the reel opened on the circuit seen from 55 m up.
 static func track_reel(map: String, track_name: String, car: Variant, kicker: String) -> Array:
 	var sfx := "" if map == "" or map == "nurburgring" or map == "nordschleife" else "_" + map
-	var out: Array = [{"photo": "photo_aerial%s.webp" % sfx, "move": "rise", "kicker": kicker, "title": track_name}]
+	var out: Array = [{"photo": "photo_hero%s.webp" % sfx, "move": "push", "kicker": kicker, "title": track_name}]
 	if car != null:
 		out.append({"photo": "photo_straight%s.webp" % sfx, "move": "car", "car": car.url, "kicker": "GT3", "title": car.name})
 	out.append({"photo": "photo_grid%s.webp" % sfx, "move": "pan"})

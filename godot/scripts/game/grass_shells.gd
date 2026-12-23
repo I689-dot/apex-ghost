@@ -129,8 +129,8 @@ static func _key(x: float, z: float) -> int:
 	return int(floorf(x / CELL)) * 65536 + int(floorf(z / CELL))
 
 ## Show the cells around the camera (after it moved a few metres, or when the preset changed).
-func update_shells(cam: Vector3, q: Dictionary, hide: bool = false) -> void:
-	var n := 0 if hide else mini(MAX_SHELLS, int(q.grassShells))
+func update_shells(cam: Vector3, q: Dictionary) -> void:
+	var n := mini(MAX_SHELLS, int(q.grassShells))
 	if q != _last_q or n != _last_n:
 		_last_q = q
 		_last_n = n

@@ -934,12 +934,8 @@ func _process_inner(dt: float) -> void:
 		if cine.update(dt, null if start_at == null else start_at - server_now):
 			view_cam = cine.camera
 			cam_pos = cine.camera.global_position
-			env.fog_scale = 0.45
-			env.hide_rain = cine.aerial
 		else:
 			cinematic = null
-			env.fog_scale = 1.0
-			env.hide_rain = false
 			hud.visible = true
 	# the trackside TV cameras: watching, after the flag, or asked for (T)
 	if cinematic == null and not pit_cam_on and tv_wanted():
@@ -993,16 +989,10 @@ func _process_inner(dt: float) -> void:
 	if crash_fx != null:
 		crash_fx.update(dt)
 	_quality_step(dt)
-	# aerial shots see the whole circuit: distance culling (meant for the cockpit) would leave holes
 	var q := Settings.quality_config()
-	if cinematic != null and cinematic.aerial:
-		track.show_all()
-		if forest != null:
-			forest.update(cam_pos, q)
-	else:
-		Prof.b("track.vis")
-		track.update_visibility(cam_pos, q)
-		Prof.e("track.vis")
+	Prof.b("track.vis")
+	track.update_visibility(cam_pos, q)
+	Prof.e("track.vis")
 	Prof.b("spray_smoke")
 	_update_spray(dt, cam_pos)
 	_update_tyre_smoke(dt, cam_pos)
@@ -1014,9 +1004,9 @@ func _process_inner(dt: float) -> void:
 	Prof.e("windshield")
 	Prof.b("grass")
 	if shells != null:
-		shells.update_shells(cam_pos, q, cinematic != null and cinematic.aerial)
+		shells.update_shells(cam_pos, q)
 	if blades != null:
-		blades.update_blades(cam_pos, 0.0 if cinematic != null and cinematic.aerial else float(q.grassBladeRadius))
+		blades.update_blades(cam_pos, float(q.grassBladeRadius))
 		var gcars := _grass_cars
 		gcars.clear()
 		gcars.append(Vector3(vehicle.global_position.x, vehicle.global_position.z, minf(1.0, vehicle.telemetry.speed / 40.0)))
