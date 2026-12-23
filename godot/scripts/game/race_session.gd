@@ -14,6 +14,8 @@ const UI_HZ_TOUCH := 15.0
 const PHONE_CAR_LOD := 0.4
 ## The cars brushing the grass this frame (GrassBlades.set_frame), kept: no array a frame.
 var _grass_cars: Array = []
+## The other cars on their full model while the pre-race cinematic films them (null after it).
+var cine_cars: CinematicCars = null
 
 # ------------------------------------------------------------ loading ---
 
@@ -215,6 +217,9 @@ func load_session(progress: Callable) -> void:
 	# the race ends on them (and T or a replay asks for them): placing the towers held a frame for 50 ms
 	tv_cameras()
 	_build_cinematic(entries)
+	# the cinematic's close shots: the other cars on their full model (all of them on a computer, the first few on a phone)
+	cine_cars = CinematicCars.new()
+	await cine_cars.build(self, remotes.values(), cinematic.order, livery_of, str(my_entry.id))
 	hud = Hud.new()
 	hud.set_track(track_data)
 	hud.race_laps = race_laps() if race.kind == "race" else 0
@@ -977,6 +982,13 @@ func _process_inner(dt: float) -> void:
 	for r: Remote in remotes.values():
 		update_remote(r, server_now, dt, cam_pos)
 
+	# the cinematic films the cars on their full model; after it they go back to their race levels
+	if cine_cars != null:
+		if cinematic != null:
+			cine_cars.update(cam_pos, cinematic.focus(), headlights_on, env.night)
+		else:
+			cine_cars.dispose()
+			cine_cars = null
 	Prof.mark("p.remotes")
 	if replay_open:
 		_replay_apply()

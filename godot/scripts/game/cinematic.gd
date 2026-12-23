@@ -31,6 +31,7 @@ var active := true
 var track: Dictionary
 var order: Array = []
 var _phase := "open"
+var _focus := 0
 var _t := 0.0
 var _grid_fwd := Vector3.ZERO
 var _grid_mid := Vector3.ZERO
@@ -206,7 +207,7 @@ func update(dt: float, ms_to_start: Variant) -> bool:
 	return true
 
 ## The opening shots, on the track (its middle, where no wall or stand is in the way), never higher than a few metres,
-## both at the back of the grid, where the grid pass then starts.
+## both at the back of the grid, where the grid pass then starts (and the first cars CinematicCars has ready on a phone).
 func _opening() -> void:
 	var shot := int(_t / OPEN_SHOT_S) % 2
 	var u := fmod(_t, OPEN_SHOT_S) / OPEN_SHOT_S
@@ -224,6 +225,10 @@ func _opening() -> void:
 		camera.look_at(Vector3(_grid_mid.x, _grid_back.y + 0.6, _grid_mid.z), Vector3.UP)
 	_set_card(-1)
 
+## The car being filmed: its place in `order` (0, the back of the grid, during the opening shots).
+func focus() -> int:
+	return _focus
+
 ## u: 0 → 1 over the grid pass. The camera tracks down the middle of the grid, looking at each car in turn.
 func _grid_pass(u: float) -> void:
 	var n := order.size()
@@ -232,6 +237,7 @@ func _grid_pass(u: float) -> void:
 	var x := minf(n - 1e-6, maxf(0.0, u * n))
 	var i := int(floorf(x))
 	var f := smoothstep(0.0, 1.0, x - i)
+	_focus = i
 	var a: Dictionary = order[i]
 	var b: Dictionary = order[mini(n - 1, i + 1)]
 	var ga: Dictionary = track.grid[a.slot] if a.slot < track.grid.size() else track.grid[0]
