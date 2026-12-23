@@ -1,0 +1,14 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+ok   smooth at 30 fps jerk 0.02 %, largest step 1.00 x the frames round it
+ok   smooth at 60 fps jerk 0.01 %, largest step 1.00 x the frames round it
+ok   smooth at 120 fps jerk 0.00 %, largest step 1.00 x the frames round it
+ok   no ghost before the lap's lead-in 
+ok   no ghost after the lap's end 
+ok   a ghost from the line on 
+ok   stamps evenly spaced [0.0, 50.0, 100.0, 150.0]
+PASS
+[boot] settings
+[boot] settings loaded
+[boot] packs
+exit=0 seconds=1

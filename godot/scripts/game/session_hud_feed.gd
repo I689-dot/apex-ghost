@@ -383,11 +383,10 @@ func update_ghost(server_now: float) -> void:
 	if not on:
 		gv.visible = false
 		return
-	var pose := ghost.pose(server_now - tr.lap_start_ms)
-	if pose.is_empty():
+	if not ghost.at(server_now - tr.lap_start_ms):
 		gv.visible = false
 		return
 	gv.visible = true
-	gv.global_transform = Transform3D(Basis(pose.q), pose.p)
+	gv.global_transform = Transform3D(Basis(ghost.pose_rot), ghost.pose_pos)
 	# fade out when it overlaps your car, like the other ghosts
 	gv.set_opacity(clampf((gv.global_position.distance_to(cockpit.world_position()) - 2.5) / 8.0, 0.05, 0.3))

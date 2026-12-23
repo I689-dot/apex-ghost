@@ -2288,3 +2288,35 @@ the checks: `docs/prompts/new-mobile-menu.md`. The PC's menus are unchanged.
   results; PC: Career > Replays and the results' Watch replay. tests/replay_log_test.gd, tests/replay_watch_test.gd.
 - **Rewards**: what has no wallet (pass XP, blueprints, a paint) pops up where it was claimed (MobileKit.pop, 1.3 s,
   nothing waits); the free pack's and a cup prize's credits fly to the wallet like the others.
+
+## Godot: the best-lap ghost smooth on a phone, the racing line drawn smooth (2026-12-22)
+
+- The ghost "goes by teleporting" on a phone (the user). Cause: its samples (20 Hz, one every 3 physics steps at a
+  phone's 60 Hz) were stamped with the clock of the frame that ran the step, up to a frame late; at 30 fps two samples
+  of one frame shared a stamp, so the ghost stood still, then jumped 2-3 m. A kept lap's stamps are now put back on the
+  simulated clock (evenly spaced, the ends where least late: BestLapGhost.regularise), the pose between samples is a
+  cubic in time, and the lap is drawn from the line (the first sample extrapolated back). Nothing is allocated per
+  frame (BestLapGhost.at fills pose_pos / pose_rot). tests/ghost_smooth_test.gd (a phone's recording replayed): the
+  speed's frame-to-frame jerk at 30 / 60 / 120 fps 36 / 38 / 31 % -> 0.02 / 0.01 / 0.00 %, the largest step 3.9 / 5.7 /
+  7.1 -> 1.00 x the frames round it.
+- The racing-line assist "not smooth, weird curves in a straight line or just shouldn't be there, on every single map"
+  (the user). The drawn line was the bots' line. Three causes (tests/raceline_smooth_test.gd, every layout):
+  - the optimiser's line moves a few centimetres from one 5 m point to the next: its turn changed by 1.0-2.0 degrees
+    a point, left then right 47-162 times a lap; from the chase camera, a wobbling ribbon, and its curvature painted
+    5-32 one- or two-point corner-colour blips on the straights;
+  - the drivable band (lo / hi, from the collision) narrows for 1-3 points where a post stands by the road, and the
+    bots' 0.6 m margin pushed their line ~0.5 m sideways there for 15 m (Monza's main straight, 4,420 m);
+  - single centreline points a few metres out of place (the Nürburgring GP's 664, Zandvoort's 819, Imola's 279) bend
+    the line by 35-78 degrees (ease_kinks, kept).
+- The drawn line is now its own (RacingLineFx.display_line; the bots keep theirs, unchanged): the optimum with the
+  bots' margin, band narrowings under 8 points ignored, kinks eased, then a Whittaker smoother of third differences
+  (SMOOTH 8: arcs keep their shape, 10-20 m wiggles go) and points that smoothing took off the band held on it. Its
+  colours come from its own curvature; 2.5 m between drawn points (Catmull-Rom), both edges of the strip on the ground.
+  Measured: turn change 1.0-2.0 -> 0.12-0.25 degrees a point, zigzags 47-162 -> 0-3, blips 5-32 -> 0-3, 99 % of points
+  within 0.33-0.63 m of the bots' line, at most 0.19 m off the band; 7-30 ms a layout to build on this PC.
+- Its colours: the bots' curvature has one-point spikes (Zandvoort 1,517 m: 1/75 m on a 1/200 m bend), each a
+  phantom braking zone (target 139 instead of 226 km/h there). The drawn line's red zones a lap, BMW M4 GT3:
+  19-45 -> 12-25 (Monza 19 -> 12 for 11 turns, Suzuka 45 -> 25). The bots still plan on the spiky curvature: smoothing
+  it for them might gain lap time, to be measured with ailap.
+- Pictures: OUT=<dir> tests/raceline_smooth_test.gd, then tools/godot/raceline_display_plot.py <dir>; from the chase
+  camera, tests/raceline_shots.gd (off-screen).

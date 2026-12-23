@@ -27,6 +27,10 @@ export GD_NO_IMPORT=1
 for t in prngtest chat_test lapdelta_test replay_test time_trial_test settings_test setup_codes_test progression_test signin_test devices_test hud_layout_test audit_test cup_prize_test error_text_test mobile_paint_test mobile_kit_test phone_settings_test paint_wheels_test car_entries_test career_pay_test incident_test credits_test modal_test shop_test purchase_test input_read_test colour_profile_test mobile_garage_test mobile_race_test phone_pages_test mobile_lobby_test boot_logo_test replay_log_test replays_ui_test pits_tow_test; do
   echo "$t tools/godot/gd.sh tests/$t.gd"
 done
+# the best-lap ghost recorded as a phone makes it and replayed at 30, 60, 120 fps
+run ghost_smooth_test tools/godot/gd.sh tests/ghost_smooth_test.gd
+# the racing-line assist's drawn line on every layout
+run raceline_smooth_test tools/godot/gd.sh tests/raceline_smooth_test.gd
 # (the audit, A-TEST-6: headless tests that passed but were not run; touch_scroll_test is not here: its flick
 # numbers follow the frame timing)
 echo "roomtest $G --headless --path godot --fixed-fps 120 -s tests/roomtest.gd"
