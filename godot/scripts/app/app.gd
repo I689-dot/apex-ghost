@@ -666,7 +666,8 @@ func render_briefing() -> void:
 		if not MobileBriefing.refreshed(self):
 			set_ui(MobileBriefing.build(self))
 		return
-	set_backdrop("aerial", room.conditions.trackId)
+	# (the circuit from the grid, not from the air: "never show the top of a map", the user, 2026-12-22)
+	set_backdrop("hero", room.conditions.trackId)
 	set_ui(BriefingScreen.build_briefing(self))
 
 func _briefing_after_modal() -> void:
@@ -759,7 +760,7 @@ func start_loading(race: Dictionary, start_at: Variant) -> void:
 	pending_race = race
 	pending_start_at = start_at
 	var phone := mobile_layout()
-	set_backdrop("" if phone else "aerial", race.trackId)
+	set_backdrop("" if phone else "hero", race.trackId)
 	MobileStage.close(self)
 	_drop_session()
 	var info := _race_info(race)

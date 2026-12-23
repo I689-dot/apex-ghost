@@ -39,10 +39,6 @@ var lut_viewport := SubViewport.new()
 var lut_mat := ShaderMaterial.new()
 var _rain: MeshInstance3D
 var _rain_mat := ShaderMaterial.new()
-## < 1 thins the fog (the aerial shots of the pre-race cinematic would be a white-out in fog).
-var fog_scale := 1.0
-## The camera-centred rain streaks look like blobs from an aerial camera: hidden during the flyover.
-var hide_rain := false
 ## 0 day .. 1 full night.
 var night := 0.0
 var sun_elevation := 0.0
@@ -217,7 +213,7 @@ func update(dt: float, w: Dictionary, camera: Camera3D, focus: Vector3, car_vel:
 	env.fog_light_color = fog_away
 	env.fog_sun_scatter = clampf((fog_sun.get_luminance() - fog_away.get_luminance()) / maxf(0.05, fog_away.get_luminance() + 0.5), 0.0, 1.0)
 	# FogExp2 (density 1.95 / visibility) is nearly gone at the visibility distance: an exponential fog with the same reach
-	env.fog_density = 3.8 / maxf(120.0, float(w.visibility)) * fog_scale * 0.5 * float(look.get("fog", 1.0))
+	env.fog_density = 3.8 / maxf(120.0, float(w.visibility)) * 0.5 * float(look.get("fog", 1.0))
 	env.fog_height_density = 0.0
 
 	# sky: clouds lit by the sun's transmitted colour and the sky's ambient
@@ -253,7 +249,7 @@ func update(dt: float, w: Dictionary, camera: Camera3D, focus: Vector3, car_vel:
 	if _wet_mirror and env.ssr_enabled != (_wet > MIRROR_FROM):
 		env.ssr_enabled = _wet > MIRROR_FROM
 	# rain
-	_rain.visible = w.rain > 0.01 and not hide_rain
+	_rain.visible = w.rain > 0.01
 	_rain_mat.set_shader_parameter("uTime", _time)
 	_rain_mat.set_shader_parameter("uCam", camera.global_position)
 	_rain_mat.set_shader_parameter("uVel", car_vel)

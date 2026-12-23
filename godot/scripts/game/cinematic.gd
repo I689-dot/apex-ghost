@@ -1,28 +1,43 @@
 class_name Cinematic
 extends RefCounted
 ## Pre-race cinematic, as in TV coverage and F1/GT games (port of game/cinematic.ts):
-##  1. aerial flyover of the circuit with a title card and the track map drawing itself (also while everyone loads);
+##  1. low shots of the grid from the track, with a title card and the track map drawing itself (also while everyone
+##     loads): from behind the last car, pushing in, then low at the back row (the end the grid pass starts from);
 ##  2. a pass down the grid, back to front, with a name card for every driver;
 ##  3. hand-over to the cockpit before the start lights. Enter / Space skips it (only for you).
 ## Timed against the server's start time, so it ends at the same moment for everyone.
+## No shot looks down on the circuit (the user, 2026-12-22: "never show the top of a map"): it opened on a high orbit
+## looking steeply down at the whole circuit, the map's edge and its flat far terrain in view.
 
 ## When the grid pass ends and the cockpit takes over (ms before the green light): the lights start at 3 s.
 const HANDOVER_MS := 4200.0
 const PER_CAR_MS := 1150.0
 const MIN_GRID_MS := 3500.0
 const MAX_GRID_MS := 9500.0
+## The opening shots: each this long (s), cut from one to the next.
+const OPEN_SHOT_S := 5.5
+## From behind: this far behind the last car (m), pushing in OPEN_BACK_PUSH_M over the shot, OPEN_BACK_H above the road.
+const OPEN_BACK_M := 12.0
+const OPEN_BACK_PUSH_M := 4.0
+const OPEN_BACK_H := 2.6
+## Low at the back row: this far behind the last car (m), this high, sliding OPEN_LOW_SLIDE_M across the grid.
+const OPEN_LOW_M := 5.0
+const OPEN_LOW_H := 0.8
+const OPEN_LOW_SLIDE_M := 3.0
 
 var camera := Camera3D.new()
 var el := Control.new()
 var active := true
 var track: Dictionary
 var order: Array = []
-var _phase := "fly"
+var _phase := "open"
+var _focus := 0
 var _t := 0.0
-var _center := Vector3.ZERO
-var _radius := 1.0
 var _grid_fwd := Vector3.ZERO
 var _grid_mid := Vector3.ZERO
+## The grid's ends on its centre line: pole's place and the last car's (the road's height there).
+var _grid_front := Vector3.ZERO
+var _grid_back := Vector3.ZERO
 var _card: PanelContainer
 var _card_key := -2
 var _card_pos: Label
@@ -42,24 +57,28 @@ func _init(track_data: Dictionary, entrants: Array, info: Dictionary) -> void:
 	camera.fov = 48.0
 	camera.near = 0.5
 	camera.far = 16000.0
-	# circuit centre and size from the centreline
-	var cl: Array = track.centerline
-	var lo := Vector3(INF, INF, INF)
-	var hi := Vector3(-INF, -INF, -INF)
-	for i in range(0, cl.size(), 3):
-		var p := Vector3(cl[i], cl[i + 1], cl[i + 2])
-		lo = lo.min(p)
-		hi = hi.max(p)
-	_center = (lo + hi) * 0.5
-	var size := hi - lo
-	_radius = maxf(size.x, size.z) * 0.62
 	# grid frame: forward from the pole slot's yaw, the middle of the two columns
 	var g0: Dictionary = track.grid[0]
 	_grid_fwd = Vector3(sin(g0.yaw), 0, cos(g0.yaw))
 	var used := entrants.map(func(e: Dictionary) -> Dictionary: return track.grid[e.slot] if e.slot < track.grid.size() else g0)
+	if used.is_empty():
+		used = [g0]
 	for g: Dictionary in used:
 		_grid_mid += Vector3(g.p[0], g.p[1], g.p[2])
-	_grid_mid /= maxf(1.0, used.size())
+	_grid_mid /= used.size()
+	# the front and back cars along the grid's direction
+	var front := -INF
+	var back := INF
+	for g: Dictionary in used:
+		var along: float = (g.p[0] - _grid_mid.x) * _grid_fwd.x + (g.p[2] - _grid_mid.z) * _grid_fwd.z
+		if along > front:
+			front = along
+			_grid_front = _grid_mid + _grid_fwd * along
+			_grid_front.y = g.p[1]
+		if along < back:
+			back = along
+			_grid_back = _grid_mid + _grid_fwd * along
+			_grid_back.y = g.p[1]
 	# back of the grid first, pole last
 	order = entrants.duplicate()
 	order.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.slot > b.slot)
@@ -81,7 +100,7 @@ func _build_ui(entrants: Array, info: Dictionary) -> void:
 	_bar_bottom.offset_top = -64
 	_bar_bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	el.add_child(_bar_bottom)
-	# title card (flyover)
+	# title card (the opening shots)
 	var tcol := VBoxContainer.new()
 	tcol.position = Vector2(48, 96)
 	tcol.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -149,11 +168,6 @@ func _build_ui(entrants: Array, info: Dictionary) -> void:
 	_skip.offset_top = -48
 	el.add_child(_skip)
 
-## True during the aerial flyover (high camera).
-var aerial: bool:
-	get:
-		return active and _phase == "fly"
-
 func skip() -> void:
 	if _phase == "done":
 		return
@@ -181,27 +195,39 @@ func update(dt: float, ms_to_start: Variant) -> bool:
 		_finish()
 		return false
 	var in_grid: bool = ms_to_start != null and ms_to_start <= HANDOVER_MS + grid_ms
-	if in_grid and _phase == "fly":
+	if in_grid and _phase == "open":
 		_phase = "grid"
 		_title.visible = false
 		_map.visible = false
-	if _phase == "fly":
-		_flyover()
+	if _phase == "open":
+		_opening()
 	else:
 		_grid_pass(1.0 - (float(ms_to_start) - HANDOVER_MS) / grid_ms)
 	_map.progress = clampf(_t / 8.0, 0.0, 1.0)
 	return true
 
-func _flyover() -> void:
-	# a tight, high orbit looking steeply down: the circuit fills the frame and the map's edge stays hidden
-	var a := _t * 0.07 + 0.6
-	var r := _radius * (0.42 - 0.06 * sin(_t * 0.11))
-	var pos := Vector3(_center.x + sin(a) * r, _center.y + _radius * 0.62, _center.z + cos(a) * r)
-	var look := _center
-	look.y -= _radius * 0.1
-	camera.global_position = pos
-	camera.look_at(look, Vector3.UP)
+## The opening shots, on the track (its middle, where no wall or stand is in the way), never higher than a few metres,
+## both at the back of the grid, where the grid pass then starts (and the first cars CinematicCars has ready on a phone).
+func _opening() -> void:
+	var shot := int(_t / OPEN_SHOT_S) % 2
+	var u := fmod(_t, OPEN_SHOT_S) / OPEN_SHOT_S
+	var e := smoothstep(0.0, 1.0, u)
+	if shot == 0:
+		var pos := _grid_back - _grid_fwd * (OPEN_BACK_M - OPEN_BACK_PUSH_M * e)
+		pos.y += OPEN_BACK_H
+		camera.global_position = pos
+		camera.look_at(Vector3(_grid_front.x, _grid_front.y + 0.8, _grid_front.z), Vector3.UP)
+	else:
+		var side := Vector3(_grid_fwd.z, 0.0, -_grid_fwd.x)
+		var pos2 := _grid_back - _grid_fwd * OPEN_LOW_M + side * (e - 0.5) * OPEN_LOW_SLIDE_M
+		pos2.y += OPEN_LOW_H
+		camera.global_position = pos2
+		camera.look_at(Vector3(_grid_mid.x, _grid_back.y + 0.6, _grid_mid.z), Vector3.UP)
 	_set_card(-1)
+
+## The car being filmed: its place in `order` (0, the back of the grid, during the opening shots).
+func focus() -> int:
+	return _focus
 
 ## u: 0 → 1 over the grid pass. The camera tracks down the middle of the grid, looking at each car in turn.
 func _grid_pass(u: float) -> void:
@@ -211,6 +237,7 @@ func _grid_pass(u: float) -> void:
 	var x := minf(n - 1e-6, maxf(0.0, u * n))
 	var i := int(floorf(x))
 	var f := smoothstep(0.0, 1.0, x - i)
+	_focus = i
 	var a: Dictionary = order[i]
 	var b: Dictionary = order[mini(n - 1, i + 1)]
 	var ga: Dictionary = track.grid[a.slot] if a.slot < track.grid.size() else track.grid[0]

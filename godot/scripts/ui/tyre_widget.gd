@@ -123,7 +123,7 @@ func _draw() -> void:
 		wing.append(_u(p.x, p.y))
 	draw_polyline(wing, part_colour(_parts[0], false), 3.2 * UNIT, true)
 	draw_line(_u(34, 96), _u(66, 96), part_colour(_parts[1], false), 3.2 * UNIT, true)
-	var opt: float = Tyres.COMPOUNDS[_compound].optimumC
+	var opt: float = Tyres.by_id(_compound).optimumC
 	var f := UIKit.font(true, 700)
 	var fs := int(round(9.0 * UNIT))
 	for i in 4:

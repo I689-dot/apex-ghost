@@ -366,7 +366,7 @@ func open_pit_menu() -> void:
 ## track) and its fuel.
 static func serve(v: Vehicle, plan: Dictionary, wetness: float, rain: float) -> void:
 	if plan.tyres != null:
-		v.fit_tyres(Tyres.COMPOUNDS[plan.tyres], v.ambient_c + TYRE_OUT_C)
+		v.fit_tyres(Tyres.by_id(plan.tyres), v.ambient_c + TYRE_OUT_C)
 		v.weather_grip = Tyres.compound_grip(v.compound, wetness, rain)
 	if plan.fuelL > 0.0 and v.fuel_l >= 0.0:
 		v.set_fuel(v.fuel_l + plan.fuelL)
@@ -417,7 +417,7 @@ func close_pit_menu() -> void:
 ## wheel by wheel with the crew.
 func stop_event(e: Dictionary, v: Vehicle, plan: Dictionary, audible: bool) -> void:
 	if e.kind == "wheelOn" and plan.tyres != null:
-		v.fit_wheel(e.wheel, Tyres.COMPOUNDS[plan.tyres], v.ambient_c + TYRE_OUT_C)
+		v.fit_wheel(e.wheel, Tyres.by_id(plan.tyres), v.ambient_c + TYRE_OUT_C)
 		v.weather_grip = Tyres.compound_grip(v.compound, weather.wetness, weather.rain)
 	if not audible or e.kind == "wheelOff" or e.kind == "wheelOn":
 		return

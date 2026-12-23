@@ -268,7 +268,7 @@ static func _play_tab(app: App, online: bool, err: Label, solo: Callable, create
 	cards.add_child(_card("photo_grid.webp", [[I18n.t("ONLINE"), UIKit.CRIMSON]], I18n.t("Create room"), I18n.t("Your own lobby: invite friends with the room code, add AI cars."),
 		[[I18n.t("Drivers"), str(Const.MAX_PLAYERS)], [I18n.t("AI cars"), "✓"]], create if online else sign_in, lock))
 	var champ_stats: Array = [[I18n.t("Round"), "%d/%d" % [champ.done + 1, champ.rounds.size()]], [I18n.t("Points"), "25 · 18 · 15"]] if champ != null else [[I18n.t("Rounds"), str(circuits.size())], [I18n.t("Points"), "25 · 18 · 15"]]
-	cards.add_child(_card("photo_aerial_spa.webp", [[I18n.t("OFFLINE"), UIKit.SOFT], [I18n.t("Season"), UIKit.ACCENT_2]],
+	cards.add_child(_card("photo_straight_spa.webp", [[I18n.t("OFFLINE"), UIKit.SOFT], [I18n.t("Season"), UIKit.ACCENT_2]],
 		I18n.t("Championship · round {n}/{m}", {"n": champ.done + 1, "m": champ.rounds.size()}) if champ != null else I18n.t("Championship"),
 		I18n.t("A season against the AI on every circuit, points as in F1."), champ_stats, func() -> void: ChampionshipUI.open(app, read_nick), ""))
 	cards.add_child(_card("photo_pole_zandvoort.webp", [[I18n.t("ONLINE"), UIKit.CRIMSON]], I18n.t("Join friends"), I18n.t("A room code from a friend, or a live public session."),

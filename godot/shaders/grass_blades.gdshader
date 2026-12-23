@@ -3,6 +3,8 @@ render_mode cull_disabled, skip_vertex_transform;
 // Real blades over the verge's lawn (High / Ultra; port of the material in game/grassBlades.ts): positions in static
 // buffers per stretch of track, swayed, bent by passing cars and faded into the shells by the vertex shader.
 
+#include "res://shaders/colour_space.gdshaderinc"
+
 uniform float u_time = 0.0;
 global uniform vec3 lawn_tint;
 uniform vec2 u_wind = vec2(1.0, 0.0);
@@ -61,13 +63,15 @@ void vertex() {
 void fragment() {
 	// shaded at the root (the blades shade each other), lighter and drier at the tips; darker when wet
 	vec2 p = v_xz;
-	vec3 lawn = texture(u_lawn, p / 3.2).rgb * 0.65 + texture(u_lawn, mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * p / 11.3 + 0.37).rgb * 0.35;
+	// (worked out in linear light, written in the renderer's space: colour_space.gdshaderinc; on a phone the blades came
+	// out darker and greener than the shells round them)
+	vec3 lawn = colour_texel(texture(u_lawn, p / 3.2).rgb) * 0.65 + colour_texel(texture(u_lawn, mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * p / 11.3 + 0.37).rgb) * 0.35;
 	vec3 c = COLOR.rgb;
 	c *= mix(vec3(1.0), lawn / max(u_lawn_mean, vec3(0.02)), 0.75);
 	c *= mix(0.7, 1.08, pow(v_h, 0.8));
 	c = mix(c, c * vec3(1.12, 1.06, 0.8), v_dry * v_h * 0.35);
 	c *= 1.0 - 0.28 * u_wet;
-	ALBEDO = c * lawn_tint;
+	ALBEDO = colour_factor(c * lawn_tint);
 	ROUGHNESS = 0.78 - 0.4 * u_wet;
 	SPECULAR = 0.2;
 	// a field is lit from the sky: most of the way to "up", whichever side of a blade we see
