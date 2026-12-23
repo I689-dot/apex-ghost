@@ -67,7 +67,7 @@ func _build_menu() -> void:
 	var hint := UIKit.label(I18n.t("The session clock keeps running. Your next lap after the pit exit is an out lap."), 13, UIKit.MUTED)
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_col.add_child(hint)
-	var c: Dictionary = Tyres.COMPOUNDS[info.current]
+	var c: Dictionary = Tyres.by_id(info.current)
 	var avg_wear := 0.0
 	for w: float in info.wear:
 		avg_wear += w
@@ -306,7 +306,7 @@ func start() -> void:
 		var a: Variant = at.call("gunOff", w)
 		var b: Variant = at.call("gunOn", w)
 		if a != null and b != null:
-			var cname: String = Tyres.COMPOUNDS[plan.tyres if plan.tyres != null else "medium"].name
+			var cname: String = Tyres.by_id(plan.tyres if plan.tyres != null else "medium").name
 			jobs.append({"label": "%s · %s" % [wheels[w], I18n.t(cname)], "from": a, "to": b + 0.7})
 	if jack_up != null:
 		var t0: float = jack_up + PitService.JACKS / 2.0

@@ -14,6 +14,8 @@
  *          trim's own are bigger than the box and stay); with `uv` [u0, v0, u1, v1], only those whose texture lies in it
  *   "paint": lettering inlaid in a panel (taking it out left a hole in the GT3 RS's tail): its triangles inside `box` take
  *          the panel's material `to`
+ *   "cover": a blank plate over a recess left in a badge's shape (the RS3's wheel): on `node`, `size` [w, h] m, at
+ *          `centre`, facing `axis`, coloured as the material is at `uv`
  *   "recolour": an emblem coloured from a shared palette (the GR Yaris's wheel): its corners inside `box` whose texture
  *          place is in `uv` [u0, v0, u1, v1] take the palette's place `to` [u, v] instead
  * Runs again without change.
@@ -128,6 +130,37 @@ for (const file of files) {
       const boxes = mine.filter((b) => !b.kind).map((b) => b.box);
       const cuts = mine.filter((b) => b.kind === 'cut');
       const flats = mine.filter((b) => b.kind === 'flatten');
+      for (const b of mine.filter((x) => x.kind === 'cover' && x.node === node.getName())) {
+        if (mesh.listPrimitives().some((q) => q.getExtras().cover === b.what)) continue;
+        // a blank plate over a recess in a badge's shape: a disc stretched to `size`, on the piece at `centre`, facing `axis`
+        const l = Math.hypot(...b.axis);
+        const n = b.axis.map((v) => v / l);
+        const up = [0, 1, 0].map((v, k) => v - n[k] * n[1]);
+        const ul = Math.hypot(...up);
+        const u = up.map((v) => v / ul);
+        const r = [u[1] * n[2] - u[2] * n[1], u[2] * n[0] - u[0] * n[2], u[0] * n[1] - u[1] * n[0]];
+        const inv = invert(m);
+        const at = [b.centre];
+        const [w, h] = b.size.map((v) => v / 2);
+        for (let k = 0; k < 32; k++) {
+          const a = (k / 32) * Math.PI * 2;
+          const x = Math.cos(a) * h + Math.sign(Math.cos(a)) * (w - h);
+          at.push(b.centre.map((c, q) => c + r[q] * x + u[q] * Math.sin(a) * h));
+        }
+        const tri = [];
+        for (let k = 1; k <= 32; k++) tri.push(0, k, (k % 32) + 1);
+        const buf = prim.getAttribute('POSITION').getBuffer();
+        const acc = (type, a) => doc.createAccessor().setType(type).setArray(a).setBuffer(buf);
+        const o = apply(inv, [0, 0, 0]);
+        const ln = apply(inv, n).map((v, q) => v - o[q]);
+        const plate = doc.createPrimitive().setMaterial(prim.getMaterial()).setExtras({ cover: b.what })
+          .setIndices(acc('SCALAR', new Uint32Array(tri)))
+          .setAttribute('POSITION', acc('VEC3', new Float32Array(at.flatMap((p) => apply(inv, p)))))
+          .setAttribute('NORMAL', acc('VEC3', new Float32Array(at.flatMap(() => ln))))
+          .setAttribute('TEXCOORD_0', acc('VEC2', new Float32Array(at.flatMap(() => b.uv))));
+        mesh.addPrimitive(plate);
+        moved += 32;
+      }
       const idx = prim.getIndices();
       if (!mine.length || !idx) continue;
       if (flats.length) moved += flatten(prim, m, flats);
@@ -161,10 +194,12 @@ for (const file of files) {
         b = find(b);
         if (a !== b) par[b] = a;
       };
+      // ("fine": pieces under half a millimetre apart are two: the RS3's rings on its wheel's hub)
+      const near = mine.some((b) => b.fine) ? 10000 : 2000;
       const seen = new Map();
       const t = [];
       for (let i = 0; i < nv; i++) {
-        const k = pos.getElement(i, t).map((v) => Math.round(v * 2000)).join(',');
+        const k = pos.getElement(i, t).map((v) => Math.round(v * near)).join(',');
         if (seen.has(k)) join(seen.get(k), i);
         else seen.set(k, i);
       }

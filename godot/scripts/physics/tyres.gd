@@ -15,6 +15,10 @@ const COMPOUNDS := {
 ## and the menus list only those.
 const ROAD := {"id": "road", "name": "Road", "letter": "R", "colour": "#9aa0a6", "grip": 1.0, "wetGrip": 0.72, "wear": 0.6, "optimumC": 55.0, "heatCap": 0.9}
 
+## A compound by its id, the road cars' too (COMPOUNDS lists only what a menu offers).
+static func by_id(id: String) -> Dictionary:
+	return ROAD if id == "road" else COMPOUNDS.get(id, COMPOUNDS.medium)
+
 ## Tread lost per joule of sliding energy.
 const WEAR_PER_J := 9e-8
 
