@@ -18,8 +18,8 @@ shot() { # name track secs env...
     timeout 300 "$godot" --path . --disable-vsync --resolution 1920x1080 res://tests/runner.tscn -- res://tests/session_test.gd "$secs" >/dev/null 2>&1 || true
   echo "$name $(test -f "$out/$name.png" && echo ok || echo MISSING)"
 }
-for t in ${TRACKS:-nurburgring_short spa zandvoort silverstone barcelona shanghai monza imola suzuka albert_park interlagos}; do
-  sfx=""; [ "$t" != nurburgring_short ] && sfx="_$t"
+for t in ${TRACKS:-nurburgring_gp_2022 spa zandvoort silverstone barcelona shanghai monza imola suzuka albert_park interlagos}; do
+  sfx=""; [ "$t" != nurburgring_gp_2022 ] && sfx="_$t"
   shot "hero$sfx" "$t" 14 CHASE_YAW=145 CHASE_DIST=5.6 CHASE_H=0.95 CHASE_FOV=40 CHASE_AHEAD=0 CHASE_LOOKY=0.6
   shot "pole$sfx" "$t" 14 CHASE_YAW=190 CHASE_DIST=7.5 CHASE_H=0.7 CHASE_FOV=34 CHASE_AHEAD=0 CHASE_LOOKY=0.7
   shot "grid$sfx" "$t" 14 TIME=midday CHASE_YAW=10 CHASE_DIST=16 CHASE_H=6 CHASE_FOV=44 CHASE_AHEAD=12 CHASE_LOOKY=0.5
