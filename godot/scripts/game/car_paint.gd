@@ -110,7 +110,8 @@ static func apply(visual: CarVisual, livery: Dictionary) -> void:
 				c.set_meta("paint_own", true)
 				mi.set_surface_override_material(s, c)
 				return c
-			if keep_names.has(nm):
+			# (not on a wheel: the Trofeo's label on a damper turned with it, white, further out than the tyre)
+			if keep_names.has(nm) and not in_spin:
 				continue
 			if _hide_re.search(nm) != null or hide_names.has(nm):
 				mi.set_surface_override_material(s, _hidden_mat())

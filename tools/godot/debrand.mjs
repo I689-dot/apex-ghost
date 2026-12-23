@@ -50,11 +50,14 @@ for (const file of files) {
   for (const mat of doc.getRoot().listMaterials()) {
     const base = mat.getName().replace(/^LIGHT_(HEAD|TAIL)_/, '');
     const rects = cfg[base];
-    const tex = mat.getBaseColorTexture();
-    if (!rects || !tex || tex.getExtras().apexDebrand) continue;
-    tex.setImage(await patch(tex.getImage(), tex.getMimeType(), rects));
-    tex.setExtras({ ...tex.getExtras(), apexDebrand: true });
-    done.push(base);
+    if (!rects) continue;
+    // (the glow map too: the RS3's plate kept its lettering in it)
+    for (const tex of [mat.getBaseColorTexture(), mat.getEmissiveTexture()]) {
+      if (!tex || tex.getExtras().apexDebrand) continue;
+      tex.setImage(await patch(tex.getImage(), tex.getMimeType(), rects));
+      tex.setExtras({ ...tex.getExtras(), apexDebrand: true });
+      done.push(base);
+    }
   }
   await io.write(file, doc);
   console.log(`[debrand] ${carId} ${path.basename(file)}: ${done.join(', ') || 'nothing'}`);

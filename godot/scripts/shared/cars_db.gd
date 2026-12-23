@@ -14,6 +14,9 @@ static func file() -> Dictionary:
 				c.name = o.name
 				c.manufacturer = o.maker
 				c.info = {"engine": o.engine, "gearbox": o.gearbox, "team": o.team}
+			# what the menus show and filter by is the class it races in ("GT3" and "GT3 Evo" are one)
+			if c.get("role") != "safety":
+				c.category = class_label(str(c.get("carClass", DEFAULT_CLASS)))
 	return _file
 
 ## The game carries no brands (the user, 2026-11-16): the cars go by invented names and makers, and their facts name
@@ -127,6 +130,16 @@ const DEFAULT_CLASS := "gt3"
 static func class_of(id: String) -> String:
 	var c := by_id(id)
 	return str(c.get("carClass", DEFAULT_CLASS)) if not c.is_empty() else DEFAULT_CLASS
+
+## The kinds of racing, for the player (through I18n.t): [id, name].
+const DISCIPLINES := [["road", "Road"], ["gt", "GT"], ["prototype", "Hypercar"], ["single_seater", "Formula"]]
+
+## A class's place in CLASSES (the career's order), and its discipline.
+static func class_index(cls: String) -> int:
+	return CLASSES.find_custom(func(k: Array) -> bool: return k[0] == cls)
+
+static func discipline_of(id: String) -> String:
+	return str(CLASSES[maxi(0, class_index(class_of(id)))][2])
 
 ## A class's name, for the player (through I18n.t).
 static func class_label(cls: String) -> String:

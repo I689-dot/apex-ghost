@@ -238,8 +238,9 @@ class Lot:
 
 	func _filters() -> void:
 		var items: Array = [[ALL, I18n.t("All")], [OWNED, I18n.t("Owned {n}/{m}", {"n": Garage.owned().size(), "m": CarsDb.selectable().size()})]]
-		for k: String in Garage.RARITY:
-			items.append([k, I18n.t(Garage.RARITY_NAME[k])])
+		# by the kind of racing (eleven classes do not fit a phone's width); the cards go class by class, named on each
+		for k: Array in CarsDb.DISCIPLINES:
+			items.append([k[0], I18n.t(k[1])])
 		items.append([SEARCH, "", "magnifying-glass"])
 		MobileKit.swap(_tabs, MobileKit.tabs(items, tab, _filter, 1.2), false)
 		MobileKit.swap(_field, _search() if tab == SEARCH else Control.new(), is_inside_tree())
@@ -275,17 +276,17 @@ class Lot:
 				return Garage.owns(c.id)
 			SEARCH:
 				return query.strip_edges() == "" or str(c.name).to_lower().contains(query.strip_edges().to_lower())
-		return Garage.rarity(c.id) == tab
+		return CarsDb.discipline_of(c.id) == tab
 
 	func _cars() -> void:
 		_cards.clear()
 		# (the first card starts at the margin; the strip itself runs to the edge)
 		var row: Array = [MobileKit.sized(Control.new(), MobileKit.PAD - 0.9)]
 		var cars := CarsDb.selectable().filter(_shown)
-		# the common ones first, as they unlock
+		# class by class (CarsDb.CLASSES), the common ones first in each, as they unlock
 		var order := {}
 		for i in cars.size():
-			order[cars[i].id] = Garage.RARITY.find(Garage.rarity(cars[i].id)) * 100 + i
+			order[cars[i].id] = CarsDb.class_index(CarsDb.class_of(cars[i].id)) * 10000 + Garage.RARITY.find(Garage.rarity(cars[i].id)) * 100 + i
 		cars.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return order[a.id] < order[b.id])
 		for c: Dictionary in cars:
 			var of := str(c.id)
@@ -337,6 +338,7 @@ class Card:
 			MobileKit.pin(face, MobileKit.icon(mark, 1.6, Color.WHITE if mark == "lock-simple" else MobileKit.GO), "tl", 1.1, 0.7)
 		MobileKit.pin(face, MobileKit.text(str(MobileKit.rating(c.id)), 1.25, Color.WHITE, 800), "tr", 0.9, 0.4)
 		MobileKit.pin(face, MobileKit.text(MobileCars.model(c), 1.25, Color.WHITE, 700), "bl", 1.2, 0.4)
+		MobileKit.pin(face, MobileKit.text(I18n.t(str(c.category)), 1.0, MobileKit.SOFT, 700), "tr", 0.9, 2.0)
 		_ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_ring.add_theme_stylebox_override("panel", MobileKit.box(Color(1, 1, 1, 0), 1.0, Vector2.ZERO, 0.28))
 		UIKit.full(_ring)

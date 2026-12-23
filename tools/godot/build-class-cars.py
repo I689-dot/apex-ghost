@@ -27,11 +27,38 @@ if os.environ.get('CARS_JSON'):
     bc.CARS_JSON = os.path.abspath(os.environ['CARS_JSON'])
 
 
+_run = bc.run
+
+
+def run(cmd, tag):
+    """build-cars.py's steps, with the modelled badges off (debrand-mesh.json) before the levels of detail are made: the
+    simplifier melted the GT3 RS's doubled bonnet and its lettering into the panels round them, past removing."""
+    if tag == 'lods':
+        _run(['node', os.path.join(HERE, 'debrand-mesh.mjs'), os.path.basename(cmd[2])[:-4], cmd[2]], 'badges first')
+    _run(cmd, tag)
+
+
+bc.run = run
+
+
 def specs_of(cfg, c):
     """The car's physics: its profile, then its own values ("_why" notes left out)."""
     s = {k: v for k, v in cfg['profiles'][c['profile']].items() if not k.startswith('_')}
     s.update(c.get('specs', {}))
     return s
+
+
+# what CockpitCamera adds to an entry's eye (EYE_FORWARD, EYE_UP): "eye" in class-cars.json is where the race looks from
+EYE_FORWARD, EYE_UP = 0.2, 0.02
+
+
+def stored_eye(e):
+    return [e[0], round(e[1] - EYE_UP, 4), round(e[2] - EYE_FORWARD, 4)]
+
+
+def wheel_steering(w):
+    """The entry's steering for a wheel cut out by cut-wheel.mjs."""
+    return {'position': w['centre'], 'axis': w['axis'], 'diameter': round(2 * w['r'] - 0.02, 3)}
 
 
 def entry_for(cid, c, specs):
@@ -66,16 +93,22 @@ def main():
             # a hand-set eye applies to a built car too
             built = next(x for x in data['cars'] if x['id'] == cid)
             if 'eye' in c and built.get('cockpitCamera'):
-                built['cockpitCamera']['position'] = c['eye']
+                built['cockpitCamera']['position'] = stored_eye(c['eye'])
+            if 'wheel' in c:
+                built['steering'] = wheel_steering(c['wheel'])
             continue
         # build-cars.py's per-car settings: the download's folder and file, prep, hand-set eye / steering
         bcfg = {'dir': c['src'], 'model': 'model.glb', 'prep': c.get('prep', {'rename': True})}
         for k in ('eye', 'steering', 'hasInterior', 'tail'):
             if k in c:
-                bcfg[k] = c[k]
+                bcfg[k] = stored_eye(c[k]) if k == 'eye' else c[k]
+        if 'wheel' in c:
+            bcfg['steering'] = wheel_steering(c['wheel'])
         try:
             os.environ['CAR_PIPELINE'] = json.dumps({k: c[k] for k in ('realLengthM', 'tyreRadiusM', 'flipFront') if k in c})
             meta, out, png = bc.build(SRC, cid, bcfg)
+            if 'wheel' in c:
+                bc.run(['node', os.path.join(HERE, 'cut-wheel.mjs'), json.dumps(c['wheel'])] + [os.path.join(out, f) for f in ('cockpit.glb', 'lod0.glb', 'lod1.glb')], 'wheel')
             # no steering wheel found by name (it is part of the dash's mesh): the converter's eye search, and a wheel
             # that does not turn until the model's wheel is cut out (a hand-set "steering" in class-cars.json)
             if not (bcfg.get('steering') or meta.get('steering') or {}).get('position') and 'eye' not in bcfg:

@@ -11,7 +11,9 @@
   "Formula C / B / A: the Formula Regional, F2 and F1 rules' figures; the eye on the car's centre line under the halo.",
   "flipFront: the converter took the car's back for its front (the A45-type: the cockpit looked backwards).",
   "Road cars' springs and anti-roll bars are the measured Cayman's, scaled by the load on each axle (the 1980 kg GT500 rolled over on the 1500 kg Cayman's).",
-  "aiGrip: the share of its nominal grip a road car really has beside a GT3, for the bots' plan (AiDriver.car_limits, _feed); tune with tests/ailap.gd SPECS=, TIME_X=1.4."
+  "aiGrip: the share of its nominal grip a road car really has beside a GT3, for the bots' plan (AiDriver.car_limits, _feed); tune with tests/ailap.gd SPECS=, TIME_X=1.4.",
+  "eye: where the race's camera really is (CockpitCamera adds 0.2 m forward and 0.02 m up to cars.json's: the build takes them off).",
+  "wheel: a steering wheel merged into the dash, cut out by tools/godot/cut-wheel.mjs (its hub, the axis towards the driver, the cylinder's radius)."
  ],
  "profiles": {
   "hypercar_lmdh": {
@@ -915,7 +917,25 @@
      "INT_DECALS_Cables",
      "INT_OCC_Carpaint"
     ]
-   }
+   },
+   "wheel": {
+    "centre": [
+     0.363,
+     0.643,
+     0.466
+    ],
+    "axis": [
+     0,
+     0.21,
+     -0.978
+    ],
+    "r": 0.18
+   },
+   "eye": [
+    0.363,
+    0.92,
+    -0.07
+   ]
   },
   "road_cayman_gt4": {
    "src": "0b210ff1ee3e4f75acf3fd31e6b1b298",
@@ -951,7 +971,25 @@
      "Porsche_718CaymanGT4_2020ManufacturerPlateA_Material"
     ]
    },
-   "tyreRadiusM": 0.342
+   "tyreRadiusM": 0.342,
+   "wheel": {
+    "centre": [
+     0.343,
+     0.791,
+     0.269
+    ],
+    "axis": [
+     0,
+     0.264,
+     -0.965
+    ],
+    "r": 0.205
+   },
+   "eye": [
+    0.343,
+    1.05,
+    -0.27
+   ]
   },
   "hatch_civic_fl5": {
    "src": "2881ec9c483c439db1c5cb92b890d91d",
@@ -1029,15 +1067,28 @@
     ]
    },
    "eye": [
-    0.28,
-    1.0807,
-    -0.0939
+    0.365,
+    1.08,
+    -0.09
    ],
    "materials": {
     "hide": [
      "Honda_CivicTypeRRewardRecycled_2023LicensePlateDefaultA_9683a21",
      "Honda_CivicTypeRRewardRecycled_2023BadgeA_Material"
     ]
+   },
+   "wheel": {
+    "centre": [
+     0.365,
+     0.802,
+     0.443
+    ],
+    "axis": [
+     0,
+     0.351,
+     -0.936
+    ],
+    "r": 0.205
    }
   },
   "hatch_gr_yaris": {
@@ -1122,7 +1173,25 @@
      "YarisToyota_GRYarisRewardRecycled_2021ManufacturerPlateA_Materi",
      "YarisToyota_GRYarisRewardRecycled_2021BadgeA_Material1"
     ]
-   }
+   },
+   "wheel": {
+    "centre": [
+     0.331,
+     0.946,
+     0.391
+    ],
+    "axis": [
+     0,
+     0.414,
+     -0.91
+    ],
+    "r": 0.2
+   },
+   "eye": [
+    0.331,
+    1.2,
+    -0.16
+   ]
   },
   "sports_gr86": {
    "src": "ffa77c13d09f4e58b69c2964b3941d79",
@@ -1201,10 +1270,23 @@
     ]
    },
    "eye": [
-    0.36,
-    1.0871,
-    0.0199
-   ]
+    0.367,
+    1.06,
+    -0.32
+   ],
+   "wheel": {
+    "centre": [
+     0.367,
+     0.797,
+     0.208
+    ],
+    "axis": [
+     0,
+     0.272,
+     -0.962
+    ],
+    "r": 0.185
+   }
   },
   "sports_m2": {
    "src": "125412579b244790b27b2a7839527c6e",
@@ -1361,9 +1443,28 @@
    },
    "materials": {
     "hide": [
-     "fFord_MustangShelbyGT500RewardRecycled_2019BadgeA_Material1"
+     "fFord_MustangShelbyGT500RewardRecycled_2019BadgeA_Material1",
+     "fFord_MustangShelbyGT500RewardRecycled_2019ManufacturerP_1dce74"
     ]
-   }
+   },
+   "wheel": {
+    "centre": [
+     0.373,
+     0.889,
+     0.164
+    ],
+    "axis": [
+     0,
+     0.356,
+     -0.935
+    ],
+    "r": 0.205
+   },
+   "eye": [
+    0.373,
+    1.15,
+    -0.38
+   ]
   },
   "muscle_c8": {
    "src": "790c40ccff6843eab0b7b4bd18421ff8",
@@ -1677,7 +1778,25 @@
      "A110_GT4_Ext_Paint_13",
      "A110_GT4_Ext_Paint"
     ]
-   }
+   },
+   "wheel": {
+    "centre": [
+     0.343,
+     0.777,
+     0.136
+    ],
+    "axis": [
+     0,
+     0.25,
+     -0.968
+    ],
+    "r": 0.2
+   },
+   "eye": [
+    0.343,
+    1.04,
+    -0.4
+   ]
   },
   "gt4_r8": {
    "src": "72e3857e50e04bb0b4d4e443495917f9",
@@ -1790,6 +1909,19 @@
     "paint": [
      "WCCARBODY"
     ]
+   },
+   "wheel": {
+    "centre": [
+     0,
+     0.607,
+     0.54
+    ],
+    "axis": [
+     0,
+     -0.022,
+     -1
+    ],
+    "r": 0.17
    }
   },
   "fb_f2": {
@@ -1824,7 +1956,23 @@
     ],
     "tyre": [
      "sidewall"
+    ],
+    "hide": [
+     "NUMBER"
     ]
+   },
+   "wheel": {
+    "centre": [
+     0,
+     0.689,
+     0.664
+    ],
+    "axis": [
+     0,
+     -0.059,
+     -0.998
+    ],
+    "r": 0.17
    }
   },
   "fa_fw48": {
@@ -1856,6 +2004,19 @@
      "chasis.002",
      "chassis2.002"
     ]
+   },
+   "wheel": {
+    "centre": [
+     0,
+     0.655,
+     0.773
+    ],
+    "axis": [
+     0,
+     -0.03,
+     -1
+    ],
+    "r": 0.17
    }
   },
   "fa_rb20": {
@@ -1890,6 +2051,19 @@
     "hide": [
      "STICKERS"
     ]
+   },
+   "wheel": {
+    "centre": [
+     0,
+     0.617,
+     0.753
+    ],
+    "axis": [
+     0,
+     -0.031,
+     -1
+    ],
+    "r": 0.155
    }
   },
   "hatch_rs3": {
@@ -1972,10 +2146,24 @@
     ]
    },
    "eye": [
-    0.36,
-    1.12,
-    -0.15
-   ]
+    0.343,
+    1.14,
+    -0.22
+   ],
+   "wheel": {
+    "centre": [
+     0.343,
+     0.906,
+     0.31
+    ],
+    "axis": [
+     0,
+     0.374,
+     -0.927
+    ],
+    "r": 0.19
+   },
+   "materials": {}
   }
  }
 }

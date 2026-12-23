@@ -45,23 +45,18 @@ copy while tests read the real one; `--entries` refreshes physics, names, sounds
    too). Targets, Monza against the 992 GT3 R's 1:54.07: hypercar 90.5 %, F2 88.9 %, Trofeo 101.1 %, GT4 ~110 %,
    road coupé ~115-120 %; skidpad at 60 km/h: GT3 1.69 g, GT4 ~1.45 g, road car on road tyres ~1.0-1.2 g.
 
-## State (2026-12-22)
+## State (2026-12-23)
 
-Done (commits 81e3336, c29a4b5 on cars/classes): the 20 cars built and in the game; physics tuned and measured for
-the first five (hypercars, GT4 M4, Trofeo, Cayman); road tyres (TireModel.ROAD, Tyres.ROAD); bots one class (room_core);
-parts only for road, GT4 and GT3 (Garage.UPGRADE_CLASSES); names, rarities, factory paints, credits; liveries of the
-formula cars and the A110 painted.
+Done, on cars/classes: the 20 cars built, driven by bots without resets (Monza), brand-free outside and from the seat,
+their steering wheels turning (tools/godot/cut-wheel.mjs), eyes where the race's camera sits, class filters in the
+garage (by kind of racing) and the pickers, a guest limited to the host's class, the current cups GT3 only.
+Tools: `cockpit-sheet.sh <out.jpg>` (all cockpits; STEER=4 turns the wheels), `badge-trace.py` (what a spot of the
+badge sheet is: material, piece, texture), `cut-wheels.sh`.
 
 Left, cars:
-- Skidpad and Monza laps for the 15 later cars (only their class profiles are set).
-- Brands still showing: GT3 RS crest (bonnet) and tail lettering, RS3 rings and plates, GT500 cobra and maker plate,
-  Civic grille H, Trofeo bonnet shield and tail script, Cayman and R8 tail lettering, FR-60 maker sticker, wheel hubs
-  (GR Yaris, GTD, GT3 RS, A110 GT4 dash logo).
-- Steering wheels that do not turn (merged into the dash): road_cayman_gt4, trofeo_huracan_evo2 and the cars the build
-  log reports with "no steering wheel found"; cut them out in car_prep.py.
-- The hypercar VR-H's blank wheel display; the 96H's flat yellow seat pads.
-- Menus: garage, store and quick race by class (a class picker), class names through I18n; online stays GT3 until the
-  server's car list is updated (ask before any deploy).
+- super_gt3_rs: dark patches on the bonnet of lod1 (panels modelled in the same place; lod0's doubles are removed).
+- lmdh_963's flat yellow seat pads; suspension parts that turn with the Trofeo's wheels.
+- New-car pictures for the phone menus' big stage; prices by class; the server's car list (ask before any deploy).
 
 Left, career (the report's plan, section "The recommended plan for GridCorsa"): four disciplines of single-class
 championships at the circuits where each class really races, licence letter for the tier and a level per discipline
